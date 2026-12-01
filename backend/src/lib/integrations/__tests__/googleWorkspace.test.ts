@@ -424,7 +424,7 @@ describe("Google connector settings", () => {
       s.db,
     );
     expect(refused.event.status).toBe("error");
-    expect(refused.content).toContain("Gmail is not offered on this Mike server.");
+    expect(refused.content).toContain("Gmail is not offered on this NORA One server.");
     expect(
       (await planGoogleWorkspaceCall(personalConnectorOwner("u1"), "gmail_send", email, s.db)).type,
     ).toBe("result");
