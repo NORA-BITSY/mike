@@ -12,6 +12,7 @@ import {
 } from "@mike/ui";
 import { AuthApiError, setupFirstAccount } from "@/app/lib/authApi";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useSignInOptions } from "@/app/hooks/useSignInOptions";
@@ -36,7 +37,7 @@ import {
 const SETUP_ERROR_MESSAGES = authMessages({
     validation_failed: "Check your email address and password and try again.",
     invalid_request: "Check your email address and password and try again.",
-    setup_complete: "This Mike instance is already set up. Log in instead.",
+    setup_complete: "This NORA One instance is already set up. Log in instead.",
     request_timeout: "The request timed out. Try again.",
 });
 
@@ -126,7 +127,7 @@ export default function SetupPage() {
             <div className="w-full max-w-md">
                 <div className={cn(authGlassCardUIClassName, "mb-4")}>
                     <h1 className="text-left text-2xl font-medium font-serif text-gray-950">
-                        Set up Mike
+                        Set up NORA One
                     </h1>
                     <p className="mt-2 mb-6 text-sm leading-relaxed text-gray-600">
                         Your deployment is ready. Create the first account to
@@ -180,7 +181,7 @@ export default function SetupPage() {
                             <div className="text-center text-xs text-gray-500">
                                 By creating an account, you agree to our{" "}
                                 <Link
-                                    href="https://mikeoss.com/terms"
+                                    href="https://norafoundation.io/terms"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-600 hover:underline"
@@ -189,7 +190,7 @@ export default function SetupPage() {
                                 </Link>{" "}
                                 and{" "}
                                 <Link
-                                    href="https://mikeoss.com/privacy"
+                                    href="https://norafoundation.io/privacy"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-600 hover:underline"
@@ -220,6 +221,7 @@ export default function SetupPage() {
                     </div>
                 )}
             </div>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
             <WarningPopup
                 open={!!error}
                 onClose={() => setError(null)}
@@ -228,7 +230,7 @@ export default function SetupPage() {
                 actions={
                     error?.supportable ? (
                         <a
-                            href={supportMailtoFor(error, "Failed to set up Mike.")}
+                            href={supportMailtoFor(error, "Failed to set up NORA One.")}
                             className={noticeActionClassName()}
                         >
                             Contact support

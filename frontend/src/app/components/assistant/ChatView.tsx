@@ -30,6 +30,7 @@ import { UserMessage } from "./UserMessage";
 import { AssistantMessage } from "./AssistantMessage";
 import { ChatInput } from "./ChatInput";
 import { InitialView } from "./InitialView";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { QuickActionsModal } from "./QuickActionsModal";
 import { useQuickActions } from "@/app/hooks/useQuickActions";
 import { resolveDocumentViewType } from "@/app/lib/documentViewType";
@@ -1322,6 +1323,7 @@ export function AssistantChatColumn({
                                                 }
                                             />
                                         </ChatInputPrompt>
+                                        <ResearchWorkbenchNotice className="bg-app-background pb-1 pt-1 text-[10px] leading-4" />
                                     </div>
                                 </div>
                             </div>

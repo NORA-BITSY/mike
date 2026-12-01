@@ -10,6 +10,7 @@ import {
     authInputUIClassName,
 } from "@mike/ui";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { requestPasswordReset } from "@/app/lib/authApi";
 import { FieldLabel } from "@/app/components/ui/form-field";
 import {
@@ -53,7 +54,7 @@ export default function ForgotPasswordPage() {
             const described = describeError(caught, {
                 action: "send the reset link",
                 fallback:
-                    "Mike couldn't send the reset link. Try again in a moment.",
+                    "NORA One couldn't send the reset link. Try again in a moment.",
             });
             if (DELIVERY_FAILURE_KINDS.has(described.kind)) {
                 setError(described);
@@ -77,8 +78,8 @@ export default function ForgotPasswordPage() {
         <div
             className={`relative flex min-h-dvh justify-center bg-gray-50/80 px-6 ${
                 submitted
-                    ? "items-center py-10"
-                    : "items-start pb-10 pt-32 md:pt-40"
+                    ? "items-center pb-16 pt-10"
+                    : "items-start pb-16 pt-32 md:pt-40"
             }`}
         >
             <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
@@ -191,6 +192,7 @@ export default function ForgotPasswordPage() {
                     )}
                 </div>
             </div>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
         </div>
     );
 }

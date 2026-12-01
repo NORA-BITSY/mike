@@ -344,7 +344,7 @@ function AssistantMessageImpl({
             notifyError(err, {
                 action: "copy this answer",
                 fallback:
-                    "Mike couldn't write to the clipboard. Check your browser's clipboard permission, then try again.",
+                    "NORA One couldn't write to the clipboard. Check your browser's clipboard permission, then try again.",
                 support: false,
             });
         }

@@ -135,7 +135,7 @@ describe("LoginPage", () => {
         [
             "a dropped connection",
             new TypeError("Failed to fetch"),
-            "Mike couldn't reach the server. Check your connection and try again.",
+            "NORA One couldn't reach the server. Check your connection and try again.",
         ],
     ])("explains %s instead of a generic line", async (_label, thrown, shown) => {
         login.mockRejectedValue(thrown);
@@ -322,7 +322,7 @@ describe("LoginPage", () => {
         expect(signup).not.toHaveBeenCalled();
         expect(push).not.toHaveBeenCalled();
         expect(screen.getByRole("alert")).toHaveTextContent(
-            "Mike couldn't reach the server",
+            "NORA One couldn't reach the server",
         );
         login.mockResolvedValueOnce({ user: { id: "guest-1" } });
         await userEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -338,7 +338,7 @@ it("retries a failed session refresh without submitting the empty login form", a
     retrySession.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(null);
     render(<LoginPage />);
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Mike couldn't reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("NORA One couldn't reach the server");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(retrySession).toHaveBeenCalledTimes(2);
     expect(login).not.toHaveBeenCalled();

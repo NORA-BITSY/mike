@@ -21,7 +21,7 @@ export function SidebarLogo({
     size?: number;
 }) {
     const logo = useOrganizationLogo(organization);
-    if (logo === null) return <MikeIcon size={size} />;
+    if (logo === null) return <MikeIcon size={size} tint="teal" />;
     const box = { width: size, height: size };
     if (logo === undefined)
         return (

@@ -37,5 +37,5 @@ export function isGoogleServiceAvailable(service: GoogleService): boolean {
 
 /** Repo-authored, safe to show the user as written. */
 export function googleServiceUnavailableMessage(service: GoogleService): string {
-  return `${GOOGLE_SERVICES[service]} is not offered on this Mike server.`;
+  return `${GOOGLE_SERVICES[service]} is not offered on this NORA One server.`;
 }

@@ -18,7 +18,7 @@ export function SiteLogo({
 }: SiteLogoProps) {
     const landingHref =
         process.env.NODE_ENV === "production"
-            ? "https://mikeoss.com"
+            ? "https://norafoundation.io"
             : "http://localhost:3000";
     const sizeClasses = {
         sm: "text-xl",
@@ -36,16 +36,18 @@ export function SiteLogo({
 
     const logo = (
         <h1
-            className={`flex items-center gap-1.5 ${sizeClasses[size]} font-light font-serif ${
+            className={`flex items-center gap-1.5 ${sizeClasses[size]} font-light font-serif text-[#071522] dark:text-[#f8fafc] ${
                 animate ? "sidebar-fade-in" : ""
             } ${className}`}
         >
             <span
                 className={`inline-flex shrink-0 items-center leading-none ${iconClassName}`}
             >
-                <MikeIcon size={iconSizes[size]} />
+                <MikeIcon size={iconSizes[size]} tint="teal" />
             </span>
-            <span>Mike</span>
+            <span>
+                NORA <span className="text-[#9a7738] dark:text-[#efd09a]">One</span>
+            </span>
         </h1>
     );
 

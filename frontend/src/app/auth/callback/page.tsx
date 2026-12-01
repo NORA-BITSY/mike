@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { pillButtonUIClassName, authGlassCardUIClassName } from "@mike/ui";
 import { authErrorDescription, safeAuthNext } from "@/app/lib/authRedirects";
 import { exchangeAuthCode, getAuthSession } from "@/app/lib/authApi";
@@ -129,7 +130,7 @@ function AuthCallbackContent() {
     }, [isErrorPreview, refreshSession, router, searchParams]);
 
     return (
-        <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 py-10">
+        <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 pb-16 pt-10">
             <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
                 <SiteLogo size="lg" asLink />
             </div>
@@ -189,8 +190,11 @@ function AuthCallbackContent() {
 
 export default function AuthCallbackPage() {
     return (
-        <Suspense fallback={null}>
-            <AuthCallbackContent />
-        </Suspense>
+        <div className="relative min-h-dvh">
+            <Suspense fallback={null}>
+                <AuthCallbackContent />
+            </Suspense>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
+        </div>
     );
 }

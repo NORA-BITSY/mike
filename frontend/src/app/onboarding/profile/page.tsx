@@ -77,7 +77,7 @@ function ProfileDetailsForm({
         <OnboardingShell
             step="Step 1 of 4"
             title="Tell us about you"
-            description="Add the details we should use across Mike."
+            description="Add the details we should use across NORA One."
         >
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
@@ -96,7 +96,7 @@ function ProfileDetailsForm({
 
                 <div>
                     <FieldLabel htmlFor="organisation">
-                        Organisation
+                        Case or personal workspace label (optional)
                     </FieldLabel>
                     <InputUI
                         id="organisation"
@@ -105,6 +105,7 @@ function ProfileDetailsForm({
                             setOrganisation(event.target.value)
                         }
                         maxLength={200}
+                        placeholder="e.g., Personal Case or Matter Name"
                         autoComplete="organization"
                         className={`w-full ${authInputUIClassName}`}
                     />

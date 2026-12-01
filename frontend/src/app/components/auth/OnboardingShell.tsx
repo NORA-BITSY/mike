@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { authGlassCardUIClassName } from "@mike/ui";
 
 // A form step fits the narrow card; the provider grid wants room for two
@@ -43,6 +44,7 @@ export function OnboardingShell({
                     <div className="mt-6">{children}</div>
                 </div>
             </div>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
         </div>
     );
 }

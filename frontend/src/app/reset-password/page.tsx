@@ -12,6 +12,7 @@ import {
     authInputUIClassName,
 } from "@mike/ui";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import {
     MIN_PASSWORD_LENGTH,
     isPasswordTooLong,
@@ -161,8 +162,8 @@ function ResetPasswordContent() {
         <div
             className={`relative flex min-h-dvh justify-center bg-gray-50/80 px-6 ${
                 verticallyCentered
-                    ? "items-center py-10"
-                    : "items-start pb-10 pt-32 md:pt-40"
+                    ? "items-center pb-16 pt-10"
+                    : "items-start pb-16 pt-32 md:pt-40"
             }`}
         >
             <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
@@ -317,8 +318,11 @@ function ResetPasswordContent() {
 
 export default function ResetPasswordPage() {
     return (
-        <Suspense fallback={null}>
-            <ResetPasswordContent />
-        </Suspense>
+        <div className="relative min-h-dvh">
+            <Suspense fallback={null}>
+                <ResetPasswordContent />
+            </Suspense>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
+        </div>
     );
 }

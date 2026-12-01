@@ -58,7 +58,9 @@ describe("OnboardingProfilePage", () => {
         const name = screen.getByRole("textbox", { name: "Name" });
         await user.clear(name);
         await user.type(
-            screen.getByRole("textbox", { name: /Organisation/ }),
+            screen.getByRole("textbox", {
+                name: "Case or personal workspace label (optional)",
+            }),
             "Example LLP",
         );
         await user.click(screen.getByRole("button", { name: "Continue" }));

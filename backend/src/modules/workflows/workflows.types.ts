@@ -73,7 +73,7 @@ export type OpenSourceSubmissionSummary = Pick<
 };
 
 export const DEFAULT_WORKFLOW_CONTRIBUTOR: WorkflowContributor = {
-  name: "Mike",
+  name: "NORA One",
   organisation: null,
   role: null,
   linkedin: null,

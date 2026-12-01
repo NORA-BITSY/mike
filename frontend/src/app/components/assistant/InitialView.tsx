@@ -9,6 +9,7 @@ import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { useWorkspacePreferences } from "@/app/hooks/useWorkspacePreferences";
 import { MikeIcon, LIQUID_GLASS_HOVER_CLASS, LIQUID_GLASS_SUBTLE_CLASS } from "@mike/ui";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import type { Document, Message, QuickAction } from "../shared/types";
 
 interface InitialViewProps {
@@ -99,7 +100,7 @@ export function InitialView({
                                 "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
                         }}
                     >
-                        <MikeIcon size={ICON_SIZE} />
+                        <MikeIcon size={ICON_SIZE} tint="teal" />
                     </div>
                     <h1
                         ref={textRef}
@@ -132,9 +133,10 @@ export function InitialView({
 
             <div className="min-h-0 w-full max-w-4xl justify-self-center px-0 pt-1 xl:px-8">
                 <div className="text-center">
-                    <p className="text-xs py-2 mb-12 text-gray-500">
+                    <p className="py-2 text-xs text-gray-500">
                         AI can make mistakes. Answers are not legal advice.
                     </p>
+                    <ResearchWorkbenchNotice className="mb-12" />
                 </div>
 
                 {showQuickActions && (

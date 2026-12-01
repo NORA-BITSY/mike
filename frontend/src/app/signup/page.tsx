@@ -14,6 +14,7 @@ import {
 } from "@mike/ui";
 import Link from "next/link";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { cn } from "@/app/lib/utils";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
@@ -41,7 +42,7 @@ function localSignupError(message: string): UserFacingError {
  * API's `signup_email_not_configured` refusal.
  */
 const SIGNUP_CLOSED_MESSAGE =
-    "Sign-up isn't open on this Mike deployment yet, because it can't send " +
+    "Sign-up isn't open on this NORA One deployment yet, because it can't send " +
     "confirmation emails. Ask the person who set it up to configure email, or " +
     "log in if you already have an account.";
 
@@ -179,7 +180,7 @@ function SignupContent() {
     // Success View
     if (success || isAccountCreatedPreview) {
         return (
-            <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 py-10">
+            <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 pb-16 pt-10">
                 <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
                     <SiteLogo size="lg" asLink />
                 </div>
@@ -219,7 +220,7 @@ function SignupContent() {
                             Sign-up isn&apos;t open yet
                         </h1>
                         <p className="mt-3 text-sm leading-relaxed text-gray-600">
-                            This Mike deployment can&apos;t send confirmation
+                            This NORA One deployment can&apos;t send confirmation
                             emails yet. Ask the person who set it up to
                             configure email, or log in if you already have an
                             account.
@@ -302,7 +303,7 @@ function SignupContent() {
                             <div className="text-center text-xs text-gray-500">
                                 By signing up, you agree to our{" "}
                                 <Link
-                                    href="https://mikeoss.com/terms"
+                                    href="https://norafoundation.io/terms"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-600 hover:underline"
@@ -311,7 +312,7 @@ function SignupContent() {
                                 </Link>{" "}
                                 and{" "}
                                 <Link
-                                    href="https://mikeoss.com/privacy"
+                                    href="https://norafoundation.io/privacy"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-blue-600 hover:underline"
@@ -376,8 +377,11 @@ function SignupContent() {
 
 export default function SignupPage() {
     return (
-        <Suspense fallback={null}>
-            <SignupContent />
-        </Suspense>
+        <div className="relative min-h-dvh">
+            <Suspense fallback={null}>
+                <SignupContent />
+            </Suspense>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
+        </div>
     );
 }

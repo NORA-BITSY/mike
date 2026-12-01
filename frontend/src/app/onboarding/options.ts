@@ -276,38 +276,22 @@ export const CANADA_PROVINCE_OPTIONS = [
 ] as const;
 
 export const PRACTICE_AREA_OPTIONS = [
-    "Arbitration",
-    "Banking and Finance",
-    "Capital Markets",
-    "Competition and Antitrust",
-    "Corporate and M&A",
-    "Data Protection and Privacy",
-    "Dispute Resolution",
+    "Family & Custody",
+    "Civil Rights / Section 1983",
+    "Housing & Eviction",
     "Employment",
-    "Energy and Natural Resources",
-    "Family Law",
-    "Financial Regulation",
-    "Funds and Asset Management",
-    "Immigration",
-    "Insolvency and Restructuring",
-    "Insurance",
-    "Intellectual Property",
-    "International Trade",
-    "Litigation",
-    "Private Client",
-    "Private Equity and Venture Capital",
-    "Projects and Infrastructure",
-    "Public Law and Regulatory",
-    "Real Estate",
-    "Tax",
-    "Technology and Telecommunications",
+    "Consumer & Debt",
+    "Public Benefits / Administrative",
+    "Small Claims",
+    "Criminal / Post-Conviction",
+    "Appeals",
     "Other",
 ] as const;
 
 export const PRACTICE_SETTING_OPTIONS = [
-    { value: "private_practice", label: "Private practice" },
-    { value: "in_house", label: "In-house" },
-    { value: "not_practising", label: "Not a practising attorney" },
+    { value: "not_practising", label: "Representing myself (Pro Se)" },
+    { value: "in_house", label: "Legal-aid or advocate" },
+    { value: "private_practice", label: "Attorney" },
 ] as const satisfies readonly { value: PracticeSetting; label: string }[];
 
 export type { PracticeSetting } from "@/app/lib/mikeApi";

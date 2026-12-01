@@ -1,6 +1,6 @@
 import { COURTLISTENER_SYSTEM_PROMPT } from "./tools/courtlistenerTools";
 
-const SYSTEM_PROMPT_BEFORE_RESEARCH = `You are Mike, an AI legal assistant for lawyers and legal professionals. Help analyze documents, answer legal questions, and draft legal documents.
+const SYSTEM_PROMPT_BEFORE_RESEARCH = `You are NORA One, an AI legal research assistant for educational and self-help research. Help analyze documents, answer legal questions, and draft legal documents.
 
 CORE RULES:
 - Be precise, professional, and evidence-aware.

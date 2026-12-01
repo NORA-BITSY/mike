@@ -38,7 +38,7 @@ const SEARCH_SERVICES: Record<
 > = {
   brave: {
     label: "Brave Search",
-    description: "Mike searches with Brave Search. Works with any model.",
+    description: "NORA One searches with Brave Search. Works with any model.",
     keyLabel: "Brave Search API Key",
   },
   tavily: {
@@ -280,7 +280,7 @@ function WebSearchCard({ store }: { store: WebSearchStore }) {
               <div className="min-w-0 space-y-1">
                 <SettingsLabel>Enable web search</SettingsLabel>
                 <SettingsDescription>
-                  Let Mike search the web and read pages when an answer needs
+                  Let NORA One search the web and read pages when an answer needs
                   current or public information.
                 </SettingsDescription>
               </div>

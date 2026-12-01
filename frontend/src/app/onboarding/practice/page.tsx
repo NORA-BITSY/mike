@@ -26,10 +26,15 @@ export default function OnboardingPracticePage() {
         return <FullScreenLoader />;
     }
 
+    const initialValues = personalisationInitialValues(profile);
+
     return (
         <PracticeDetailsForm
             key={user.id}
-            initial={personalisationInitialValues(profile)}
+            initial={{
+                ...initialValues,
+                practiceSetting: initialValues.practiceSetting ?? "not_practising",
+            }}
         />
     );
 }
@@ -87,15 +92,14 @@ function PracticeDetailsForm({
     return (
         <OnboardingShell
             step="Step 2 of 4"
-            title="Your legal practice"
-            description="Optionally add your professional setting, primary jurisdiction, and the areas you work in."
+            title="Your legal matter"
+            description="Optionally share your jurisdiction, role, and type of legal matter so NORA One can tailor guidance to your case."
         >
             <form onSubmit={handleSubmit}>
                 <PersonalisationFields
                     form={form}
                     order={[
                         "jurisdiction",
-                        "professionalTitle",
                         "practiceSetting",
                         "practiceAreas",
                     ]}

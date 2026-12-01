@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authGlassCardUIClassName, pillButtonUIClassName } from "@mike/ui";
 import { SiteLogo } from "@/app/components/site-logo";
+import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { useAuth } from "@/app/contexts/AuthContext";
 
 export default function SignupCheckEmailPage() {
@@ -19,7 +20,7 @@ export default function SignupCheckEmailPage() {
     }, [authLoading, isAuthenticated, router]);
 
     return (
-        <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 py-10">
+        <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 pb-16 pt-10">
             <div className="absolute top-4 left-1/2 -translate-x-1/2 md:top-8">
                 <SiteLogo size="lg" asLink />
             </div>
@@ -50,6 +51,7 @@ export default function SignupCheckEmailPage() {
                     )}
                 </div>
             </div>
+            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
         </div>
     );
 }

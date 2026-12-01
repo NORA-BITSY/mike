@@ -11,15 +11,15 @@
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="glassBorder" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.3" />
-      <stop offset="50%"  stop-color="#666666" stop-opacity="0.1" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.2" />
+      <stop offset="0%"   stop-color="#7be9eb" stop-opacity="0.42" />
+      <stop offset="50%"  stop-color="#efd09a" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#8bdde2" stop-opacity="0.3" />
     </linearGradient>
     <linearGradient id="glassFill" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%"   stop-color="#0a0a0a" stop-opacity="0.9" />
-      <stop offset="30%"  stop-color="#151515" stop-opacity="0.8" />
-      <stop offset="70%"  stop-color="#080808" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#111111" stop-opacity="0.9" />
+      <stop offset="0%"   stop-color="#071522" stop-opacity="0.96" />
+      <stop offset="30%"  stop-color="#0d3542" stop-opacity="0.9" />
+      <stop offset="70%"  stop-color="#050811" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#102733" stop-opacity="0.96" />
     </linearGradient>
     <linearGradient id="innerLight" x1="100%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%"   stop-color="#ffffff" stop-opacity="0" />

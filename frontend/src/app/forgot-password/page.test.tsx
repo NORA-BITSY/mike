@@ -77,7 +77,7 @@ describe("ForgotPasswordPage", () => {
         );
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike couldn't reach the server. Check your connection and try again.",
+            "NORA One couldn't reach the server. Check your connection and try again.",
         );
         expect(
             screen.queryByRole("heading", { name: "Check your email" }),

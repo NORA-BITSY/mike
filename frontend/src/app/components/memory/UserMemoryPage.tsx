@@ -193,8 +193,8 @@ function WorkspaceMemory({
                 <SettingsLabel>{memoryName}</SettingsLabel>
                 <SettingsDescription>
                   {organizationName
-                    ? "Let Mike curate useful details after your own conversations and use them in future answers. Only you can see it."
-                    : "Let Mike curate useful details after your saved conversations and use them in future answers."}
+                    ? "Let NORA One curate useful details after your own conversations and use them in future answers. Only you can see it."
+                    : "Let NORA One curate useful details after your saved conversations and use them in future answers."}
                 </SettingsDescription>
               </div>
               <div className="flex items-center gap-3">

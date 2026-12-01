@@ -264,7 +264,7 @@ async function createRouterAdapter(
       apiKey: key,
       baseURL: OPENROUTER_BASE_URL,
       compatibility: "strict",
-      appName: "Mike",
+      appName: "NORA One",
       appUrl: process.env.FRONTEND_URL,
       fetch: aiSdkFetch,
     });
@@ -633,7 +633,7 @@ function configuredModelKeySource(
 
 function unsupportedOpenCodeGoModel(model: string): Error {
   return new Error(
-    `OpenCode Go model ${openCodeGoModelId(model)} requires a protocol Mike does not support yet. Select a model listed under Model Selections for OpenCode Go in Settings → API Keys.`,
+    `OpenCode Go model ${openCodeGoModelId(model)} requires a protocol NORA One does not support yet. Select a model listed under Model Selections for OpenCode Go in Settings → API Keys.`,
   );
 }
 

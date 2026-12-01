@@ -330,7 +330,7 @@ export async function validateRemoteMcpUrl(
     if (
         url.protocol === "http:" &&
         url.hostname === "172.17.0.1" &&
-        url.port === "8090"
+        (url.port === "8090" || url.port === "8774")
     ) {
         url.username = "";
         url.password = "";

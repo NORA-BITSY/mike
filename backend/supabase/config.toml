@@ -258,8 +258,8 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_API_KEY)"
-admin_email = "noreply@mikeoss.com"
-sender_name = "MikeOSS (No Reply)"
+admin_email = "admin@norafoundation.io"
+sender_name = "NORA One"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

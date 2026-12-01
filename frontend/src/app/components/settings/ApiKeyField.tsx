@@ -173,7 +173,7 @@ export function ApiKeyField({
         // The caller reports failure as `false`, with no error to classify.
         notifyError(
           new UserVisibleError(
-            `Mike couldn't save ${owner} ${label}. The key was not changed.`,
+            `NORA One couldn't save ${owner} ${label}. The key was not changed.`,
             { retryable: true },
           ),
           {
@@ -212,7 +212,7 @@ export function ApiKeyField({
       } else {
         notifyError(
           new UserVisibleError(
-            `Mike couldn't remove ${owner} ${label}. The key is still saved.`,
+            `NORA One couldn't remove ${owner} ${label}. The key is still saved.`,
             { retryable: true },
           ),
           {

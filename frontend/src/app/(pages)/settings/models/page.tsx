@@ -319,7 +319,7 @@ function ModelPreferencesView({
       <section className="space-y-3" aria-labelledby="subagents-heading">
         <SettingsHeading id="subagents-heading">Subagents</SettingsHeading>
         <SettingsDescription>
-          Mike can hand parts of a task to subagents that work on them
+          NORA One can hand parts of a task to subagents that work on them
           separately and report back. These are the defaults it follows unless
           you ask for something else in the chat.
         </SettingsDescription>
@@ -328,7 +328,7 @@ function ModelPreferencesView({
             <div className="space-y-1">
               <SettingsLabel>Model</SettingsLabel>
               <SettingsDescription>
-                The model each subagent runs on. Chosen per task lets Mike
+                The model each subagent runs on. Chosen per task lets NORA One
                 match the model to the work.
               </SettingsDescription>
             </div>

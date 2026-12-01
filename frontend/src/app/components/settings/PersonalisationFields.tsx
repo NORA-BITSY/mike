@@ -148,9 +148,9 @@ export function usePersonalisationFields(
     details,
     invalidGroups,
     validationError: jurisdictionIncomplete
-      ? "Enter your jurisdiction of practice"
+      ? "Enter your jurisdiction"
       : practiceAreasIncomplete
-        ? "Enter your other practice area"
+        ? "Enter your type of legal matter"
         : null,
     setJurisdictionChoice(value: string) {
       setJurisdictionChoiceState(value);
@@ -234,10 +234,10 @@ export function PersonalisationFields({
     practiceSetting: (
       <ProfileDropdown
         id="practice-setting"
-        label="Professional setting"
+        label="Your role"
         status={statusFor?.("practiceSetting")}
         value={form.practiceSetting}
-        placeholder="Select a professional setting"
+        placeholder="Select your role"
         options={PRACTICE_SETTING_OPTIONS}
         onChange={(value) =>
           form.setPracticeSetting(value ? (value as PracticeSetting) : null)
@@ -248,7 +248,7 @@ export function PersonalisationFields({
       <>
         <ProfileDropdown
           id="jurisdiction"
-          label="Jurisdiction of practice"
+          label="Jurisdiction"
           status={statusFor?.("jurisdiction")}
           value={form.jurisdictionChoice || null}
           placeholder="Select a country"
@@ -289,7 +289,7 @@ export function PersonalisationFields({
     practiceAreas: (
       <div>
         <FieldLabelRow
-          label="Practice areas"
+          label="Type of legal matter"
           status={statusFor?.("practiceAreas")}
         />
         <Dropdown>
@@ -306,7 +306,7 @@ export function PersonalisationFields({
               <span className="truncate">
                 {form.practiceAreas.length
                   ? `${form.practiceAreas.length} selected`
-                  : "Select practice areas"}
+                  : "Select type of legal matter"}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
             </button>
@@ -365,7 +365,7 @@ export function PersonalisationFields({
         {form.otherSelected && (
           <div className="mt-4">
             <FieldLabelRow
-              label="Other practice area"
+              label="Other type of legal matter"
               htmlFor="other-practice-area"
               status={statusFor?.("otherPracticeArea")}
             />
@@ -374,7 +374,7 @@ export function PersonalisationFields({
               value={form.otherArea}
               onChange={(event) => form.setOtherArea(event.target.value)}
               maxLength={100}
-              placeholder="Enter your practice area"
+              placeholder="Enter your type of legal matter"
               className={`w-full ${authInputUIClassName}`}
             />
           </div>

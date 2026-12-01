@@ -55,34 +55,26 @@ describe("OnboardingPracticePage", () => {
     ).not.toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", {
-        name: "Jurisdiction of practice",
-      }),
+      screen.getByRole("button", { name: "Jurisdiction" }),
     );
     await user.click(screen.getByRole("menuitemradio", { name: "Other" }));
     await user.type(
       screen.getByRole("textbox", { name: "Other jurisdiction" }),
       "England and Wales",
     );
-    await user.click(screen.getByRole("button", { name: "Title" }));
+    await user.click(screen.getByRole("button", { name: "Your role" }));
     await user.click(
-      screen.getByRole("menuitemradio", { name: "Senior Associate" }),
+      screen.getByRole("menuitemradio", { name: "Attorney" }),
     );
     await user.click(
-      screen.getByRole("button", { name: "Professional setting" }),
+      screen.getByRole("button", { name: "Select type of legal matter" }),
     );
     await user.click(
-      screen.getByRole("menuitemradio", { name: "Private practice" }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: "Select practice areas" }),
-    );
-    await user.click(
-      screen.getByRole("menuitemcheckbox", { name: "Litigation" }),
+      screen.getByRole("menuitemcheckbox", { name: "Family & Custody" }),
     );
     await user.click(
       screen.getByRole("menuitemcheckbox", {
-        name: "Data Protection and Privacy",
+        name: "Civil Rights / Section 1983",
       }),
     );
     await user.keyboard("{Escape}");
@@ -92,8 +84,7 @@ describe("OnboardingPracticePage", () => {
       expect(updatePersonalisation).toHaveBeenCalledWith({
         jurisdiction: "England and Wales",
         practiceSetting: "private_practice",
-        professionalTitle: "Senior Associate",
-        practiceAreas: ["Litigation", "Data Protection and Privacy"],
+        practiceAreas: ["Family & Custody", "Civil Rights / Section 1983"],
       }),
     );
     expect(push).toHaveBeenCalledWith("/onboarding/invitations");
@@ -104,28 +95,26 @@ describe("OnboardingPracticePage", () => {
     render(<OnboardingPracticePage />);
 
     await user.click(
-      screen.getByRole("button", {
-        name: "Jurisdiction of practice",
-      }),
+      screen.getByRole("button", { name: "Jurisdiction" }),
     );
     await user.click(screen.getByRole("menuitemradio", { name: "Australia" }));
     await user.click(
-      screen.getByRole("button", { name: "Professional setting" }),
+      screen.getByRole("button", { name: "Your role" }),
     );
     await user.click(
       screen.getByRole("menuitemradio", {
-        name: "Not a practising attorney",
+        name: "Representing myself (Pro Se)",
       }),
     );
     await user.click(
-      screen.getByRole("button", { name: "Select practice areas" }),
+      screen.getByRole("button", { name: "Select type of legal matter" }),
     );
     await user.click(screen.getByRole("menuitemcheckbox", { name: "Other" }));
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter your other practice area",
+      "Enter your type of legal matter",
     );
     expect(updatePersonalisation).not.toHaveBeenCalled();
   });

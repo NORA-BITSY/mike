@@ -42,7 +42,7 @@ services:
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres
       GOTRUE_SITE_URL: ${FRONTEND_URL:-http://localhost:3000}
-      GOTRUE_URI_ALLOW_LIST: "*"
+      GOTRUE_URI_ALLOW_LIST: ${FRONTEND_URL:-http://localhost:3000}/**
       GOTRUE_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
       GOTRUE_JWT_EXP: "3600"
       GOTRUE_JWT_AUD: authenticated
@@ -72,8 +72,12 @@ services:
       GOTRUE_SMTP_PORT: "1025"
       # No SMTP_USER/PASS: Mailpit needs no auth, and GoTrue refuses to send
       # credentials over a plaintext (non-TLS) connection ("unencrypted connection").
-      GOTRUE_SMTP_ADMIN_EMAIL: admin@mike.local
-      GOTRUE_SMTP_SENDER_NAME: Mike
+      GOTRUE_SMTP_ADMIN_EMAIL: admin@norafoundation.io
+      GOTRUE_SMTP_SENDER_NAME: NORA One
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Verify your NORA One account
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your NORA One password
+      GOTRUE_MAILER_SUBJECTS_INVITE: You're invited to NORA One
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: Confirm your NORA One email change
       # Confirmation/recovery links resolve to the gateway, which strips /auth/v1.
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
@@ -456,6 +460,14 @@ services:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
+    restart: unless-stopped
+
+  studio-mcp:
+    image: python:3.12-slim
+    network_mode: host
+    volumes:
+      - ./studio-mcp:/app:ro
+    command: ["python3", "/app/server.py"]
     restart: unless-stopped
 
 volumes:

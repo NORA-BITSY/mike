@@ -5,39 +5,35 @@ import "./globals.css";
 import { Providers } from "@/app/components/providers";
 
 export const metadata: Metadata = {
-    metadataBase: new URL("https://app.mikeoss.com"),
-    title: "Mike - Legal AI Platform",
+    metadataBase: new URL("https://one.norafoundation.io"),
+    title: "NORA One — Legal AI Research Workbench",
     description:
-        "AI-powered legal document analysis and contract review platform.",
+        "Educational and self-help legal research, document analysis, and drafting workbench.",
     icons: {
-        icon: [
-            { url: "/icon.svg", type: "image/svg+xml" },
-            { url: "/favicon.ico" },
-        ],
-        apple: "/apple-touch-icon.png",
+        icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     },
     openGraph: {
         type: "website",
-        url: "https://app.mikeoss.com",
-        siteName: "Mike",
-        title: "Mike - Legal AI Platform",
+        url: "https://one.norafoundation.io",
+        siteName: "NORA One",
+        title: "NORA One — Legal AI Research Workbench",
         description:
-            "AI-powered legal document analysis and contract review platform.",
+            "Educational and self-help legal research, document analysis, and drafting workbench.",
         images: [
             {
-                url: "/link-image.jpg",
+                url: "/opengraph-image",
                 width: 1200,
-                height: 651,
-                alt: "Mike",
+                height: 630,
+                alt: "NORA One",
             },
         ],
     },
     twitter: {
         card: "summary_large_image",
-        title: "Mike - Legal AI Platform",
+        title: "NORA One — Legal AI Research Workbench",
         description:
-            "AI-powered legal document analysis and contract review platform.",
-        images: ["/link-image.jpg"],
+            "Educational and self-help legal research, document analysis, and drafting workbench.",
+        images: ["/opengraph-image"],
     },
 };
 

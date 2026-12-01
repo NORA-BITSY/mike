@@ -326,7 +326,7 @@ export function emailSignupOpen(env: NodeJS.ProcessEnv = process.env): boolean {
 
 /** The sentence a would-be user sees while sign-up is closed. */
 export const SIGNUP_EMAIL_NOT_CONFIGURED_DETAIL =
-  "Sign-up isn't open on this Mike deployment yet, because it can't send " +
+  "Sign-up isn't open on this NORA One deployment yet, because it can't send " +
   "confirmation emails. Ask the person who set it up to configure email, or " +
   "log in if you already have an account.";
 
