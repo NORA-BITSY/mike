@@ -113,7 +113,7 @@ describe("VerifyMfaPage", () => {
         await enterCode();
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike couldn't reach the server. Check your connection and try again.",
+            "NORA One couldn't reach the server. Check your connection and try again.",
         );
     });
 
@@ -128,6 +128,6 @@ describe("VerifyMfaPage", () => {
         );
         expect(
             screen.getByRole("link", { name: "Contact support" }),
-        ).toHaveAttribute("href", expect.stringContaining("support@mikeoss.com"));
+        ).toHaveAttribute("href", expect.stringContaining("transparency@norafoundation.io"));
     });
 });

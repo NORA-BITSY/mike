@@ -110,7 +110,7 @@ describe("UserMemoryPage", () => {
   it("says nothing about other workspaces, with one workspace or several", async () => {
     const { unmount } = render(<UserMemoryPage />);
     const description =
-      "Let Mike curate useful details after your saved conversations and use them in future answers.";
+      "Let NORA One curate useful details after your saved conversations and use them in future answers.";
 
     const workspaceMentions = () =>
       screen
@@ -705,7 +705,7 @@ describe("UserMemoryPage in an organization's workspace", () => {
     // It says whose eyes it is for.
     expect(
       screen.getByText(
-        "Let Mike curate useful details after your own conversations and use them in future answers. Only you can see it.",
+        "Let NORA One curate useful details after your own conversations and use them in future answers. Only you can see it.",
       ),
     ).toBeInTheDocument();
   });

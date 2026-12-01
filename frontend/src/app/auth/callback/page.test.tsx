@@ -63,10 +63,10 @@ describe("AuthCallbackPage", () => {
         render(<AuthCallbackPage />);
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike is temporarily unavailable. Try again in a moment.",
+            "NORA One is temporarily unavailable. Try again in a moment.",
         );
         expect(
             screen.getByRole("link", { name: "Contact support" }),
-        ).toHaveAttribute("href", expect.stringContaining("support@mikeoss.com"));
+        ).toHaveAttribute("href", expect.stringContaining("transparency@norafoundation.io"));
     });
 });

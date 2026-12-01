@@ -62,7 +62,7 @@ describe("ApiKeyField", () => {
         await user.click(screen.getByRole("button", { name: "Save" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike couldn't save the organization's Anthropic API key. The key was not changed.",
+            "NORA One couldn't save the organization's Anthropic API key. The key was not changed.",
         );
     });
 
@@ -82,7 +82,7 @@ describe("ApiKeyField", () => {
         const toast = await screen.findByRole("alert");
         expect(toast).toHaveTextContent("Couldn't save your Anthropic API key");
         expect(toast).toHaveTextContent(
-            "Mike couldn't save your Anthropic API key. The key was not changed.",
+            "NORA One couldn't save your Anthropic API key. The key was not changed.",
         );
         expect(alertSpy).not.toHaveBeenCalled();
 
@@ -105,7 +105,7 @@ describe("ApiKeyField", () => {
         await user.click(screen.getByRole("button", { name: "Save" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike couldn't reach the server. Check your connection and try again.",
+            "NORA One couldn't reach the server. Check your connection and try again.",
         );
     });
 
@@ -160,7 +160,7 @@ describe("ApiKeyField", () => {
         await user.click(screen.getByRole("button", { name: "Remove" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Mike couldn't remove your Anthropic API key. The key is still saved.",
+            "NORA One couldn't remove your Anthropic API key. The key is still saved.",
         );
     });
 });

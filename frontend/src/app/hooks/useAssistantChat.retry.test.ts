@@ -460,7 +460,7 @@ describe("useAssistantChat retry", () => {
 
         const toast = result.current.toasts[0];
         expect(toast?.message).toBe(
-            "Mike couldn't finish this answer. Try again.",
+            "NORA One couldn't finish this answer. Try again.",
         );
         expect(retryAction(toast)).toBeDefined();
         expect(toast?.supportHref).toMatch(/^mailto:/);

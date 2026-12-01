@@ -261,7 +261,7 @@ describe("NewProjectModal sharing", () => {
     expect(screen.getByText("Project memory")).toBeInTheDocument();
     // The label says what it is; no second line explaining it.
     expect(
-      screen.queryByText("Let Mike remember shared project context"),
+      screen.queryByText("Let NORA One remember shared project context"),
     ).not.toBeInTheDocument();
 
     const memory = screen.getByRole("switch", { name: "Enable project memory" });
@@ -413,7 +413,7 @@ describe("NewProjectModal sharing", () => {
 
         expect(
             await screen.findByText(
-                "future@firm.test does not belong to a Mike user.",
+                "future@firm.test does not belong to a NORA One user.",
             ),
         ).toBeInTheDocument();
         expect(grantProjectAccess).not.toHaveBeenCalled();

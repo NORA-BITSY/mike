@@ -26,7 +26,7 @@ vi.mock("@/app/contexts/UserProfileContext", () => ({
       jurisdiction: "Singapore",
       practiceSetting: "private_practice",
       professionalTitle: "Associate",
-      practiceAreas: ["Litigation"],
+      practiceAreas: ["Employment"],
     },
     updatePersonalisation,
   }),
@@ -68,16 +68,16 @@ describe("PersonalisationPage", () => {
       screen.getByRole("menuitemradio", { name: "General Counsel" }),
     );
     await user.click(
-      screen.getByRole("button", { name: "Professional setting" }),
+      screen.getByRole("button", { name: "Your role" }),
     );
-    await user.click(screen.getByRole("menuitemradio", { name: "In-house" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Legal-aid or advocate" }));
     await user.click(
-      screen.getByRole("button", { name: "Jurisdiction of practice" }),
+      screen.getByRole("button", { name: "Jurisdiction" }),
     );
     await user.click(screen.getByRole("menuitemradio", { name: "Australia" }));
     await user.click(screen.getByRole("button", { name: "Practice areas" }));
     const practiceAreaOption = screen.getByRole("menuitemcheckbox", {
-      name: "Data Protection and Privacy",
+      name: "Housing & Eviction",
     });
     expect(practiceAreaOption).toHaveClass(
       "text-xs",
@@ -92,10 +92,10 @@ describe("PersonalisationPage", () => {
         jurisdiction: "Australia",
         practiceSetting: "in_house",
         professionalTitle: "General Counsel",
-        practiceAreas: ["Litigation", "Data Protection and Privacy"],
+        practiceAreas: ["Employment", "Housing & Eviction"],
       }),
     );
-    expect(screen.getByText("Practice areas").parentElement).toHaveTextContent(
+    expect(screen.getByText("Type of legal matter").parentElement).toHaveTextContent(
       "Saved",
     );
     expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("PersonalisationPage", () => {
     await user.click(screen.getByRole("menuitemcheckbox", { name: "Other" }));
     await user.keyboard("{Escape}");
     expect(
-      screen.getByText("Enter your other practice area"),
+      screen.getByText("Enter your type of legal matter"),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Title" }));
@@ -120,7 +120,7 @@ describe("PersonalisationPage", () => {
         practiceSetting: "private_practice",
         professionalTitle: "Partner",
         // The half-finished Other box falls back to the stored areas.
-        practiceAreas: ["Litigation"],
+        practiceAreas: ["Employment"],
       }),
     );
   });
@@ -159,7 +159,7 @@ describe("PersonalisationPage", () => {
         jurisdiction: "Singapore",
         practiceSetting: "private_practice",
         professionalTitle: "Partner",
-        practiceAreas: ["Litigation"],
+        practiceAreas: ["Employment"],
       }),
     );
   });

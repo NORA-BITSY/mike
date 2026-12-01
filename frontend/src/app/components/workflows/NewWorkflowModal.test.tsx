@@ -112,7 +112,7 @@ describe("NewWorkflowModal editing", () => {
 
     it("pairs Type with Jurisdiction and presets Practice area from the profile", async () => {
         useUserProfile.mockReturnValue({
-            profile: { practiceAreas: ["Litigation"] },
+            profile: { practiceAreas: ["Employment"] },
         });
         render(<NewWorkflowModal open onClose={vi.fn()} onCreated={vi.fn()} />);
 
@@ -122,7 +122,7 @@ describe("NewWorkflowModal editing", () => {
         expect(typeField?.parentElement).toBe(jurisdictionField?.parentElement);
         expect(typeField?.parentElement).toHaveClass("grid", "md:grid-cols-2");
         expect(await screen.findByLabelText("Practice area")).toHaveTextContent(
-            "Litigation",
+            "Employment",
         );
     });
 

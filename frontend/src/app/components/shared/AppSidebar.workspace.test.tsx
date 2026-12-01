@@ -165,17 +165,17 @@ describe("AppSidebar workspace switcher", () => {
     const user = userEvent.setup();
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    expect(heading()).toHaveTextContent("Mike");
+    expect(heading()).toHaveTextContent("NORA One");
     // The logo is only the way home.
     expect(
       screen.queryByRole("button", { name: "Switch workspace" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mike" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "NORA One" })).toHaveAttribute(
       "href",
       "/assistant",
     );
     expect(
-      screen.getByRole("link", { name: "Mike" }).querySelector("svg"),
+      screen.getByRole("link", { name: "NORA One" }).querySelector("svg"),
     ).toBeNull();
     await openAccountMenu(user);
     expect(screen.getByRole("menuitem", { name: "Settings" })).toBeVisible();
@@ -189,7 +189,7 @@ describe("AppSidebar workspace switcher", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     expect(heading()).toHaveTextContent("Acme LLP");
-    expect(heading()).not.toHaveTextContent("Mike");
+    expect(heading()).not.toHaveTextContent("NORA One");
     // The name is the switcher, and says in full which workspace it is.
     const switcher = screen.getByRole("button", { name: "Switch workspace" });
     expect(switcher).toContainElement(heading());
@@ -203,12 +203,12 @@ describe("AppSidebar workspace switcher", () => {
     state.workspaceId = "personal";
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    expect(heading()).toHaveTextContent("Mike");
+    expect(heading()).toHaveTextContent("NORA One");
     expect(screen.queryByText("Personal")).not.toBeInTheDocument();
   });
 
   it("shows a placeholder, not Mike, while a remembered organization's name loads", () => {
-    // "Mike" means personal work. Saying it for the moment before the
+    // "NORA One" means personal work. Saying it for the moment before the
     // organization's name arrives would name the wrong workspace.
     state.organizations = null;
     state.workspaceId = ACME.id;
@@ -217,7 +217,7 @@ describe("AppSidebar workspace switcher", () => {
     expect(
       screen.getByRole("status", { name: "Loading workspace" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Mike")).not.toBeInTheDocument();
+    expect(screen.queryByText("NORA One")).not.toBeInTheDocument();
   });
 
   it("sets an organization's name at the size Mike is, in the same header row", () => {
@@ -612,6 +612,6 @@ describe("AppSidebar workspace switcher", () => {
     expect(
       vi.mocked(listProjectsPage).mock.calls[0][0]?.workspace,
     ).toBeUndefined();
-    expect(heading()).toHaveTextContent("Mike");
+    expect(heading()).toHaveTextContent("NORA One");
   });
 });
