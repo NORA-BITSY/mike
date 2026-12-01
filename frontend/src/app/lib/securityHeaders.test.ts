@@ -70,6 +70,22 @@ describe("web app security headers", () => {
         ).toEqual({});
     });
 
+    it("permits Cloudflare Web Analytics and its same-origin beacon endpoint", async () => {
+        vi.stubEnv("NODE_ENV", "production");
+        const policy = (await pageHeaders())["Content-Security-Policy-Report-Only"];
+        const scriptSrc = policy
+            .split(";")
+            .map((directive) => directive.trim())
+            .find((directive) => directive.startsWith("script-src "));
+        const connectSrc = policy
+            .split(";")
+            .map((directive) => directive.trim())
+            .find((directive) => directive.startsWith("connect-src "));
+
+        expect(scriptSrc?.split(" ")).toContain("https://static.cloudflareinsights.com");
+        expect(connectSrc?.split(" ")).toContain("'self'");
+    });
+
     it("lets the PDF viewer load pdf.js standard fonts under the report-only policy", async () => {
         // PdfView passes STANDARD_FONT_DATA_URL to pdf.js, which loads the
         // standard fonts from that origin; a font-src without it reports (and,

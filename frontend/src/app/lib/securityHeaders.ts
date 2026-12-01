@@ -39,6 +39,7 @@ const ENFORCED_CSP = [
  * - 'unsafe-inline' scripts: Next's inline bootstrap scripts (no nonces yet).
  * - 'wasm-unsafe-eval': the DOCX editor's HarfBuzz text shaper.
  * - apis.google.com, docs.google.com: the Google Picker (lib/googlePicker.ts).
+ * - static.cloudflareinsights.com: Cloudflare Web Analytics' versioned beacon.
  * - cdn.jsdelivr.net fonts: the DOCX editor's font fallback.
  * - unpkg.com fonts: pdf.js standard fonts for PDF previews
  *   (STANDARD_FONT_DATA_URL in components/shared/views/highlightQuote.ts).
@@ -55,6 +56,7 @@ function reportOnlyCsp(production: boolean): string {
             // React's development build evaluates code for fast refresh.
             ...(production ? [] : ["'unsafe-eval'"]),
             "https://apis.google.com",
+            "https://static.cloudflareinsights.com",
         ].join(" "),
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
