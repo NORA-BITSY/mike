@@ -18,7 +18,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
-      JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
       JWT_EXP: 3600
     volumes:
       - db_data:/var/lib/postgresql/data
@@ -43,7 +43,7 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:postgres@db:5432/postgres
       GOTRUE_SITE_URL: ${FRONTEND_URL:-http://localhost:3000}
       GOTRUE_URI_ALLOW_LIST: "*"
-      GOTRUE_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
       GOTRUE_JWT_EXP: "3600"
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
@@ -96,7 +96,7 @@ services:
       PGRST_DB_URI: postgres://authenticator:postgres@db:5432/postgres
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: anon
-      PGRST_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      PGRST_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
     restart: unless-stopped
 
   # --- Supabase: gateway. The backend reaches Auth/PostgREST through here.
@@ -395,6 +395,25 @@ services:
   #     redis:
   #       condition: service_healthy
   #   restart: unless-stopped
+
+  # --- Local LitDB MCP on the host. Forward only through the Docker bridge;
+  # the LitDB server itself remains bound to host loopback.
+  litdb-loopback-bridge:
+    image: node:22-alpine
+    network_mode: host
+    command:
+      - node
+      - -e
+      - >-
+        const net=require("node:net");
+        const server=net.createServer(client=>{
+        const upstream=net.connect(8090,"127.0.0.1");
+        client.pipe(upstream);upstream.pipe(client);
+        upstream.on("error",()=>client.destroy());
+        client.on("error",()=>upstream.destroy());
+        });
+        server.listen(8090,"172.17.0.1");
+    restart: unless-stopped
 
   frontend:
     build:

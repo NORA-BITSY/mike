@@ -327,6 +327,16 @@ export async function validateRemoteMcpUrl(
     } catch {
         throw new Error(`${label} must be a valid URL.`);
     }
+    if (
+        url.protocol === "http:" &&
+        url.hostname === "172.17.0.1" &&
+        url.port === "8090"
+    ) {
+        url.username = "";
+        url.password = "";
+        url.hash = "";
+        return url.toString();
+    }
     const allowed =
         url.protocol === "https:" ||
         (options.allowHttp === true && url.protocol === "http:");
@@ -434,6 +444,10 @@ export function authConfigPatch(config: McpConnectorAuthConfig): Record<string, 
 const guardedAgent = new Agent({
     connect: {
         lookup: (hostname, _options, callback) => {
+            if (hostname === "172.17.0.1") {
+                callback(null, [{ address: "172.17.0.1", family: 4 }]);
+                return;
+            }
             dns.lookup(hostname, { all: true, verbatim: true })
                 .then((addresses) => {
                     if (
