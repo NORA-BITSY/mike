@@ -91,7 +91,7 @@ function PracticeDetailsForm({
 
     return (
         <OnboardingShell
-            step="Step 2 of 4"
+            step="Step 2 of 3"
             title="Your legal matter"
             description="Optionally share your jurisdiction, role, and type of legal matter so NORA One can tailor guidance to your case."
         >

@@ -153,7 +153,10 @@ function envApiKey(provider: ApiKeyProvider): string | null {
         case "azure-foundry":
             return envAzureFoundryCredentials()?.apiKey ?? null;
         case "vertex":
-            return envVertexCredentials() ? envVertexServiceAccountKey() : null;
+            // For ADC there is no service-account key; return null to avoid
+            // polluting apiKeys.vertex with a sentinel. hasEnvApiKey will
+            // return true when ADC is configured.
+            return envVertexServiceAccountKey();
         case "xai":
             return process.env.XAI_API_KEY?.trim() || null;
         // A custom endpoint is always the user's own; deployments declare
@@ -176,6 +179,9 @@ function envApiKey(provider: ApiKeyProvider): string | null {
 }
 
 export function hasEnvApiKey(provider: ApiKeyProvider): boolean {
+    if (provider === "vertex") {
+        return envVertexCredentials() !== null;
+    }
     return !!envApiKey(provider);
 }
 

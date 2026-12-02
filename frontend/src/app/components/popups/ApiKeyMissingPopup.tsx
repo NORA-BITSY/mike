@@ -7,6 +7,7 @@ import {
     providerKeysHref,
     useWorkspaceSettingsScope,
 } from "@/app/hooks/useWorkspaceSettingsScope";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 interface Props {
     open: boolean;
@@ -25,7 +26,7 @@ export function ApiKeyMissingPopup({
 }: Props) {
     const router = useRouter();
     const scope = useWorkspaceSettingsScope();
-    if (!open) return null;
+    if (isManagedRoutingEnabled() || !open) return null;
 
     // Keys are managed where the active workspace's keys live: the caller's
     // own Settings in Personal, the organization's settings for its owners

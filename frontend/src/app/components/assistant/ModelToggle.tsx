@@ -24,6 +24,7 @@ import {
 } from "@/app/contexts/WorkspaceContext";
 import { useOllamaModels } from "@/app/hooks/useOllamaModels";
 import { useConfiguredModels } from "@/app/hooks/useConfiguredModels";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 export type { ReasoningLevel };
 
@@ -123,6 +124,7 @@ export function ModelToggle({
   const inOrganization =
     workspaceId !== null && workspaceId !== PERSONAL_WORKSPACE;
   const emptyReason = noModelsReason(apiKeys, routerSelections, inOrganization);
+  if (isManagedRoutingEnabled()) return null;
   return (
     <ModelToggleUI
       value={value}

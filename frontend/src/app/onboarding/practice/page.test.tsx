@@ -49,7 +49,7 @@ describe("OnboardingPracticePage", () => {
     const user = userEvent.setup();
     const { container } = render(<OnboardingPracticePage />);
 
-    expect(screen.getByText("Step 2 of 4")).toBeVisible();
+    expect(screen.getByText("Step 2 of 3")).toBeVisible();
     expect(
       container.querySelector('[data-slot="settings-row"]'),
     ).not.toBeInTheDocument();
@@ -57,11 +57,7 @@ describe("OnboardingPracticePage", () => {
     await user.click(
       screen.getByRole("button", { name: "Jurisdiction" }),
     );
-    await user.click(screen.getByRole("menuitemradio", { name: "Other" }));
-    await user.type(
-      screen.getByRole("textbox", { name: "Other jurisdiction" }),
-      "England and Wales",
-    );
+    await user.click(screen.getByRole("menuitemradio", { name: "California" }));
     await user.click(screen.getByRole("button", { name: "Your role" }));
     await user.click(
       screen.getByRole("menuitemradio", { name: "Attorney" }),
@@ -82,7 +78,7 @@ describe("OnboardingPracticePage", () => {
 
     await waitFor(() =>
       expect(updatePersonalisation).toHaveBeenCalledWith({
-        jurisdiction: "England and Wales",
+        jurisdiction: "California",
         practiceSetting: "private_practice",
         practiceAreas: ["Family & Custody", "Civil Rights / Section 1983"],
       }),
@@ -97,7 +93,7 @@ describe("OnboardingPracticePage", () => {
     await user.click(
       screen.getByRole("button", { name: "Jurisdiction" }),
     );
-    await user.click(screen.getByRole("menuitemradio", { name: "Australia" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "California" }));
     await user.click(
       screen.getByRole("button", { name: "Your role" }),
     );

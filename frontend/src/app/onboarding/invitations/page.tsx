@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { OnboardingInvitations } from "@/app/components/auth/OnboardingInvitations";
 import { OnboardingShell } from "@/app/components/auth/OnboardingShell";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
+import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { PillButtonUI } from "@mike/ui";
@@ -27,11 +28,27 @@ export default function OnboardingInvitationsPage() {
 
 function InvitationStep({ userId }: { userId: string }) {
     const router = useRouter();
+    const { completeOnboarding } = useUserProfile();
     const [invitationsBusy, setInvitationsBusy] = useState(true);
+    const [finishing, setFinishing] = useState(false);
+    const [finishError, setFinishError] = useState(false);
+
+    async function finish() {
+        if (finishing || invitationsBusy) return;
+        setFinishing(true);
+        setFinishError(false);
+        const saved = await completeOnboarding();
+        if (saved) {
+            router.replace("/assistant");
+        } else {
+            setFinishError(true);
+            setFinishing(false);
+        }
+    }
 
     return (
         <OnboardingShell
-            step="Step 3 of 4"
+            step="Step 3 of 3"
             title="Organization invitations"
         >
             <OnboardingInvitations
@@ -44,7 +61,7 @@ function InvitationStep({ userId }: { userId: string }) {
                     type="button"
                     tone="white"
                     size="normal"
-                    disabled={invitationsBusy}
+                    disabled={invitationsBusy || finishing}
                     onClick={() => router.push("/onboarding/practice")}
                 >
                     Back
@@ -53,12 +70,18 @@ function InvitationStep({ userId }: { userId: string }) {
                     type="button"
                     tone="black"
                     size="normal"
-                    disabled={invitationsBusy}
-                    onClick={() => router.push("/onboarding/models")}
+                    disabled={invitationsBusy || finishing}
+                    onClick={() => void finish()}
                 >
-                    Continue
+                    {finishing ? "Finishing..." : "Finish"}
                 </PillButtonUI>
             </div>
+            <WarningPopup
+                open={finishError}
+                onClose={() => setFinishError(false)}
+                title="Unable to finish setup"
+                message="Please try again."
+            />
         </OnboardingShell>
     );
 }

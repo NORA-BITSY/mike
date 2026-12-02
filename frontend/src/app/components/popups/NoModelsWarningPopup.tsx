@@ -10,6 +10,7 @@ import {
     type NoModelsReason,
 } from "@mike/client";
 import { WarningPopup } from "./WarningPopup";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 export function NoModelsWarningPopup({
     reason,
@@ -18,6 +19,7 @@ export function NoModelsWarningPopup({
     reason: NoModelsReason | null;
     onClose: () => void;
 }) {
+    if (isManagedRoutingEnabled()) return null;
     if (!reason) return null;
 
     return <VisibleNoModelsWarning reason={reason} onClose={onClose} />;

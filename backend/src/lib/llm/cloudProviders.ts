@@ -24,6 +24,7 @@ export type VertexServiceAccount = {
     project: string;
 };
 export type VertexCredentials = VertexServiceAccount & { location: string };
+export type VertexAdcCredentials = { project: string; location: string; useAdc: true };
 export type CustomEndpointCredentials = { apiKey: string; baseUrl: string };
 
 // AWS region codes: "us-east-1", "eu-central-2", "us-gov-west-1",
@@ -342,13 +343,36 @@ export function envVertexServiceAccountKey(): string | null {
     return process.env.GOOGLE_VERTEX_CREDENTIALS_JSON?.trim() || null;
 }
 
+export function envVertexProject(): string | null {
+    return process.env.GOOGLE_VERTEX_PROJECT?.trim() || process.env.GOOGLE_CLOUD_PROJECT?.trim() || null;
+}
+
+export function envVertexLocation(): string | null {
+    return normalizeVertexLocation(
+        process.env.GOOGLE_VERTEX_LOCATION?.trim() || process.env.GOOGLE_CLOUD_LOCATION?.trim(),
+    );
+}
+
+export function envVertexAdcCredentials(): VertexAdcCredentials | null {
+    const project = envVertexProject();
+    const location = envVertexLocation();
+    if (project && location) {
+        return { project, location, useAdc: true };
+    }
+    return null;
+}
+
 /** The deployment's own Vertex AI credentials, when both halves are valid. */
-export function envVertexCredentials(): VertexCredentials | null {
+export function envVertexCredentials(): VertexCredentials | VertexAdcCredentials | null {
     const account = parseVertexServiceAccount(envVertexServiceAccountKey());
     const location = normalizeVertexLocation(
         process.env.GOOGLE_VERTEX_LOCATION,
     );
-    return account && location ? { ...account, location } : null;
+    if (account && location) {
+        return { ...account, location };
+    }
+    // Fall back to ADC if project and location are configured
+    return envVertexAdcCredentials();
 }
 
 /** The deployment's own Bedrock credentials, when both halves are set. */
@@ -435,7 +459,7 @@ export function azureFoundryCredentials(
  */
 export function vertexCredentials(
     apiKeys?: UserApiKeys,
-): VertexCredentials | null {
+): VertexCredentials | VertexAdcCredentials | null {
     if (userTurnedAway(apiKeys, "vertex")) return null;
     const key = apiKeys?.vertex?.trim();
     if (key) {

@@ -13,6 +13,7 @@ import {
   CUSTOM_ENDPOINT_URL_LABEL,
   customEndpointCredentials,
   vertexCredentials,
+  type VertexServiceAccount,
 } from "./cloudProviders";
 import { guardedFetch } from "../mcp/client";
 import { isBlockedDestinationError } from "../blockedDestination";
@@ -462,17 +463,30 @@ async function createVertexAdapter(
   const credentials = vertexCredentials(apiKeys);
   if (!credentials) {
     throw new Error(
-      "Google Vertex AI credentials are not configured. Set GOOGLE_VERTEX_CREDENTIALS_JSON and GOOGLE_VERTEX_LOCATION or add a user Vertex AI service-account key and location.",
+      "Google Vertex AI credentials are not configured. Set GOOGLE_VERTEX_CREDENTIALS_JSON and GOOGLE_VERTEX_LOCATION, or GOOGLE_VERTEX_PROJECT and GOOGLE_VERTEX_LOCATION for ADC, or add a user Vertex AI service-account key and location.",
     );
   }
-  // A ready-made auth client keeps google-auth-library from ever looking for
-  // ambient credentials (a deployment may hold its own for storage).
-  const settings = {
-    project: credentials.project,
-    location: credentials.location,
-    googleAuthOptions: { authClient: await vertexAuthClient(credentials) },
-    fetch: aiSdkFetch,
-  };
+  const isAdc = "useAdc" in credentials && credentials.useAdc === true;
+  // For ADC, let the SDK discover credentials via GOOGLE_APPLICATION_CREDENTIALS or ambient ADC.
+  // For service account, use explicit auth client to avoid ambient credentials.
+  let settings:
+    | { project: string; location: string; fetch: typeof aiSdkFetch }
+    | { project: string; location: string; googleAuthOptions: { authClient: Awaited<ReturnType<typeof vertexAuthClient>> }; fetch: typeof aiSdkFetch };
+  if (isAdc) {
+    settings = {
+      project: credentials.project,
+      location: credentials.location,
+      fetch: aiSdkFetch,
+    };
+  } else {
+    const serviceAccount = credentials as VertexServiceAccount & { location: string };
+    settings = {
+      project: serviceAccount.project,
+      location: serviceAccount.location,
+      googleAuthOptions: { authClient: await vertexAuthClient(serviceAccount) },
+      fetch: aiSdkFetch,
+    };
+  }
   const upstreamId = vertexModelId(model);
   const base = {
     provider: "vertex" as const,

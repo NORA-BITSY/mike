@@ -12,6 +12,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     const { user } = useAuth();
     const { profile, loading } = useUserProfile();
     const isOnboardingRoute = pathname.startsWith("/onboarding");
+    const isRemovedModelsRoute = pathname === "/onboarding/models";
     // Credential-recovery pages must stay reachable even when onboarding is
     // incomplete: a recovery link logs the user in, and bouncing them to
     // onboarding here would discard the recovery session before they can set
@@ -31,6 +32,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (!user || loading || !profile) return;
 
+        if (needsOnboarding && isRemovedModelsRoute) {
+            router.replace("/onboarding/invitations");
+            return;
+        }
         if (needsOnboarding && !isOnboardingRoute && !isAuthTransitionRoute) {
             router.replace("/onboarding/profile");
             return;
@@ -40,6 +45,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         }
     }, [
         isOnboardingRoute,
+        isRemovedModelsRoute,
         isAuthTransitionRoute,
         loading,
         needsOnboarding,
@@ -50,6 +56,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
     if (!user) return <>{children}</>;
     if (loading || !profile) return <FullScreenLoader />;
+    if (needsOnboarding && isRemovedModelsRoute) return <FullScreenLoader />;
     if (needsOnboarding && !isOnboardingRoute && !isAuthTransitionRoute) {
         return <FullScreenLoader />;
     }

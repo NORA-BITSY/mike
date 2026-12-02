@@ -18,6 +18,7 @@ import {
 } from "@/app/lib/cloudProviderSettings";
 import type { ApiKeyProvider, ApiKeySettings } from "@/app/lib/mikeApi";
 import { isRouterSlug } from "@mike/client";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 export type ByokProvider = {
   provider: ApiKeyProvider;
@@ -157,7 +158,7 @@ export function ByokProviderModal({ provider, enabledToggle, store, onClose }: {
       ? routerSlug
       : null;
 
-  if (!provider) return null;
+  if (isManagedRoutingEnabled() || !provider) return null;
 
   return (
     <ApiKeyField

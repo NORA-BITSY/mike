@@ -25,12 +25,7 @@ import {
     ChatSkeuoIcon,
     TabularReviewSkeuoIcon,
 } from "../shared/AppSidebarSkeuoIcons";
-import {
-    CANADA_PROVINCE_OPTIONS,
-    COUNTRY_OPTIONS,
-    OTHER_JURISDICTION_OPTION,
-    US_STATE_OPTIONS,
-} from "@/app/onboarding/options";
+import { US_JURISDICTION_OPTIONS } from "@/app/onboarding/options";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { AccessVisibilityField } from "../modals/AccessVisibilityField";
@@ -90,10 +85,7 @@ const LANGUAGE_OPTIONS = [
     "Swahili",
     "Other",
 ] as const;
-const JURISDICTION_OPTIONS = [
-    ...COUNTRY_OPTIONS,
-    OTHER_JURISDICTION_OPTION,
-] as const;
+const JURISDICTION_OPTIONS = US_JURISDICTION_OPTIONS;
 
 interface Props {
     open: boolean;
@@ -204,12 +196,7 @@ export function NewWorkflowModal({
         ? JURISDICTION_OPTIONS
         : [jurisdiction, ...JURISDICTION_OPTIONS];
     const jurisdictionOptions = baseJurisdictionOptions.filter(Boolean);
-    const jurisdictionRegionOptions =
-        jurisdiction === "United States"
-            ? US_STATE_OPTIONS
-            : jurisdiction === "Canada"
-              ? CANADA_PROVINCE_OPTIONS
-              : [];
+    const jurisdictionRegionOptions: readonly string[] = [];
     const effectiveJurisdictions = effectiveJurisdiction
         .split(",")
         .map((item) => item.trim())
@@ -297,26 +284,12 @@ export function NewWorkflowModal({
             const isKnownJurisdiction = (
                 JURISDICTION_OPTIONS as readonly string[]
             ).includes(savedJurisdiction);
-            const isUsState = (US_STATE_OPTIONS as readonly string[]).includes(
-                savedJurisdiction,
-            );
-            const isCanadaProvince = (
-                CANADA_PROVINCE_OPTIONS as readonly string[]
-            ).includes(savedJurisdiction);
             if (!isKnownJurisdiction && savedJurisdiction) {
-                if (isUsState) {
-                    setJurisdiction("United States");
-                    setJurisdictionRegion(savedJurisdiction);
-                    setCustomJurisdiction("");
-                } else if (isCanadaProvince) {
-                    setJurisdiction("Canada");
-                    setJurisdictionRegion(savedJurisdiction);
-                    setCustomJurisdiction("");
-                } else {
-                    setJurisdiction("Other");
-                    setJurisdictionRegion("");
-                    setCustomJurisdiction(savedJurisdiction);
-                }
+                // Preserve a legacy value for editing without offering foreign
+                // jurisdictions as new choices.
+                setJurisdiction("Other");
+                setJurisdictionRegion("");
+                setCustomJurisdiction(savedJurisdiction);
             } else {
                 setJurisdiction(savedJurisdiction);
                 setJurisdictionRegion("");
@@ -660,7 +633,7 @@ export function NewWorkflowModal({
                     }}
                 />
             )}
-            {isOtherJurisdiction && (
+            {false && (
                 <FormTextInput
                     ref={customJurisdictionInputRef}
                     type="text"

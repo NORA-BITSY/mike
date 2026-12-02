@@ -51,7 +51,7 @@ describe("OnboardingGate", () => {
         );
     });
 
-    it.each(["/onboarding/profile", "/onboarding/practice", "/onboarding/invitations", "/onboarding/models"])("allows incomplete users to use %s", (path) => {
+    it.each(["/onboarding/profile", "/onboarding/practice", "/onboarding/invitations"])("allows incomplete users to use %s", (path) => {
         state.pathname = path;
         render(
             <OnboardingGate>
@@ -61,6 +61,20 @@ describe("OnboardingGate", () => {
 
         expect(screen.getByText("Profile step")).toBeInTheDocument();
         expect(state.replace).not.toHaveBeenCalled();
+    });
+
+    it("redirects the removed model setup step to workspace invitations", async () => {
+        state.pathname = "/onboarding/models";
+        render(
+            <OnboardingGate>
+                <div>Model step</div>
+            </OnboardingGate>,
+        );
+
+        expect(screen.queryByText("Model step")).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(state.replace).toHaveBeenCalledWith("/onboarding/invitations"),
+        );
     });
 
     it("allows users without a display name to continue to practice onboarding", () => {

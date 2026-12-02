@@ -23,7 +23,7 @@ function Jurisdictions({ initial }: { initial: string[] }) {
 describe("PlaybookListField with options", () => {
   it("adds and removes chosen entries alongside typed ones", async () => {
     const user = userEvent.setup();
-    render(<Jurisdictions initial={["Hong Kong SAR", "new york"]} />);
+    render(<Jurisdictions initial={["California", "new york"]} />);
 
     await user.click(
       screen.getByRole("button", { name: "Choose jurisdictions" }),
@@ -33,30 +33,23 @@ describe("PlaybookListField with options", () => {
       screen.getByRole("menuitemcheckbox", { name: "New York" }),
     ).toHaveAttribute("aria-checked", "true");
     await user.click(
-      screen.getByRole("menuitemcheckbox", { name: "England and Wales" }),
+      screen.getByRole("menuitemcheckbox", { name: "Federal (United States)" }),
     );
     await user.click(screen.getByRole("menuitemcheckbox", { name: "New York" }));
 
     // The menu stays open, and an entry not in the list is kept.
     expect(
-      screen.getByRole("menuitemcheckbox", { name: "England and Wales" }),
+      screen.getByRole("menuitemcheckbox", { name: "Federal (United States)" }),
     ).toHaveAttribute("aria-checked", "true");
     expect(screen.getByLabelText("Jurisdictions")).toHaveValue(
-      "Hong Kong SAR, England and Wales",
+      "California, Federal (United States)",
     );
     expect(screen.getByLabelText("Saved")).toHaveTextContent(
-      "Hong Kong SAR|England and Wales",
+      "California|Federal (United States)",
     );
   });
 
-  it("keeps a state apart from a country of the same name", () => {
-    const georgias = PLAYBOOK_JURISDICTION_OPTIONS.filter(
-      (option) => option.label === "Georgia",
-    );
-    expect(georgias.map((option) => option.value)).toEqual([
-      "Georgia",
-      "Georgia (US)",
-    ]);
+  it("has unique values for all jurisdictions", () => {
     expect(
       new Set(PLAYBOOK_JURISDICTION_OPTIONS.map((option) => option.value)).size,
     ).toBe(PLAYBOOK_JURISDICTION_OPTIONS.length);

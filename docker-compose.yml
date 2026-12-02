@@ -356,6 +356,11 @@ services:
       - WORKERS_MODE=${WORKERS_MODE:-thread}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Read-only ADC mount for Google Vertex AI managed provider (NORA One Public Alpha).
+    # Host path: /home/pat/.config/gcloud/nora-one-adc.json (user must create).
+    # Container path: /run/secrets/nora-one-adc.json (referenced by GOOGLE_APPLICATION_CREDENTIALS).
+    volumes:
+      - /home/pat/.config/gcloud/nora-one-adc.json:/run/secrets/nora-one-adc.json:ro
     depends_on:
       workflow-sync:
         condition: service_completed_successfully
@@ -442,9 +447,12 @@ services:
         SENTRY_ORG: ${SENTRY_ORG:-}
         SENTRY_PROJECT: ${SENTRY_PROJECT:-}
         SENTRY_UPLOAD_ENABLED: ${SENTRY_UPLOAD_ENABLED:-0}
+        # NORA One Public Alpha: managed Vertex AI routing (server-side task
+        # routing via preconfigured Vertex AI).
+        NEXT_PUBLIC_MANAGED_ROUTING: ${NEXT_PUBLIC_MANAGED_ROUTING:-false}
       secrets:
         - SENTRY_AUTH_TOKEN
-    # Same default tag as the backend image; pull both or build both.
+    # Same default tag as the backend image; pull both or pull both.
     image: ${MIKE_IMAGE_REPO:-ghcr.io/open-legal-products}/mike-frontend:${MIKE_IMAGE_TAG:-2.1.0}
     environment:
       - API_BASE_URL=${API_BASE_URL:-http://backend:3001}
@@ -455,6 +463,9 @@ services:
       - SENTRY_MAX_REPEAT_EVENTS_PER_DAY=${SENTRY_MAX_REPEAT_EVENTS_PER_DAY:-}
       - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-}
       - SENTRY_RELEASE=${SENTRY_RELEASE:-}
+      # NORA One Public Alpha: managed Vertex AI routing (server-side task
+      # routing via preconfigured Vertex AI).
+      - NEXT_PUBLIC_MANAGED_ROUTING=${NEXT_PUBLIC_MANAGED_ROUTING:-false}
     ports:
       # Dokploy's own dashboard occupies 3000 — set FRONTEND_PORT there.
       - "${FRONTEND_PORT:-3000}:3000"

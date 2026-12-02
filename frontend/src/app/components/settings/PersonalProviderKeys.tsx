@@ -18,6 +18,7 @@ import { SettingsDescription } from "@/app/components/settings/SettingsText";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { isMfaRequiredError, type ApiKeyProvider } from "@/app/lib/mikeApi";
 import { reportFault } from "@/app/lib/userFacingError";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 /**
  * A provider is listed as saved once the user has saved their own key for it. It
@@ -127,6 +128,8 @@ export function PersonalProviderKeys({
             />
         );
     };
+
+    if (isManagedRoutingEnabled()) return null;
 
     return (
         <div className="@container space-y-8">

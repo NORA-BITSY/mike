@@ -17,8 +17,7 @@ import { FieldLabel } from "@/app/components/ui/form-field";
 import { cn } from "@/app/lib/utils";
 import type { PersonalisationDetails } from "@/app/lib/mikeApi";
 import {
-  COUNTRY_OPTIONS,
-  OTHER_JURISDICTION_OPTION,
+  US_JURISDICTION_OPTIONS,
   PRACTICE_AREA_OPTIONS,
   PRACTICE_SETTING_OPTIONS,
   PROFESSIONAL_TITLE_OPTIONS,
@@ -78,18 +77,8 @@ export function usePersonalisationFields(
         area as (typeof COMMON_PRACTICE_AREAS)[number],
       ),
   );
-  const initialUsesOtherJurisdiction =
-    !!initial.jurisdiction &&
-    !COUNTRY_OPTIONS.includes(
-      initial.jurisdiction as (typeof COUNTRY_OPTIONS)[number],
-    );
   const [jurisdictionChoice, setJurisdictionChoiceState] = useState(
-    initialUsesOtherJurisdiction
-      ? OTHER_JURISDICTION_OPTION
-      : initial.jurisdiction,
-  );
-  const [otherJurisdiction, setOtherJurisdictionState] = useState(
-    initialUsesOtherJurisdiction ? initial.jurisdiction : "",
+    initial.jurisdiction,
   );
   const [practiceSetting, setPracticeSettingState] =
     useState<PracticeSetting | null>(initial.practiceSetting);
@@ -108,10 +97,7 @@ export function usePersonalisationFields(
     ],
     [otherArea, otherSelected, selectedAreas],
   );
-  const jurisdiction =
-    jurisdictionChoice === OTHER_JURISDICTION_OPTION
-      ? otherJurisdiction.trim()
-      : jurisdictionChoice;
+  const jurisdiction = jurisdictionChoice;
   const details = useMemo<PersonalisationDetails>(
     () => ({
       jurisdiction: jurisdiction || null,
@@ -124,21 +110,16 @@ export function usePersonalisationFields(
 
   const changed = (field: PersonalisationField) => onFieldChange?.(field);
 
-  const jurisdictionIncomplete =
-    jurisdictionChoice === OTHER_JURISDICTION_OPTION &&
-    !otherJurisdiction.trim();
   const practiceAreasIncomplete = otherSelected && !otherArea.trim();
   const invalidGroups = useMemo<PersonalisationFieldGroup[]>(
     () => [
-      ...(jurisdictionIncomplete ? (["jurisdiction"] as const) : []),
       ...(practiceAreasIncomplete ? (["practiceAreas"] as const) : []),
     ],
-    [jurisdictionIncomplete, practiceAreasIncomplete],
+    [practiceAreasIncomplete],
   );
 
   return {
     jurisdictionChoice,
-    otherJurisdiction,
     practiceSetting,
     professionalTitle,
     selectedAreas,
@@ -147,18 +128,12 @@ export function usePersonalisationFields(
     practiceAreas,
     details,
     invalidGroups,
-    validationError: jurisdictionIncomplete
-      ? "Enter your jurisdiction"
-      : practiceAreasIncomplete
-        ? "Enter your type of legal matter"
-        : null,
+    validationError: practiceAreasIncomplete
+      ? "Enter your type of legal matter"
+      : null,
     setJurisdictionChoice(value: string) {
       setJurisdictionChoiceState(value);
       changed("jurisdiction");
-    },
-    setOtherJurisdiction(value: string) {
-      setOtherJurisdictionState(value);
-      changed("otherJurisdiction");
     },
     setPracticeSetting(value: PracticeSetting | null) {
       setPracticeSettingState(value);
@@ -245,46 +220,19 @@ export function PersonalisationFields({
       />
     ),
     jurisdiction: (
-      <>
-        <ProfileDropdown
-          id="jurisdiction"
-          label="Jurisdiction"
-          status={statusFor?.("jurisdiction")}
-          value={form.jurisdictionChoice || null}
-          placeholder="Select a country"
-          options={[
-            ...COUNTRY_OPTIONS.map((country) => ({
-              value: country,
-              label: country,
-            })),
-            {
-              value: OTHER_JURISDICTION_OPTION,
-              label: OTHER_JURISDICTION_OPTION,
-            },
-          ]}
-          onChange={form.setJurisdictionChoice}
-          maxHeight
-        />
-        {form.jurisdictionChoice === OTHER_JURISDICTION_OPTION && (
-          <div className="mt-4">
-            <FieldLabelRow
-              label="Other jurisdiction"
-              htmlFor="other-jurisdiction"
-              status={statusFor?.("otherJurisdiction")}
-            />
-            <InputUI
-              id="other-jurisdiction"
-              value={form.otherJurisdiction}
-              onChange={(event) =>
-                form.setOtherJurisdiction(event.target.value)
-              }
-              maxLength={100}
-              placeholder="Enter your jurisdiction"
-              className={`w-full ${authInputUIClassName}`}
-            />
-          </div>
-        )}
-      </>
+      <ProfileDropdown
+        id="jurisdiction"
+        label="Jurisdiction"
+        status={statusFor?.("jurisdiction")}
+        value={form.jurisdictionChoice || null}
+        placeholder="Select a jurisdiction"
+        options={US_JURISDICTION_OPTIONS.map((jurisdiction) => ({
+          value: jurisdiction,
+          label: jurisdiction,
+        }))}
+        onChange={form.setJurisdictionChoice}
+        maxHeight
+      />
     ),
     practiceAreas: (
       <div>
