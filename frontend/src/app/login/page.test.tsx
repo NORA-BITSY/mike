@@ -200,6 +200,17 @@ describe("LoginPage", () => {
         expect(screen.queryByRole("button", { name: "Continue with SSO" })).toBeNull();
     });
 
+    it("explains invitation access without offering public signup when closed", () => {
+        signInOptions.current = {
+            options: { google: false, sso: false, setupRequired: false, signup: false },
+            loaded: true,
+            providersKnown: true,
+        };
+        render(<LoginPage />);
+        expect(screen.getByText(/New accounts are by invitation/)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Sign up" })).toBeNull();
+    });
+
     it("shows no provider buttons until the deployment has said which it offers", () => {
         signInOptions.current = {
             options: { google: true, sso: true, setupRequired: false, signup: true },

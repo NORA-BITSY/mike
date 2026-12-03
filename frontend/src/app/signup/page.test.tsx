@@ -218,6 +218,17 @@ describe("SignupPage", () => {
         expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
     });
 
+    it("does not show a signup form before availability is known", () => {
+        signInOptions.current = {
+            options: { google: false, sso: false, setupRequired: false, signup: false },
+            loaded: false,
+            providersKnown: false,
+        };
+        render(<SignupPage />);
+        expect(screen.getByRole("heading", { name: "Checking account availability" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Sign up" })).toBeNull();
+    });
+
     it("explains that sign-up is closed instead of showing a form that cannot work", () => {
         signInOptions.current = {
             options: { google: false, sso: false, setupRequired: false, signup: false },
@@ -228,7 +239,7 @@ describe("SignupPage", () => {
         expect(
             screen.getByRole("heading", { name: "Sign-up isn't open yet" }),
         ).toBeInTheDocument();
-        expect(screen.getByText(/can't send confirmation emails/)).toBeInTheDocument();
+        expect(screen.getByText(/available by invitation/)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
         expect(screen.queryByRole("button", { name: "Sign up" })).toBeNull();
     });

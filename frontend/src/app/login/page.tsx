@@ -109,7 +109,11 @@ export default function LoginPage() {
     }
     const [loginMode, setLoginMode] = useState<"account" | "guest" | null>(null);
     const [guest, setGuest] = useState<GuestCredentials | null>(null);
-    const { options: signInOptions, providersKnown } = useSignInOptions();
+    const {
+        options: signInOptions,
+        providersKnown,
+        loaded: signInOptionsLoaded,
+    } = useSignInOptions();
 
     useEffect(() => {
         if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
@@ -384,15 +388,23 @@ export default function LoginPage() {
                         </form>
                     </details>
                 </div>
-                <div className="text-center text-sm text-gray-500">
-                    Don&apos;t have an account?{" "}
-                    <Link
-                        href="/signup"
-                        className="font-medium transition-colors hover:text-gray-950"
-                    >
-                        Sign up
-                    </Link>
-                </div>
+                {signInOptions.signup ? (
+                    <div className="text-center text-sm text-gray-500">
+                        Don&apos;t have an account?{" "}
+                        <Link
+                            href="/signup"
+                            className="font-medium transition-colors hover:text-gray-950"
+                        >
+                            Sign up
+                        </Link>
+                    </div>
+                ) : (
+                    <p className="text-center text-sm text-gray-500">
+                        {signInOptionsLoaded
+                            ? "New accounts are by invitation. Use the link in your invitation email to get started."
+                            : "Checking account availability…"}
+                    </p>
+                )}
             </div>
             <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
             <WarningPopup

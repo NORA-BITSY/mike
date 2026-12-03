@@ -391,11 +391,27 @@ describe("auth routes", () => {
       expect(response.status).toBe(403);
       expect(response.body).toEqual({
         code: "signup_email_not_configured",
-        detail: expect.stringContaining("can't send confirmation emails"),
+        detail: expect.stringContaining("New accounts aren't open"),
       });
       expect(authClient.auth.signUp).not.toHaveBeenCalled();
     } finally {
       delete process.env.MIKE_FIRST_RUN_SETUP;
+    }
+  });
+
+  it("refuses public sign-up when GoTrue disables registration", async () => {
+    process.env.GOTRUE_DISABLE_SIGNUP = "true";
+    try {
+      const response = await request(app)
+        .post("/auth/signup")
+        .set("Origin", origin)
+        .send({ email: user.email, password: "correct-horse-battery" });
+
+      expect(response.status).toBe(403);
+      expect(response.body.detail).toContain("New accounts aren't open");
+      expect(authClient.auth.signUp).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.GOTRUE_DISABLE_SIGNUP;
     }
   });
 
