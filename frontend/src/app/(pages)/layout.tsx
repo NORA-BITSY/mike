@@ -85,6 +85,20 @@ export default function MikeLayout({
     const sidebarValue = useMemo(() => ({ setSidebarOpen }), [setSidebarOpen]);
 
     useEffect(() => {
+        if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
+            const hashParams = new URLSearchParams(
+                window.location.hash.replace(/^#/, ""),
+            );
+            const hashType = hashParams.get("type");
+            const next =
+                hashType === "recovery" || hashType === "invite"
+                    ? "/reset-password"
+                    : "/assistant";
+            router.replace(
+                `/auth/callback?next=${encodeURIComponent(next)}${window.location.hash}`,
+            );
+            return;
+        }
         if (!authLoading && !isAuthenticated) {
             router.push("/login");
         }

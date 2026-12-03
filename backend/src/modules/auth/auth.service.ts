@@ -83,10 +83,16 @@ export const handoffRequestIdSchema = z
   .min(16)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
-export const exchangeSchema = z.object({
+export const exchangeCodeSchema = z.object({
   code: z.string().trim().min(1).max(4096),
   handoffRequestId: handoffRequestIdSchema.optional(),
 });
+export const exchangeTokensSchema = z.object({
+  accessToken: z.string().trim().min(1).max(8192),
+  refreshToken: z.string().trim().min(1).max(8192),
+  handoffRequestId: handoffRequestIdSchema.optional(),
+});
+export const exchangeSchema = z.union([exchangeCodeSchema, exchangeTokensSchema]);
 export const handoffSchema = z.object({
   ticket: z
     .string()

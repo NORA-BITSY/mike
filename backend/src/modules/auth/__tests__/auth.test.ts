@@ -660,6 +660,32 @@ describe("auth routes", () => {
     );
   });
 
+  it("exchanges direct access/refresh tokens for a cookie session", async () => {
+    authClient.auth.setSession.mockResolvedValue({
+      data: { user, session },
+      error: null,
+    });
+
+    const response = await request(app)
+      .post("/auth/exchange")
+      .set("Origin", origin)
+      .send({ accessToken: "test-access-token", refreshToken: "test-refresh-token" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      user: {
+        id: user.id,
+        email: user.email,
+        pendingEmail: null,
+        createdWithGoogle: false,
+      },
+    });
+    expect(authClient.auth.setSession).toHaveBeenCalledWith({
+      access_token: "test-access-token",
+      refresh_token: "test-refresh-token",
+    });
+  });
+
   it("redeems a Word handoff into an HttpOnly session without returning tokens", async () => {
     process.env.WORD_ADDIN_URL = wordOrigin;
     consumeAuthHandoff.mockResolvedValue({
