@@ -4729,3 +4729,167 @@ export async function deletePlaybook(playbookId: string): Promise<void> {
         method: "DELETE",
     });
 }
+
+// ---------------------------------------------------------------------------
+// Cases (docs/cases.md): a record shared by opposing sides. The server
+// decides what each side may see; these calls only carry the caller's ask.
+// ---------------------------------------------------------------------------
+
+export type CaseSideKind = "parent" | "agency" | "child" | "court";
+export type CaseRole =
+    | "party"
+    | "counsel"
+    | "staff"
+    | "supervisor"
+    | "advocate"
+    | "judicial_officer"
+    | "clerk";
+
+/** The caller's seat on one case: the case, their side, their role. */
+export interface CaseMembership {
+    case_id: string;
+    title: string;
+    jurisdiction: string;
+    case_number: string | null;
+    status: "active" | "closed";
+    created_at: string;
+    updated_at: string;
+    member_id: string;
+    side_id: string;
+    side_kind: CaseSideKind;
+    side_label: string;
+    role: CaseRole;
+    is_admin: boolean;
+}
+
+export interface CaseSide {
+    id: string;
+    kind: CaseSideKind;
+    label: string;
+    created_at: string;
+}
+
+export interface CaseMember {
+    id: string;
+    side_id: string;
+    user_id: string;
+    role: CaseRole;
+    is_admin: boolean;
+    created_at: string;
+}
+
+export interface CaseInvitation {
+    id: string;
+    case_id: string;
+    side_id: string;
+    email: string;
+    role: CaseRole;
+    is_admin: boolean;
+    invited_by: string | null;
+    status: "pending" | "accepted" | "declined" | "cancelled";
+    expires_at: string;
+    created_at: string;
+}
+
+export interface CaseDetail {
+    case: CaseMembership;
+    sides: CaseSide[];
+    members: CaseMember[];
+    /** Pending invitations to the caller's side, and those the caller sent. */
+    invitations: CaseInvitation[];
+}
+
+export interface MyCaseInvitation {
+    id: string;
+    case_id: string;
+    case_title: string;
+    side_label: string;
+    side_kind: CaseSideKind;
+    role: CaseRole;
+    expires_at: string;
+}
+
+export interface CreateCaseInput {
+    title: string;
+    jurisdiction?: string;
+    case_number?: string | null;
+    side_kind: CaseSideKind;
+    side_label: string;
+    role: CaseRole;
+}
+
+/**
+ * Invite to the caller's own side (neither `side_id` nor `new_side`), to a
+ * side nobody is on yet (`side_id`), or to a new side (`new_side`).
+ */
+export interface InviteToCaseInput {
+    email: string;
+    role: CaseRole;
+    is_admin?: boolean;
+    side_id?: string;
+    new_side?: { kind: CaseSideKind; label: string };
+}
+
+function casePath(caseId: string, rest = ""): string {
+    return `/cases/${encodeURIComponent(caseId)}${rest}`;
+}
+
+export async function listCases(): Promise<CaseMembership[]> {
+    return apiRequest<CaseMembership[]>("cases.list", "/cases");
+}
+
+export async function createCase(input: CreateCaseInput): Promise<CaseMembership> {
+    return apiRequest<CaseMembership>("cases.create", "/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function getCaseDetail(caseId: string): Promise<CaseDetail> {
+    return apiRequest<CaseDetail>("cases.get", casePath(caseId));
+}
+
+export async function inviteToCase(
+    caseId: string,
+    input: InviteToCaseInput,
+): Promise<{ id: string }> {
+    return apiRequest<{ id: string }>("cases.invite", casePath(caseId, "/invitations"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function cancelCaseInvitation(
+    caseId: string,
+    invitationId: string,
+): Promise<void> {
+    await apiRequest(
+        "cases.invite",
+        casePath(caseId, `/invitations/${encodeURIComponent(invitationId)}`),
+        { method: "DELETE" },
+    );
+}
+
+export async function listMyCaseInvitations(): Promise<MyCaseInvitation[]> {
+    return apiRequest<MyCaseInvitation[]>("cases.invitations", "/cases/invitations");
+}
+
+export async function acceptCaseInvitation(
+    invitationId: string,
+): Promise<CaseMembership> {
+    return apiRequest<CaseMembership>(
+        "cases.invitations",
+        `/cases/invitations/${encodeURIComponent(invitationId)}/accept`,
+        { method: "POST" },
+    );
+}
+
+export async function declineCaseInvitation(invitationId: string): Promise<void> {
+    await apiRequest(
+        "cases.invitations",
+        `/cases/invitations/${encodeURIComponent(invitationId)}/decline`,
+        { method: "POST" },
+    );
+}

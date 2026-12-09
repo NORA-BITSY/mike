@@ -91,6 +91,16 @@ export const ACTION_LABELS: Record<string, string> = {
   "export.account": "Account data exported",
   "export.tabular": "Review exported",
   "export.memory": "Memory exported",
+  "case.created": "Case opened",
+  "case.invite.created": "Case invitation created",
+  "case.invite.accepted": "Case invitation accepted",
+  "case.invite.declined": "Case invitation declined",
+  "case.invite.cancelled": "Case invitation cancelled",
+  "case.member.removed": "Case member removed",
+  "case.member.left": "Left case",
+  "case.entry.added": "Case entry added",
+  "case.entry.withdrawn": "Case entry withdrawn",
+  "case.entry.responded": "Responded to case entry",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {
@@ -102,6 +112,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   workflows: "Workflows",
   account: "Account",
   organization: "Organization",
+  case: "Cases",
 };
 
 export function auditLabel(value: string): string {
@@ -179,6 +190,7 @@ export function auditSubject(event: AuditEvent) {
     type = "Review";
   else if (action.startsWith("playbook.run")) type = "Playbook run";
   else if (action.startsWith("playbook.")) type = "Playbook";
+  else if (action.startsWith("case.")) type = "Case";
   else if (action === "export.chats") type = "Chats";
   else if (action === "export.account") type = "Account";
   else if (action === "export.memory") type = "Memory";
