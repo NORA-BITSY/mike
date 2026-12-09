@@ -1,0 +1,156 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "request",
+      "type": "inputNode",
+      "name": "Request",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "table",
+      "type": "decisionTableNode",
+      "name": "Wisconsin CHIPS flag rules",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "content": {
+        "hitPolicy": "collect",
+        "inputs": [
+          {
+            "id": "kind",
+            "name": "Check kind",
+            "field": "kind"
+          },
+          {
+            "id": "when",
+            "name": "When (expression over the check)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ruleId",
+            "name": "Rule",
+            "field": "ruleId"
+          },
+          {
+            "id": "type",
+            "name": "Flag type",
+            "field": "type"
+          },
+          {
+            "id": "severity",
+            "name": "Severity",
+            "field": "severity"
+          },
+          {
+            "id": "clearedBy",
+            "name": "Cleared by",
+            "field": "clearedBy"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "f001",
+            "ruleId": "\"f001\"",
+            "kind": "\"document\"",
+            "when": "level == 'required' and present != true",
+            "type": "\"missing\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"File the document, or record why it does not apply.\""
+          },
+          {
+            "_id": "f002",
+            "ruleId": "\"f002\"",
+            "kind": "\"document\"",
+            "when": "level == 'conditional' and present != true",
+            "type": "\"missing\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"File the document, or record why the condition is not met.\""
+          },
+          {
+            "_id": "f003",
+            "ruleId": "\"f003\"",
+            "kind": "\"document\"",
+            "when": "present == true and confirmed != true and daysUnconfirmed >= settings.unconfirmedAfterDays",
+            "type": "\"unfinished\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"A person on the uploading side confirms the parsed document.\""
+          },
+          {
+            "_id": "f004",
+            "ruleId": "\"f004\"",
+            "kind": "\"clock\"",
+            "when": "satisfied != true and daysRemaining < 0",
+            "type": "\"clock\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"File the satisfying document or hold the event, or record the reason for the delay.\""
+          },
+          {
+            "_id": "f005",
+            "ruleId": "\"f005\"",
+            "kind": "\"clock\"",
+            "when": "satisfied != true and daysRemaining >= 0 and daysRemaining <= settings.clockWarningDays",
+            "type": "\"clock\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"File the satisfying document or hold the event before the due date.\""
+          },
+          {
+            "_id": "f006",
+            "ruleId": "\"f006\"",
+            "kind": "\"request\"",
+            "when": "responded != true and daysOpen >= settings.pendingAfterDays",
+            "type": "\"pending\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record the response, or a follow-up.\""
+          },
+          {
+            "_id": "f007",
+            "ruleId": "\"f007\"",
+            "kind": "\"authority\"",
+            "when": "verification == 'unverified'",
+            "type": "\"unverified_authority\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Check the entry against the official text and update the pack.\""
+          },
+          {
+            "_id": "f008",
+            "ruleId": "\"f008\"",
+            "kind": "\"authority\"",
+            "when": "verification == 'partial'",
+            "type": "\"unverified_authority\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"Open the official text and mark the entry verified.\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "response",
+      "type": "outputNode",
+      "name": "Response",
+      "position": {
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "request-table",
+      "sourceId": "request",
+      "targetId": "table",
+      "type": "edge"
+    },
+    {
+      "id": "table-response",
+      "sourceId": "table",
+      "targetId": "response",
+      "type": "edge"
+    }
+  ]
+}
