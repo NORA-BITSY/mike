@@ -1,0 +1,131 @@
+# Cases: a record shared by opposing sides
+
+A case is a child-welfare matter worked on by people who are opposed to each
+other: a parent, an agency, a child's advocate, a court. They need one record
+they can all see, and each needs somewhere the others cannot see. This page
+is the reference for how the `cases` module holds that line.
+
+Status: **phase 0**. Backend only. Membership, invitations and the two-sided
+record exist; documents, the required-document manifest, flags and scoring
+come in later phases and attach to the same model.
+
+## Why not a project
+
+A project assumes one trusted group. Its roles (`owner`, `editor`, `viewer`)
+say how much a person may do, and everyone who can open a project can read
+all of it. A case needs to say *whose* something is, and to keep some of it
+from people who can otherwise open the case. So a case has its own
+membership model and does not reuse `lib/access.ts` or `lib/permissions.ts`.
+
+## The model
+
+| Thing | Table | What it is |
+|---|---|---|
+| Case | `nora_cases` | Title, jurisdiction pack id (`us-wi`), case number, `active` or `closed` |
+| Side | `nora_case_sides` | A group that speaks with one voice: "Father", "Mother", "Department", "Guardian ad litem", "Court". Kind is `parent`, `agency`, `child` or `court` |
+| Member | `nora_case_members` | One person on one side, with a role and an `is_admin` flag |
+| Invitation | `nora_case_invitations` | A pending offer of a seat, addressed by email. Grants nothing until accepted |
+| Entry | `nora_case_entries` | One statement by one side. `shared` (every side reads it) or `side` (only the authoring side) |
+| Response | `nora_case_entry_responses` | Another side's `confirm`, `dispute` or `comment` on a shared entry |
+
+Two parents are two sides. They may be opposed to each other as well as to
+the agency, so "parent" is a kind of side, not a side.
+
+Roles and the kinds of side they fit:
+
+| Side kind | Roles |
+|---|---|
+| `parent`, `child` | `party`, `counsel`, `advocate` |
+| `agency` | `staff`, `supervisor`, `counsel` |
+| `court` | `judicial_officer`, `clerk` |
+
+## The rules, and where each is enforced
+
+Every table has row-level security enabled with no policies, and `anon` and
+`authenticated` hold no privileges, like the rest of the schema. The backend
+reaches them with the service role. Because the service role can do anything,
+the rules below are held **in the database**, so one missed filter in a
+service function is not enough to cross a side.
+
+| Rule | Enforced by |
+|---|---|
+| A person is on at most one side of a case, for the life of the case | `unique (case_id, user_id)`; removal sets `removed_at` and keeps the row; the identity trigger refuses deletes and any change of case, side or person |
+| A role must fit its side's kind | `nora_case_guard_role` trigger on members and invitations |
+| A side with members is added to only by its own admins | `nora_invite_to_case` |
+| Joining needs consent and a confirmed email address | `nora_accept_case_invitation`; `requireAuth` leaves `userEmail` empty until the address is confirmed |
+| An entry is written under the author's own side | `nora_case_entries_guard` (insert): the author must be a current member of the entry's side. `nora_add_case_entry` takes no side at all |
+| The record is append-only | `nora_case_entries_guard` (update, delete): only a one-time withdrawal changes a row; a correction is a new entry with `supersedes_id` |
+| An entry is superseded only by its own side, once, at the same visibility | Insert guard plus a unique index on `supersedes_id` |
+| A side cannot confirm or dispute its own entry | `nora_case_entry_responses_guard` |
+| Nothing is said in response to a private entry | Same guard; to another side it is "no such entry" |
+| A reader gets shared entries plus their own side's private ones | `nora_case_entries_for(case, reader)`, the only read path for entries |
+| A removed member reads nothing | The `_for` functions join on current membership |
+| A closed case takes no new entries | `nora_add_case_entry` |
+
+The service (`backend/src/modules/cases/cases.service.ts`) adds three things:
+payload validation before any query; one gate, `requireMembership`, that
+turns "not on this case" into 404 before anything else is read; and the
+mapping of database refusals to HTTP-shaped results without forwarding the
+database's message. It never queries `nora_case_entries` or
+`nora_case_entry_responses` directly, and a unit test fails if it starts to.
+
+## HTTP surface
+
+All routes need a signed-in user.
+
+| Method and path | Does |
+|---|---|
+| `GET /cases` | Cases the caller is on, with their side and role |
+| `POST /cases` | Open a case: `title`, `jurisdiction`, `case_number`, `side_kind`, `side_label`, `role`. The creator is admin of that side |
+| `GET /cases/invitations` | Open invitations addressed to the caller |
+| `POST /cases/invitations/:id/accept`, `/decline` | Answer one |
+| `GET /cases/:caseId` | Sides, current members, and pending invitations to the caller's side or sent by the caller |
+| `POST /cases/:caseId/invitations` | Invite `email` as `role` to the caller's side (default), to an empty side (`side_id`), or to a new one (`new_side: { kind, label }`) |
+| `DELETE /cases/:caseId/invitations/:id` | Cancel a pending invitation |
+| `DELETE /cases/:caseId/members/:memberId` | Remove a member of the caller's side, or leave |
+| `GET /cases/:caseId/entries` | The record as the caller's side may see it, each entry with its responses |
+| `POST /cases/:caseId/entries` | Add an entry: `visibility`, `kind`, `text`, optional `occurred_on`, optional `supersedes_id` |
+| `POST /cases/:caseId/entries/:entryId/withdraw` | Withdraw one of the caller's side's entries. It stays, marked |
+| `POST /cases/:caseId/entries/:entryId/responses` | `response` (`confirm`, `dispute`, `comment`) and `text` |
+
+## Testing
+
+- `backend/src/__tests__/sql/nora-cases.isolation.sql` is the behavioural
+  proof. It plays a father and his lawyer, a caseworker, a mother and an
+  outsider through 45 expectations against a real Postgres, inside a
+  transaction that is rolled back:
+
+  ```bash
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-cases.isolation.sql
+  ```
+
+  It prints `nora-cases.isolation: ok` when every expectation holds. It is
+  not yet wired into `.github/workflows/schema-drift.yml`.
+- `backend/src/__tests__/noraCases.migration.test.ts` checks, without a
+  database, that `schema.sql` carries the migration verbatim and that every
+  table and function is closed to client roles.
+- `backend/src/modules/cases/__tests__/cases.service.test.ts` covers the
+  service: validation, the gate, error mapping, and that the role table in
+  TypeScript matches the SQL rule.
+
+## Known limits
+
+1. **A side's identity is asserted, not verified.** Whoever is invited first
+   onto a new "Department" side becomes its admin. Nothing proves that the
+   address belongs to the agency. The record shows who created each side.
+   Verification (agency domain, court confirmation) is a later decision.
+2. **Member lists carry user ids, not names or addresses.** Showing who is on
+   another side needs a decision about how much of a profile opposing parties
+   see.
+3. **No documents yet.** Entries carry text and a date. Attaching project
+   documents to a case, with the same shared-or-side visibility, is phase 1.
+   A project's own chats and files are visible to everyone on the project, so
+   a case must not simply be given a shared project.
+4. **Deleting a case deletes its record.** There is no route for it; the
+   cascade exists for account and data-retention workflows that are not
+   designed yet. A legal record probably wants an export-then-seal step first.
+5. **Not in the audit log.** Entries, responses, invitations and removals
+   carry their own actor and time columns, but nothing is written to
+   `audit_events` yet.
+6. **One admin rule only.** A side with other members must keep an admin; a
+   sole member may leave and strand the side's private entries.
