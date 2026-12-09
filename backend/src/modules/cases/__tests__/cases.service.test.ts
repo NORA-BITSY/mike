@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scriptedDb } from "../../../__tests__/helpers/scriptedDb";
+
+const mocks = vi.hoisted(() => ({ recordAudit: vi.fn() }));
+vi.mock("../../../lib/audit", () => ({ recordAudit: mocks.recordAudit }));
 import {
   CASE_ROLES,
   CASE_SIDE_KINDS,
@@ -10,6 +13,7 @@ import {
   addCaseEntry,
   cancelCaseInvitation,
   createCase,
+  declineCaseInvitation,
   getCase,
   inviteToCase,
   listCaseEntries,
@@ -48,6 +52,10 @@ const seat = (over: Record<string, unknown> = {}) => ({
   role: "party",
   is_admin: true,
   ...over,
+});
+
+beforeEach(() => {
+  mocks.recordAudit.mockReset();
 });
 
 describe("the membership gate", () => {
@@ -459,5 +467,163 @@ describe("the role table matches the database rule", () => {
       .filter((value) => value !== kind);
     expect([...roles].sort()).toEqual([...ROLES_FOR_SIDE[kind]].sort());
     for (const role of roles) expect(CASE_ROLES).toContain(role);
+  });
+});
+
+describe("the audit trail", () => {
+  const MEMBER = "88888888-8888-4888-8888-888888888888";
+  const audited = () => mocks.recordAudit.mock.calls.map((call) => call[1]);
+
+  it("records a new case with the creator's side and role, under the case surface", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_create_case", data: CASE },
+      { rpc: "nora_case_memberships", data: [seat()] },
+    ]);
+    await createCase(fake.db, {
+      userId: USER,
+      userEmail: "dad@example.test",
+      body: { title: "In re A.B.", side_kind: "parent", side_label: "Father", role: "party" },
+    });
+    expect(audited()).toEqual([
+      {
+        userId: USER,
+        userEmail: "dad@example.test",
+        action: "case.created",
+        title: "In re A.B.",
+        surface: "case",
+        detail: { case_id: CASE, side_id: SIDE, side_kind: "parent", role: "party" },
+      },
+    ]);
+    fake.done();
+  });
+
+  it("never records the text of an entry or a response", async () => {
+    const secret = "the private strategy note";
+    const entry = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_add_case_entry", data: ENTRY },
+    ]);
+    await addCaseEntry(entry.db, {
+      userId: USER,
+      caseId: CASE,
+      body: { visibility: "side", kind: "note", text: secret },
+    });
+    const response = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_respond_to_case_entry", data: "r1" },
+    ]);
+    await respondToCaseEntry(response.db, {
+      userId: USER,
+      caseId: CASE,
+      entryId: ENTRY,
+      body: { response: "dispute", text: secret },
+    });
+    expect(audited().map((row) => row.action)).toEqual([
+      "case.entry.added",
+      "case.entry.responded",
+    ]);
+    expect(audited()[0].detail).toEqual({
+      case_id: CASE,
+      entry_id: ENTRY,
+      side_id: SIDE,
+      visibility: "side",
+      kind: "note",
+    });
+    expect(audited()[1].detail).toMatchObject({ response: "dispute", response_id: "r1" });
+    expect(JSON.stringify(audited())).not.toContain(secret);
+    entry.done();
+    response.done();
+  });
+
+  it("records an invitation without the invitee's address", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_invite_to_case", data: INVITATION },
+    ]);
+    await inviteToCase(fake.db, {
+      userId: USER,
+      caseId: CASE,
+      body: { email: "worker@example.test", role: "staff", new_side: { kind: "agency", label: "Department" } },
+    });
+    expect(audited()).toHaveLength(1);
+    expect(audited()[0]).toMatchObject({
+      action: "case.invite.created",
+      detail: { case_id: CASE, invitation_id: INVITATION, new_side: true, side_kind: "agency", role: "staff" },
+    });
+    expect(JSON.stringify(audited())).not.toContain("worker@");
+    fake.done();
+  });
+
+  it("tells leaving apart from removing someone", async () => {
+    for (const [memberId, action] of [
+      [seat().member_id, "case.member.left"],
+      [MEMBER, "case.member.removed"],
+    ] as const) {
+      const fake = scriptedDb([
+        { rpc: "nora_case_memberships", data: [seat()] },
+        { rpc: "nora_remove_case_member" },
+      ]);
+      await removeCaseMember(fake.db, { userId: USER, caseId: CASE, memberId });
+      fake.done();
+      expect(audited().at(-1)).toMatchObject({ action, detail: { member_id: memberId } });
+    }
+  });
+
+  it("records accepted, declined and cancelled invitations and withdrawn entries", async () => {
+    const accept = scriptedDb([
+      { rpc: "nora_accept_case_invitation", data: CASE },
+      { rpc: "nora_case_memberships", data: [seat({ role: "counsel" })] },
+    ]);
+    await acceptCaseInvitation(accept.db, { userId: USER, userEmail: "l@example.test", invitationId: INVITATION });
+    const decline = scriptedDb([
+      {
+        table: "nora_case_invitations",
+        op: "update",
+        data: [{ id: INVITATION, case_id: CASE, side_id: SIDE, role: "counsel" }],
+      },
+    ]);
+    await declineCaseInvitation(decline.db, { userId: USER, userEmail: "l@example.test", invitationId: INVITATION });
+    const cancel = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { table: "nora_case_invitations", data: { id: INVITATION, side_id: SIDE, invited_by: USER } },
+      { table: "nora_case_invitations", op: "update", data: [{ id: INVITATION }] },
+    ]);
+    await cancelCaseInvitation(cancel.db, { userId: USER, caseId: CASE, invitationId: INVITATION });
+    const withdraw = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_withdraw_case_entry" },
+    ]);
+    await withdrawCaseEntry(withdraw.db, { userId: USER, caseId: CASE, entryId: ENTRY });
+    for (const fake of [accept, decline, cancel, withdraw]) fake.done();
+
+    expect(audited().map((row) => [row.action, row.detail.case_id])).toEqual([
+      ["case.invite.accepted", CASE],
+      ["case.invite.declined", CASE],
+      ["case.invite.cancelled", CASE],
+      ["case.entry.withdrawn", CASE],
+    ]);
+    // The decliner is not on the case and is not told its title.
+    expect(audited()[1].title).toBeNull();
+  });
+
+  it("writes nothing when the action is refused", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_invite_to_case", error: { code: "42501" } },
+    ]);
+    await inviteToCase(fake.db, {
+      userId: USER,
+      caseId: CASE,
+      body: { email: "spy@example.test", role: "staff", side_id: OTHER_SIDE },
+    });
+    const gate = scriptedDb([{ rpc: "nora_case_memberships", data: [] }]);
+    await addCaseEntry(gate.db, {
+      userId: USER,
+      caseId: CASE,
+      body: { visibility: "shared", kind: "note", text: "x" },
+    });
+    fake.done();
+    gate.done();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
 });
