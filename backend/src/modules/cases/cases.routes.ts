@@ -23,6 +23,13 @@
 //   POST   /cases/:caseId/documents/:caseDocumentId/withdraw
 //   POST   /cases/:caseId/documents/dropbox-import     queue Dropbox files for import
 //   GET    /cases/:caseId/imports                      the caller's imports into the case
+//   GET    /cases/:caseId/orders                       orders, versions, clauses, standing
+//   POST   /cases/:caseId/orders                       record an order with its first version
+//   POST   /cases/:caseId/orders/:orderId/versions     record a revision
+//   GET    /cases/:caseId/board                        requirements and the state of each stage
+//   POST   /cases/:caseId/requirements                 record a requirement
+//   POST   /cases/:caseId/requirements/:requirementId/terms    revise the terms (own side only)
+//   POST   /cases/:caseId/requirements/:requirementId/claims   claim a stage
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -36,6 +43,13 @@ import { contentTypeForDocumentType } from "../../lib/documentTypes";
 import {
   acceptCaseInvitation,
   addCaseEntry,
+  addCaseStageClaim,
+  getCaseBoard,
+  listCaseOrders,
+  recordCaseOrder,
+  recordCaseRequirement,
+  reviseCaseOrder,
+  reviseCaseRequirementTerms,
   cancelCaseInvitation,
   createCase,
   declineCaseInvitation,
@@ -340,6 +354,112 @@ casesRouter.get(
       source.destroy();
       if (!res.headersSent && !res.destroyed) return void sendInternalError(res, error);
     }
+  }),
+);
+
+// --- Phase 2: orders, requirements and stages (docs/phase2-requirements.md) --
+
+casesRouter.get(
+  "/:caseId/orders",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseOrders(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/orders",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseOrder(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/orders/:orderId/versions",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await reviseCaseOrder(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      orderId: req.params.orderId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/board",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseBoard(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requirements",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseRequirement(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requirements/:requirementId/terms",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await reviseCaseRequirementTerms(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      requirementId: req.params.requirementId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requirements/:requirementId/claims",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await addCaseStageClaim(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      requirementId: req.params.requirementId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
   }),
 );
 

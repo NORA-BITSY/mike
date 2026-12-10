@@ -61,6 +61,38 @@ export {
 } from "./cases.documents";
 
 export {
+  CLAIM_STAGES,
+  CLAIM_VALUES,
+  STAGES,
+  type ClaimStage,
+  type ClaimValue,
+  type RequirementStatus,
+  type Stage,
+  type StageCell,
+  type StageState,
+  type Standing,
+} from "./cases.board";
+
+export {
+  ORDER_KINDS,
+  REQUIREMENT_BASES,
+  REQUIREMENT_CATEGORIES,
+  addCaseStageClaim,
+  getCaseBoard,
+  listCaseOrders,
+  recordCaseOrder,
+  recordCaseRequirement,
+  reviseCaseOrder,
+  reviseCaseRequirementTerms,
+  type CaseBoard,
+  type CaseOrder,
+  type CaseOrderVersion,
+  type CaseRequirement,
+  type CaseStageClaim,
+  type RequirementTerms,
+} from "./cases.requirements";
+
+export {
   CASE_ROLES,
   CASE_SIDE_KINDS,
   type CaseMembership,
