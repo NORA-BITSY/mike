@@ -6,9 +6,11 @@ import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkben
 // Public: no sign-in, no client state. Every statement below describes what
 // the code does today (docs/cases.md, backend/src/lib/integrations/dropbox.ts,
 // backend/src/lib/ocr.ts, backend/src/modules/cases/cases.audit.ts). Anything
-// the code cannot answer, such as who operates the service or how long data
-// is kept, is shown as a bracketed TODO for the operator to fill in, never
-// guessed.
+// the code cannot answer (operator, contact, hosting, providers) was decided
+// by the operator on 2026-12-10. Keep the page and the code in step: the
+// error-reporting default lives in docker-compose.yml (SENTRY_DISABLED), the
+// age line on /signup and /setup, account deletion in
+// backend/src/application/accounts/dataCleanup.ts.
 
 export const metadata: Metadata = {
     title: "Privacy policy — NORA One",
@@ -19,11 +21,16 @@ export const metadata: Metadata = {
 
 const PRIVACY_LAST_UPDATED = "December 10, 2026";
 
-function Todo({ children }: { children: React.ReactNode }) {
+const PRIVACY_EMAIL = "privacy@norafoundation.io";
+
+function Email() {
     return (
-        <span className="rounded-sm bg-amber-50 px-1 font-medium text-amber-900">
-            [TODO: {children}]
-        </span>
+        <a
+            href={`mailto:${PRIVACY_EMAIL}`}
+            className="font-medium text-gray-950 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+            {PRIVACY_EMAIL}
+        </a>
     );
 }
 
@@ -75,9 +82,11 @@ export default function PrivacyPage() {
                         see it, and what you can do about it.
                     </p>
                     <p>
-                        NORA One is run by <Todo>legal name of the operator</Todo>
-                        . If you have a question about this policy or your
-                        information, contact <Todo>privacy contact email</Todo>.
+                        NORA One is operated by James Patrick White
+                        (&ldquo;we&rdquo; and &ldquo;us&rdquo; on this page).
+                        If you have a question about this policy or your
+                        information, or want to ask us to do something with it,
+                        email <Email />.
                     </p>
                     <p>
                         NORA One is an educational and self-help research
@@ -177,13 +186,33 @@ export default function PrivacyPage() {
                             cannot be deleted while the case exists.
                         </p>
                         <p>
-                            The people who run NORA One have technical access to
-                            the systems that store this information.{" "}
-                            <Todo>
-                                describe when operators may look at case data
-                                (for example, support requests or legal
-                                obligations) and who is allowed to
-                            </Todo>
+                            Because we run the servers, we have technical access
+                            to what is stored on them. We do not read case
+                            records or documents except in these situations:
+                        </p>
+                        <ul className="list-disc space-y-2 pl-5">
+                            <li>
+                                you ask us for help with a specific problem and
+                                agree that we may look at what that problem
+                                involves;
+                            </li>
+                            <li>
+                                we need to, to keep NORA One secure and working,
+                                for example to investigate a security incident or
+                                repair damaged data; or
+                            </li>
+                            <li>
+                                the law requires it, for example a valid court
+                                order or subpoena. Unless the law forbids it, we
+                                will tell the people whose information is involved
+                                before we hand anything over.
+                            </li>
+                        </ul>
+                        <p>
+                            Only James Patrick White, and anyone he authorizes in
+                            writing who has agreed to keep it confidential, may
+                            look at case data, and only as much as the situation
+                            needs.
                         </p>
                     </Section>
 
@@ -206,14 +235,16 @@ export default function PrivacyPage() {
                         </p>
                         <p>
                             Case documents and case records are not sent to AI
-                            models by the case workspace. Other parts of NORA One,
-                            such as the research assistant, do send the text you
-                            give them to the AI model provider you or your
-                            organization selected, in order to answer.{" "}
-                            <Todo>
-                                list the AI model providers this deployment uses
-                                and link to their data terms
-                            </Todo>
+                            models by the case workspace. The research assistant,
+                            a separate part of NORA One, sends what you type and
+                            the documents you give it to an AI model so it can
+                            answer. By default that model runs on Google Cloud
+                            (Vertex AI), under Google&apos;s terms for business
+                            customers, which do not allow Google to use your
+                            content to train its models. If you add your own API
+                            key for another AI provider in Settings, the
+                            assistant sends your requests to that provider under
+                            your own agreement with it.
                         </p>
                     </Section>
 
@@ -269,40 +300,54 @@ export default function PrivacyPage() {
                     </Section>
 
                     <Section id="where-stored" title="Where your information is stored">
+                        <p>
+                            NORA One runs on servers we operate on Amazon Web
+                            Services in the United States (the Ohio region). The
+                            app, its database (accounts, cases, entries, the
+                            activity log and the Dropbox connection) and the
+                            uploaded and imported files are all kept there. The
+                            database is PostgreSQL, run with the open-source
+                            Supabase tools on our own servers, not on a
+                            separate hosted service.
+                        </p>
+                        <p>
+                            NORA One does not send error reports or usage
+                            analytics to any outside service, and it does not use
+                            advertising or tracking cookies.
+                        </p>
+                    </Section>
+
+                    <Section id="sharing" title="Who else receives your information">
+                        <p>
+                            We do not sell your information, and we do not use it
+                            for advertising. It leaves NORA One only in these
+                            cases:
+                        </p>
                         <ul className="list-disc space-y-2 pl-5">
                             <li>
-                                The database (accounts, cases, entries, the
-                                activity log and the Dropbox connection) is hosted
-                                on Supabase.{" "}
-                                <Todo>Supabase project region</Todo>
+                                to the other people on your case, as described in
+                                &ldquo;Who can see what in a case&rdquo;;
                             </li>
                             <li>
-                                Uploaded and imported files are kept in object
-                                storage. <Todo>storage provider and region</Todo>
+                                to Amazon Web Services, which hosts our servers;
                             </li>
                             <li>
-                                The app itself runs on{" "}
-                                <Todo>hosting provider and region</Todo>.
+                                to Dropbox, only if you connect it, and only the
+                                requests needed to list and download the files you
+                                choose;
                             </li>
                             <li>
-                                When something goes wrong, the app can send an
-                                error report to Sentry so we can fix it. Error
-                                reports are filtered before they leave so that
-                                document contents, credentials and personal
-                                identifiers are not included.{" "}
-                                <Todo>
-                                    confirm whether error reporting is turned on
-                                    in this deployment
-                                </Todo>
+                                to the AI model provider, only when you use the
+                                research assistant (see &ldquo;Documents and text
+                                recognition&rdquo;);
                             </li>
+                            <li>
+                                to Google or your organization&apos;s sign-on
+                                provider, only if you choose to sign in with it;
+                                and
+                            </li>
+                            <li>when the law requires it, as described above.</li>
                         </ul>
-                        <p>
-                            <Todo>
-                                state whether NORA One sells personal
-                                information or uses it for advertising, and list
-                                any other services it is shared with
-                            </Todo>
-                        </p>
                     </Section>
 
                     <Section id="your-choices" title="Your choices">
@@ -318,11 +363,18 @@ export default function PrivacyPage() {
                             </li>
                             <li>
                                 You can download an export of your account data
-                                and delete your account from Settings.{" "}
-                                <Todo>
-                                    say what happens to your case entries and
-                                    filings when you delete your account
-                                </Todo>
+                                from Settings.
+                            </li>
+                            <li>
+                                You can delete your account from Settings. That
+                                deletes your sign-in, your profile, your personal
+                                documents and chats outside cases, your Dropbox
+                                connection and your activity history, and takes
+                                you off every case. What you already added to a
+                                case stays in that case&apos;s record, because the
+                                other sides rely on it, but it is no longer linked
+                                to your account: it shows as your side&apos;s, not
+                                yours.
                             </li>
                             <li>
                                 You can disconnect Dropbox at any time.
@@ -331,28 +383,43 @@ export default function PrivacyPage() {
                     </Section>
 
                     <Section id="retention" title="How long we keep it">
-                        <p>
-                            A case record is kept for as long as the case exists,
-                            so that every side can rely on it.{" "}
-                            <Todo>
-                                retention periods for closed cases, deleted
-                                accounts, the activity log and backups
-                            </Todo>
-                        </p>
+                        <ul className="list-disc space-y-2 pl-5">
+                            <li>
+                                <strong>Case records and filed documents</strong>{" "}
+                                are kept for as long as the case exists in NORA
+                                One, including after it is closed, because appeals
+                                and later proceedings can depend on them. We do
+                                not delete them automatically. If the admins of
+                                every side of a closed case ask us at <Email />,
+                                we will delete the whole case and its files within
+                                30 days.
+                            </li>
+                            <li>
+                                <strong>Your account, activity history and
+                                Dropbox connection</strong> are kept until you
+                                delete your account (or, for Dropbox, disconnect
+                                it), and are deleted when you do.
+                            </li>
+                        </ul>
                     </Section>
 
                     <Section id="children" title="Children">
                         <p>
                             NORA One is for the adults and professionals involved
-                            in a case. <Todo>minimum age for an account</Todo>
+                            in a case. You must be 18 or older to create an
+                            account. Case records often contain information about
+                            children; it is protected by the same rules as
+                            everything else in the case.
                         </p>
                     </Section>
 
                     <Section id="changes" title="Changes to this policy">
                         <p>
                             When this policy changes, we will update the date at
-                            the top of this page.{" "}
-                            <Todo>how users are told about significant changes</Todo>
+                            the top of this page. If a change gives your
+                            information less protection, or sends it to someone
+                            new, we will email everyone with an account at least
+                            30 days before it takes effect.
                         </p>
                     </Section>
 

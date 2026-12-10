@@ -66,6 +66,15 @@ describe("SignupPage", () => {
         vi.useRealTimers();
     });
 
+    it("asks for 18 or older and links the in-app privacy policy", () => {
+        render(<SignupPage />);
+        expect(screen.getByText(/you confirm you are 18 or older/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+            "href",
+            "/privacy",
+        );
+    });
+
     it.each([false, true])("does not restart onboarding after signup (leave page: %s)", async (leavePage) => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         signup.mockResolvedValue({ requiresEmailConfirmation: false });

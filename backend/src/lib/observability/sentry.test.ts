@@ -94,11 +94,14 @@ afterEach(() => {
 });
 
 describe("sentryConfiguration", () => {
+  // NORA's privacy policy (/privacy) says no error reports leave the
+  // deployment, so the stock root .env turns reporting off whatever the image
+  // was built with; an operator opts in with SENTRY_DISABLED=false.
   it.each([
-    ["upstream", "", "", true, MIKE_SENTRY_DSN.backend],
+    ["upstream", "", "", false, ""],
     ["fork without Sentry", "true", "", false, ""],
-    ["fork with its own Sentry", "", "https://fork@self.example/9", true, "https://fork@self.example/9"],
-  ])("preserves %s reporting defaults with the stock Compose env_file", (_kind, disabled, dsn, enabled, expectedDsn) => {
+    ["fork with its own Sentry", "", "https://fork@self.example/9", false, ""],
+  ])("turns %s reporting off with the stock Compose env_file", (_kind, disabled, dsn, enabled, expectedDsn) => {
     const sample = parse(readFileSync(path.resolve(__dirname, "../../../../.env.example")));
     const config = sentryConfiguration({
       MIKE_BUILD_SENTRY_DISABLED: disabled,

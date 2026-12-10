@@ -301,7 +301,8 @@ function SignupContent() {
 
                         <div className="space-y-3 pt-2">
                             <div className="text-center text-xs text-gray-500">
-                                By signing up, you agree to our{" "}
+                                By signing up, you confirm you are 18 or older
+                                and agree to our{" "}
                                 <Link
                                     href="https://norafoundation.io/terms"
                                     target="_blank"
@@ -312,9 +313,7 @@ function SignupContent() {
                                 </Link>{" "}
                                 and{" "}
                                 <Link
-                                    href="https://norafoundation.io/privacy"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    href="/privacy"
                                     className="text-blue-600 hover:underline"
                                 >
                                     Privacy Policy
