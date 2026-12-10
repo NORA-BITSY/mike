@@ -30,6 +30,8 @@ import type {
   Role,
   RequirementCheck,
   ConflictCheck,
+  FlagTargetKind,
+  TrackCheck,
   Verification,
   VerificationStatus,
 } from "./types";
@@ -66,6 +68,10 @@ interface FlagHit {
   type: string;
   severity: FlagSeverity;
   clearedBy: string;
+  /** Track rules name what they found; the check supplies the subject. */
+  title?: string | null;
+  /** Track rules that raise more than one flag of a type on one check tell them apart. */
+  aspect?: string | null;
 }
 
 type Check =
@@ -74,7 +80,8 @@ type Check =
   | { kind: "request"; id: string; title: string; owner: Role; sentOn: string; daysOpen: number; responded: boolean }
   | { kind: "authority"; entryKind: "document" | "clock"; id: string; title: string; owner: Role; verification: VerificationStatus; unchecked: string[] }
   | { kind: "requirement"; requirement: RequirementCheck; daysRemaining: number | null }
-  | { kind: "conflict"; conflict: ConflictCheck };
+  | { kind: "conflict"; conflict: ConflictCheck }
+  | { kind: "track"; track: TrackCheck };
 
 const VERIFICATION_RANK: Record<VerificationStatus, number> = { verified: 0, partial: 1, unverified: 2 };
 
@@ -250,6 +257,7 @@ function buildChecks(loaded: LoadedPack, input: CaseInput, documents: Applicable
     });
   }
   for (const conflict of input.conflicts ?? []) checks.push({ kind: "conflict", conflict });
+  for (const track of input.tracks ?? []) checks.push({ kind: "track", track });
 
   // One authority check per pack entry the case actually relies on.
   const seenDocs = new Set<string>();
@@ -300,8 +308,21 @@ function checkContext(check: Check): Record<string, unknown> {
       };
     case "conflict":
       return { subject: check.conflict.subject };
+    case "track":
+      return { ...check.track.values, subject: check.track.subject };
   }
 }
+
+const CONFLICT_TARGETS: ReadonlySet<string> = new Set<FlagTargetKind>([
+  "fact",
+  "document",
+  "visit",
+  "visitation_change",
+  "permanency_goal",
+  "barrier",
+  "assistance",
+  "communication",
+]);
 
 const REQUIREMENT_TITLES: Record<string, string> = {
   unclear: "Unclear",
@@ -310,7 +331,7 @@ const REQUIREMENT_TITLES: Record<string, string> = {
   contradictory: "Disputed",
 };
 
-function describe(check: Check, type: string): Omit<Flag, "type" | "severity" | "ruleId" | "clearedBy" | "state" | "key"> {
+function describe(check: Check, type: string, ruleTitle?: string | null, aspect?: string | null): Omit<Flag, "type" | "severity" | "ruleId" | "clearedBy" | "state" | "key"> {
   switch (check.kind) {
     case "document": {
       const forms = check.doc.expectedForms.length ? ` (${check.doc.expectedForms.join(", ")})` : "";
@@ -368,10 +389,21 @@ function describe(check: Check, type: string): Omit<Flag, "type" | "severity" | 
     }
     case "conflict":
       return {
-        target: { kind: check.conflict.subject === "fact" ? "fact" : "document", id: check.conflict.id, instanceKey: null },
+        target: {
+          kind: (CONFLICT_TARGETS.has(check.conflict.subject) ? check.conflict.subject : "document") as FlagTargetKind,
+          id: check.conflict.id,
+          instanceKey: null,
+        },
         owner: "any",
         title: `Sides disagree: ${check.conflict.title}`,
         evidence: { values: check.conflict.values, entryIds: check.conflict.entryIds },
+      };
+    case "track":
+      return {
+        target: { kind: check.track.subject, id: check.track.id, instanceKey: aspect ?? null },
+        owner: check.track.owner,
+        title: ruleTitle ? `${ruleTitle}: ${check.track.title}` : check.track.title,
+        evidence: { ...check.track.values, ...(check.track.evidence ?? {}) },
       };
   }
 }
@@ -389,7 +421,7 @@ export async function evaluateCase(loaded: LoadedPack, input: CaseInput): Promis
   for (const check of checks) {
     const hits = await collect<FlagHit>(loaded.flagsDecision, { kind: check.kind, settings: pack.settings, ...checkContext(check) });
     for (const hit of hits) {
-      const described = describe(check, hit.type);
+      const described = describe(check, hit.type, hit.title, hit.aspect);
       const key = [hit.type, described.target.kind, described.target.id, described.target.instanceKey].filter(Boolean).join(":");
       const resolution = resolutions.get(key);
       flags.push({

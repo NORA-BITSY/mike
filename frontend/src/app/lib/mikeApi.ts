@@ -5474,6 +5474,191 @@ export async function recordCaseRequest(
     return postJson("cases.manifest", casePath(caseId, "/requests"), input);
 }
 
+// Phase 4: the tracks of a case (docs/phase4-tracks.md): visitation,
+// permanency, barriers, assistance and communications. Derived on the server
+// from track entries; the client shows them and writes the statements.
+
+export interface CaseTrackStatement extends CaseManifestStatement {
+    root_id: string;
+    evidence_count: number;
+    detail: string | null;
+}
+
+export interface CaseVisitStatement extends CaseTrackStatement {
+    status: "held" | "partly_held" | "cancelled" | "no_show";
+    cause: string | null;
+    minutes_scheduled: number | null;
+    minutes_held: number | null;
+    supervision: string | null;
+    requirement_id: string | null;
+}
+
+export interface CaseVisitTotals {
+    recorded: number;
+    held: number;
+    partly_held: number;
+    missed_parent: number;
+    missed_agency_side: number;
+    missed_other: number;
+    disputed: number;
+    minutes_held: number;
+}
+
+export interface CaseVisitationChange extends CaseTrackStatement {
+    change: "suspended" | "restricted" | "expanded" | "reinstated";
+    effective_on: string;
+    ends_on: string | null;
+    reason: string | null;
+    authority: string;
+    order_id: string | null;
+    notice_given_on: string | null;
+    disputed: boolean;
+}
+
+export interface CasePermanencyGoal extends CaseTrackStatement {
+    goal: string;
+    concurrent_goal: string | null;
+    set_on: string;
+    source: string;
+    order_id: string | null;
+}
+
+export interface CaseBarrier extends CaseTrackStatement {
+    category: string;
+    text: string;
+    raised_on: string;
+    status: "open" | "resolved";
+    requirement_ids: string[];
+    assistance_needed: string | null;
+    substantiation: "confirmed" | "evidenced" | "asserted" | "disputed";
+    assistance_ids: string[];
+    addressed: boolean;
+    days_open: number;
+}
+
+export interface CaseAssistanceOutcome extends CaseTrackStatement {
+    outcome: "accepted" | "declined" | "provided" | "not_provided" | "unusable";
+    on: string;
+    reason: string | null;
+}
+
+export interface CaseAssistance extends CaseTrackStatement {
+    category: string;
+    text: string;
+    offered_on: string;
+    to_side_id: string | null;
+    barrier_ids: string[];
+    requirement_ids: string[];
+    offer: "confirmed" | "disputed" | "unanswered";
+    outcomes: CaseAssistanceOutcome[];
+    outcome_drafts: CaseAssistanceOutcome[];
+    response: "accepted" | "declined" | null;
+    delivery: "provided" | "not_provided" | "unusable" | null;
+    accepted_on: string | null;
+    conflict: boolean;
+}
+
+export interface CaseCommunication extends CaseTrackStatement {
+    channel: string;
+    sent_on: string;
+    to_side_id: string | null;
+    subject: string;
+    text: string;
+    reply_requested: boolean;
+    reply_by: string | null;
+    in_reply_to: string | null;
+    requirement_ids: string[];
+    barrier_ids: string[];
+    replies: string[];
+    replied_on: string | null;
+    disputed: boolean;
+}
+
+export interface CaseTracksData {
+    as_of: string;
+    visitation: {
+        status: "active" | "suspended" | "restricted" | "not_recorded";
+        window_days: number;
+        visits: Array<{
+            visit_key: string;
+            on: string;
+            statements: CaseVisitStatement[];
+            chosen: CaseVisitStatement | null;
+            conflict: boolean;
+        }>;
+        visit_drafts: CaseVisitStatement[];
+        totals: CaseVisitTotals;
+        window: CaseVisitTotals;
+        changes: CaseVisitationChange[];
+        change_drafts: CaseVisitationChange[];
+        suspensions: Array<{
+            id: string;
+            entry_id: string;
+            started_on: string;
+            ended_on: string | null;
+            in_effect: boolean;
+            days: number;
+            reason: string | null;
+            authority: string;
+            order_id: string | null;
+            notice_given_on: string | null;
+        }>;
+        by_requirement: Array<{ requirement_id: string; action: string; totals: CaseVisitTotals }>;
+    };
+    permanency: {
+        current: CasePermanencyGoal | null;
+        history: CasePermanencyGoal[];
+        drafts: CasePermanencyGoal[];
+        conflict: boolean;
+        goal_changed_without_order: boolean;
+        out_of_home: boolean | null;
+        removed_on: string | null;
+        days_in_care_last_22_months: number | null;
+        months_in_care_last_22_months: number | null;
+        fifteen_of_22_on: string | null;
+        conditions_for_return: Array<{ requirement_id: string; action: string; reached: string | null; done: boolean }>;
+    };
+    barriers: CaseBarrier[];
+    barrier_drafts: CaseBarrier[];
+    assistance: CaseAssistance[];
+    assistance_drafts: CaseAssistance[];
+    communications: CaseCommunication[];
+    communication_drafts: CaseCommunication[];
+}
+
+export interface CaseTracks {
+    case: CaseMembership;
+    sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+    pack: { id: string; version: string; status: string } | null;
+    as_of: string;
+    tracks: CaseTracksData;
+    flags: CaseManifestFlag[];
+    requirements: Array<{ id: string; action: string; category: string; visibility: CaseVisibility }>;
+    orders: Array<{ id: string; title: string; order_kind: string }>;
+}
+
+export type CaseTrackRoute =
+    | "visits"
+    | "visitation-changes"
+    | "permanency-goals"
+    | "barriers"
+    | "assistance"
+    | "assistance-outcomes"
+    | "communications";
+
+export async function getCaseTracks(caseId: string, asOf?: string): Promise<CaseTracks> {
+    const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+    return apiRequest<CaseTracks>("cases.tracks", casePath(caseId, `/tracks${query}`));
+}
+
+export async function recordCaseTrackEntry(
+    caseId: string,
+    track: CaseTrackRoute,
+    input: Record<string, unknown> & { visibility: CaseVisibility; supersedes_id?: string | null },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.tracks", casePath(caseId, `/tracks/${encodeURIComponent(track)}`), input);
+}
+
 // Dropbox connection (read-only), used to import files into a case.
 
 export interface DropboxStatus {

@@ -35,6 +35,9 @@
 //   POST   /cases/:caseId/documents/:caseDocumentId/type   say which document type a filing is
 //   POST   /cases/:caseId/flag-resolutions             say why a flag does not apply, or is resolved
 //   POST   /cases/:caseId/requests                     record a request made to another side
+//   GET    /cases/:caseId/tracks                       visitation, permanency, barriers, assistance, communications (?as_of=)
+//   POST   /cases/:caseId/tracks/:track                record a visit, visitation change, permanency goal,
+//                                                     barrier, offer of assistance, its outcome, or a communication
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -52,6 +55,8 @@ import {
   classifyCaseDocument,
   getCaseBoard,
   getCaseManifest,
+  getCaseTracks,
+  recordCaseTrackEntry,
   recordCaseFact,
   recordCaseRequest,
   resolveCaseFlag,
@@ -543,6 +548,38 @@ casesRouter.post(
       userId: res.locals.userId as string,
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Phase 4: tracks (docs/phase4-tracks.md) --------------------------------
+
+casesRouter.get(
+  "/:caseId/tracks",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseTracks(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/tracks/:track",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseTrackEntry(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      track: req.params.track,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);

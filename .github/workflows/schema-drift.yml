@@ -189,6 +189,9 @@ jobs:
       - name: Manifest statements keep to their side (NORA case manifest isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-manifest.isolation.sql
 
+      - name: Track statements keep to their side (NORA case tracks isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-tracks.isolation.sql
+
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs
 
