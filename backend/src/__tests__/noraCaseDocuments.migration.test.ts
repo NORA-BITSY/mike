@@ -71,3 +71,28 @@ describe("the NORA case documents migration", () => {
     expect(migration).not.toMatch(/^\s*(begin|commit)\s*;/im);
   });
 });
+
+describe("the NORA case document checks migration", () => {
+  const checks = readFileSync(
+    path.join(repoRoot, "backend/migrations/20261210_04_nora_case_document_checks.sql"),
+    "utf8",
+  );
+
+  it("is carried verbatim by schema.sql and listed in its ledger", () => {
+    expect(schema).toContain(checks.split("\n").slice(1).join("\n").trim());
+    expect(schema).toContain("('20261210_04_nora_case_document_checks.sql')");
+  });
+
+  it("is service-role only, and its reader goes through the documents reader", () => {
+    const sql = squash(checks);
+    expect(sql).toContain("alter table public.nora_case_document_checks enable row level security");
+    expect(sql).toContain("revoke all on public.nora_case_document_checks from public, anon, authenticated");
+    expect(sql).not.toMatch(/create policy /);
+    expect(sql).not.toContain("security definer");
+    expect(sql).toContain("from public.nora_case_documents_for(p_case_id, p_user_id) d");
+    expect(sql).toMatch(
+      /revoke all on function public\.nora_case_document_checks_for\(uuid, uuid\) from public, anon, authenticated/,
+    );
+    expect(sql).toMatch(/grant execute on function public\.nora_case_document_checks_for\(uuid, uuid\) to service_role/);
+  });
+});

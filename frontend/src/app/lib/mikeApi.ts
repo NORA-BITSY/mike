@@ -4923,6 +4923,16 @@ export interface CaseDocument {
     page_count: number | null;
     textless_page_count: number | null;
     has_searchable_copy: boolean;
+    /** Whether the case's number was found in the file; null until checked. */
+    case_number_check: CaseNumberCheck | null;
+}
+
+export interface CaseNumberCheck {
+    status: "matched" | "corrected" | "not_found";
+    /** What OCR read in place of the case number, for "corrected". */
+    found: string | null;
+    engine: "text_layer" | "paddleocr";
+    checked_at: string;
 }
 
 export interface CaseImportStatus {

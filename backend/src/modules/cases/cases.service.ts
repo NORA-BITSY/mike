@@ -47,6 +47,7 @@ import {
 } from "./cases.shared";
 
 export {
+  CASE_DOCUMENT_CHECK_JOB,
   CASE_DOCUMENT_VISIBILITIES,
   DROPBOX_IMPORT_JOB,
   fileCaseDocument,
@@ -58,7 +59,10 @@ export {
   withdrawCaseDocument,
   type CaseDocument,
   type CaseImportStatus,
+  type CaseNumberCheckView,
 } from "./cases.documents";
+
+export { handleCaseDocumentCheck } from "./cases.checks";
 
 export {
   CLAIM_STAGES,
