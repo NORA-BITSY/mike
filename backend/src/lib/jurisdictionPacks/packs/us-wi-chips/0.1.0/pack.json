@@ -2698,5 +2698,173 @@
       ]
     }
   },
-  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of the 2024JC000051 Pierce County docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines."
+  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of the 2024JC000051 Pierce County docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines.",
+  "scoring": {
+    "title": "Efforts and progress on the shared record",
+    "disclaimer": "These scores count what the shared record shows, item by item, and list every record counted. Disputed records are counted in neither column and records whose deadline has not passed are pending. The agency items are pegged to the federal case-review instrument (CFSR OSRI), which rates agency practice; they are not the legal test a court applies to a reasonable-efforts finding and are not a finding of any kind.",
+    "items": [
+      {
+        "id": "agency-enabled",
+        "title": "Parent's requirements communicated and made possible",
+        "description": "Of the parent's live shared requirements, how many have the communicated and enabled stages settled (confirmed, verified or not applicable).",
+        "measure": "requirements_enabled",
+        "subject": "agency",
+        "weight": 3,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 12B: Needs assessment and services to parents",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "agency-duties",
+        "title": "Agency's own requirements completed",
+        "description": "Of the agency's live shared requirements, how many have completed or verified settled.",
+        "measure": "requirements_settled",
+        "subject": "agency",
+        "weight": 2,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 12B: Needs assessment and services to parents",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "agency-visits",
+        "title": "Visits not missed for the agency's reasons",
+        "description": "Of recorded visits the sides agree on, how many were held or missed for reasons other than the agency, a provider or the placement.",
+        "measure": "visits_not_missed",
+        "subject": "agency",
+        "weight": 2,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 8: Visiting with parents and siblings in foster care",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "agency-barriers",
+        "title": "Substantiated barriers addressed",
+        "description": "Of barriers confirmed by another side or backed by a document, how many had help provided or declined. Barriers only asserted are pending.",
+        "measure": "barriers_addressed",
+        "subject": "agency",
+        "weight": 2,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 12B: Needs assessment and services to parents",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "agency-help",
+        "title": "Accepted help delivered",
+        "description": "Of offers of help that were accepted, how many were provided. An offer accepted within the pending window and not yet delivered is pending.",
+        "measure": "help_delivered",
+        "subject": "agency",
+        "weight": 2,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 12B: Needs assessment and services to parents",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "agency-replies",
+        "title": "Agency replies on time",
+        "description": "Of messages to the agency that asked for a reply, how many got one by the date asked, or within the pending window when no date was given.",
+        "measure": "replies_on_time",
+        "subject": "agency",
+        "weight": 1,
+        "reference": {
+          "source": "CFSR Round 4 Onsite Review Instrument (OSRI)",
+          "item": "Item 15: Caseworker visits with parents",
+          "verification": {
+            "status": "unverified",
+            "method": "recalled-item-title",
+            "checkedOn": "2026-12-10",
+            "sources": [
+              "https://www.cfsrportal.acf.hhs.gov/"
+            ],
+            "note": "Item number and title to be checked against the current OSRI text. The OSRI rates agency practice in federal reviews; it is not the test a Wisconsin court applies to a reasonable-efforts finding."
+          }
+        }
+      },
+      {
+        "id": "parent-requirements",
+        "title": "Parent's requirements completed",
+        "description": "Of the parent's live shared requirements, how many have completed or verified settled.",
+        "measure": "requirements_settled",
+        "subject": "parent",
+        "weight": 3,
+        "reference": null
+      },
+      {
+        "id": "parent-visits",
+        "title": "Visits not missed for the parent's reasons",
+        "description": "Of recorded visits the sides agree on, how many were held or missed for reasons other than the parent.",
+        "measure": "visits_not_missed",
+        "subject": "parent",
+        "weight": 2,
+        "reference": null
+      },
+      {
+        "id": "parent-replies",
+        "title": "Parent replies on time",
+        "description": "Of messages to the parent that asked for a reply, how many got one by the date asked, or within the pending window when no date was given.",
+        "measure": "replies_on_time",
+        "subject": "parent",
+        "weight": 1,
+        "reference": null
+      },
+      {
+        "id": "record-documents",
+        "title": "Required documents on file",
+        "description": "Of the documents this pack requires for the case so far, how many are on file in the shared record.",
+        "measure": "documents_present",
+        "subject": "record",
+        "weight": 1,
+        "reference": null
+      }
+    ]
+  }
 }

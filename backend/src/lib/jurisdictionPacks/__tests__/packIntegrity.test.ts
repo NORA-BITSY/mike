@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ZenEngine } from "@gorules/zen-engine";
 import { describe, expect, it } from "vitest";
 import { getPack, listPacks } from "../registry";
-import type { LoadedPack, Verification } from "../types";
+import { SCORE_MEASURES, SCORE_SUBJECTS, type LoadedPack, type Verification } from "../types";
 
 const PACKS_DIR = join(__dirname, "..", "packs");
 const OFFICIAL_HOSTS = ["wicourts.gov", "www.wicourts.gov", "docs.legis.wisconsin.gov"];
@@ -46,6 +46,19 @@ describe.each(listPacks())("jurisdiction pack $id@$version", ({ id, version }) =
   it("lives in a directory named after its id and version", () => {
     expect(readdirSync(join(PACKS_DIR, id))).toContain(version);
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("defines scoring items with known measures, subjects and weights, and no verified reference", () => {
+    if (!pack.scoring) return;
+    const items = pack.scoring.items;
+    expect(pack.scoring.disclaimer.length).toBeGreaterThan(40);
+    expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+    for (const item of items) {
+      expect(SCORE_MEASURES, item.id).toContain(item.measure);
+      expect(SCORE_SUBJECTS, item.id).toContain(item.subject);
+      expect(item.weight, item.id).toBeGreaterThanOrEqual(0);
+      if (item.reference) expect(item.reference.verification.status, item.id).not.toBe("verified");
+    }
   });
 
   it("has unique document and clock ids", () => {

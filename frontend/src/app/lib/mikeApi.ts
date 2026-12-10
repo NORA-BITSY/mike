@@ -5727,6 +5727,244 @@ export async function recordCaseTrackEntry(
     return postJson("cases.tracks", casePath(caseId, `/tracks/${encodeURIComponent(track)}`), input);
 }
 
+/** Withdraw one of your side's entries. It stays on the record, marked withdrawn. */
+export async function withdrawCaseEntry(caseId: string, entryId: string): Promise<void> {
+    await apiRequest(
+        "cases.entries",
+        casePath(caseId, `/entries/${encodeURIComponent(entryId)}/withdraw`),
+        { method: "POST" },
+    );
+}
+
+// Scores, reports and exports (phase 6). Mirrors backend
+// src/modules/cases/cases.scoring.ts and cases.report.ts.
+
+export type CaseScoreSubject = "agency" | "parent" | "record";
+export type CaseScoreMeasure =
+    | "requirements_settled"
+    | "requirements_enabled"
+    | "visits_not_missed"
+    | "barriers_addressed"
+    | "help_delivered"
+    | "replies_on_time"
+    | "documents_present";
+export type CaseRequirementBasisKind = "order" | "case_plan" | "statute" | "agreement" | "other";
+
+export interface CaseScoreBasis {
+    kind: "requirement" | "visit" | "barrier" | "assistance" | "communication" | "document";
+    id: string;
+    label: string;
+    outcome: "met" | "unmet" | "disputed" | "pending";
+    note: string | null;
+}
+
+export interface CaseScoreItem {
+    id: string;
+    title: string;
+    description: string;
+    measure: CaseScoreMeasure;
+    subject: CaseScoreSubject;
+    weight: number;
+    reference: {
+        source: string;
+        item: string;
+        verification: {
+            status: "verified" | "partial" | "unverified";
+            method: string;
+            checkedOn: string;
+            sources: string[];
+            note: string;
+        };
+    } | null;
+    met: number;
+    counted: number;
+    disputed: number;
+    pending: number;
+    score: number | null;
+    basis: CaseScoreBasis[];
+    by_basis: Partial<Record<CaseRequirementBasisKind, { met: number; counted: number }>> | null;
+}
+
+export interface CaseSubjectScore {
+    subject: CaseScoreSubject;
+    score: number | null;
+    items_scored: number;
+    items_total: number;
+}
+
+export interface CaseScoring {
+    as_of: string;
+    title: string;
+    disclaimer: string;
+    items: CaseScoreItem[];
+    subjects: CaseSubjectScore[];
+}
+
+export type CaseReportPack = { id: string; version: string; status: string } | null;
+
+export interface CaseScoresView {
+    case: { id: string; title: string };
+    pack: CaseReportPack;
+    as_of: string;
+    scoring: CaseScoring | null;
+}
+
+export type CaseReportStageState =
+    | "open"
+    | "claimed"
+    | "confirmed"
+    | "verified"
+    | "partly_met"
+    | "not_met"
+    | "not_applicable"
+    | "disputed";
+
+export interface CaseReportRequirement {
+    id: string;
+    action: string;
+    obligor_kind: CaseSideKind;
+    basis: string;
+    category: string;
+    status: string;
+    standing: string;
+    reached: string | null;
+    gaps: string[];
+    stages: Record<string, CaseReportStageState>;
+}
+
+export interface CaseReportFlag {
+    key: string;
+    type: string;
+    severity: CaseFlagSeverity;
+    ruleId: string;
+    owner: CaseFlagRole;
+    title: string;
+    clearedBy: string;
+    state: "open" | "not_applicable" | "resolved";
+    target: { kind: string; id: string; instanceKey: string | null };
+    resolution_reason: string | null;
+}
+
+export interface CaseReport {
+    format: "nora-case-report-v1";
+    as_of: string;
+    case: { id: string; title: string; case_number: string | null; jurisdiction: string; status: string };
+    pack: CaseReportPack;
+    sides: Array<{ id: string; label: string; kind: CaseSideKind }>;
+    orders: Array<{ id: string; title: string; order_kind: string; versions: number; operative_version_id: string | null }>;
+    requirements: CaseReportRequirement[];
+    documents: Array<{
+        document_type_id: string;
+        instance_key: string | null;
+        title: string;
+        level: string;
+        present: boolean;
+        confirmed: boolean;
+    }>;
+    clocks: Array<{
+        clock_id: string;
+        instance_key: string | null;
+        title: string;
+        due_on: string;
+        days_remaining: number;
+        satisfied: boolean;
+    }>;
+    flags: CaseReportFlag[];
+    tracks: {
+        visitation: {
+            status: string;
+            totals: Record<string, number>;
+            suspensions: Array<{
+                id: string;
+                started_on: string;
+                ended_on: string | null;
+                days: number;
+                authority: string;
+                order_id: string | null;
+            }>;
+        };
+        permanency: {
+            current_goal: string | null;
+            concurrent_goal: string | null;
+            goals_recorded: number;
+            conflict: boolean;
+            goal_changed_without_order: boolean;
+            out_of_home: boolean | null;
+            removed_on: string | null;
+            months_in_care_last_22_months: number | null;
+            fifteen_of_22_on: string | null;
+        };
+        barriers: Array<{
+            id: string;
+            category: string;
+            text: string;
+            raised_on: string;
+            status: string;
+            substantiation: string;
+            addressed: boolean;
+        }>;
+        assistance: Array<{
+            id: string;
+            category: string;
+            text: string;
+            offered_on: string;
+            response: string | null;
+            delivery: string | null;
+            conflict: boolean;
+        }>;
+        communications: { total: number; awaiting_reply: number; replied: number };
+    };
+    scoring: CaseScoring | null;
+    digest: { algorithm: "sha256"; value: string };
+    signature: { algorithm: "ed25519"; key_id: string; public_key: string; value: string } | null;
+}
+
+export interface CaseReportSignoff {
+    entry_id: string;
+    side_id: string;
+    side_label: string;
+    side_kind: CaseSideKind;
+    as_of: string;
+    report_digest: string;
+    statement: string | null;
+    signed_at: string;
+    matches: boolean;
+}
+
+export interface CaseReportView {
+    report: CaseReport;
+    signoffs: CaseReportSignoff[];
+    signed_side_ids: string[];
+    reader: { side_id: string; side_kind: CaseSideKind; can_sign: boolean };
+}
+
+export type CaseExportFormat = "json" | "csv";
+
+const asOfQuery = (asOf?: string) => (asOf ? `?as_of=${encodeURIComponent(asOf)}` : "");
+
+export async function getCaseScores(caseId: string, asOf?: string): Promise<CaseScoresView> {
+    return apiRequest<CaseScoresView>("cases.reports", casePath(caseId, `/scores${asOfQuery(asOf)}`));
+}
+
+export async function getCaseReport(caseId: string, asOf?: string): Promise<CaseReportView> {
+    return apiRequest<CaseReportView>("cases.reports", casePath(caseId, `/report${asOfQuery(asOf)}`));
+}
+
+export async function signCaseReport(
+    caseId: string,
+    input: { as_of: string; report_digest: string; statement?: string },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.reports", casePath(caseId, "/report/signoffs"), input);
+}
+
+export async function exportCaseRecord(
+    caseId: string,
+    input: { asOf: string; format: CaseExportFormat },
+): Promise<{ blob: Blob; filename: string | null }> {
+    const query = new URLSearchParams({ as_of: input.asOf, format: input.format });
+    return apiBlobRequest("cases.reports", casePath(caseId, `/export?${query.toString()}`));
+}
+
 // Dropbox connection (read-only), used to import files into a case.
 
 export interface DropboxStatus {

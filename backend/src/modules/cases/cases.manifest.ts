@@ -66,8 +66,11 @@ import {
   requiredText,
   visibilityOf,
   type CaseBoard,
+  type EntryRow,
+  type ResponseRow,
   type Visibility,
 } from "./cases.requirements";
+import type { DerivationContext } from "./cases.board";
 import {
   DATE_RE,
   isOneOf,
@@ -172,6 +175,10 @@ export type CaseEvaluation = {
   trackInput: TrackFlagInput;
   caseInput: CaseInput | null;
   result: EvaluationResult | null;
+  /** The entries and responses the reader may see, and how they relate (phase 6 reports). */
+  entries: EntryRow[];
+  responses: ResponseRow[];
+  ctx: DerivationContext;
 };
 
 export async function evaluateCaseRecord(
@@ -182,7 +189,7 @@ export async function evaluateCaseRecord(
   if (!asOf.ok) return failure("validation", asOf.message);
   const record = await loadCaseRecord(db, input);
   if (!record.ok) return record;
-  const { board, ctx, entries } = record.data;
+  const { board, ctx, entries, responses } = record.data;
   const seat = board.case;
   const day = asOf.value ?? todayUtc();
   const loaded = packForJurisdiction(seat.jurisdiction);
@@ -213,7 +220,7 @@ export async function evaluateCaseRecord(
   if (!loaded) {
     return ok({
       board, day, loaded: null, facts, derived, types: null, items: {}, requests, resolutions,
-      tracks, trackInput, caseInput: null, result: null,
+      tracks, trackInput, caseInput: null, result: null, entries, responses, ctx,
     });
   }
   const { pack } = loaded;
@@ -255,7 +262,7 @@ export async function evaluateCaseRecord(
   }
   return ok({
     board, day, loaded, facts, derived, types, items, requests, resolutions,
-    tracks, trackInput, caseInput, result,
+    tracks, trackInput, caseInput, result, entries, responses, ctx,
   });
 }
 
