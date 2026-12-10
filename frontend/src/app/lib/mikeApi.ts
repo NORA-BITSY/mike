@@ -4910,7 +4910,7 @@ export interface CaseDocument {
     visibility: CaseDocumentVisibility;
     title: string;
     filed_on: string | null;
-    source: "upload" | "dropbox";
+    source: "upload" | "dropbox" | "split";
     source_ref: string | null;
     content_sha256: string;
     withdrawn_at: string | null;
@@ -5645,6 +5645,74 @@ export type CaseTrackRoute =
     | "assistance"
     | "assistance-outcomes"
     | "communications";
+
+// Phase 5: loading a docket (docs/phase5-docket-loading.md). The server
+// splits, types and reads each filed PDF and proposes what it found as the
+// side's private statements; a person adopts each one to share it.
+
+export interface CaseDocketLoad {
+    id: string;
+    case_document_id: string;
+    status: "pending" | "running" | "done" | "failed";
+    outcome: string | null;
+    summary: Partial<
+        Record<
+            | "pages"
+            | "segments"
+            | "parts_filed"
+            | "types_proposed"
+            | "facts_proposed"
+            | "already_on_record"
+            | "unsigned_orders"
+            | "unclassified"
+            | "undecided_pairs"
+            | "model_decided",
+            number
+        >
+    > | null;
+    error: string | null;
+    created_at: string;
+    finished_at: string | null;
+}
+
+export interface CaseProposal {
+    entry_id: string;
+    kind: "case_fact" | "document_type";
+    text: string;
+    case_document_id: string;
+    document_title: string | null;
+    page: number | null;
+    quote: string | null;
+    fact: string | null;
+    collection: string | null;
+    item_key: string | null;
+    value: unknown;
+    document_type_id: string | null;
+    confidence: number | null;
+    method: string | null;
+    created_at: string;
+}
+
+export async function startCaseDocketLoad(
+    caseId: string,
+    input: { case_document_ids?: string[] } = {},
+): Promise<{ queued: number }> {
+    return postJson("cases.docket", casePath(caseId, "/docket/load"), input);
+}
+
+export async function listCaseDocketLoads(caseId: string): Promise<CaseDocketLoad[]> {
+    const result = await apiRequest<{ loads: CaseDocketLoad[] }>("cases.docket", casePath(caseId, "/docket/loads"));
+    return result.loads;
+}
+
+export async function listCaseProposals(caseId: string): Promise<CaseProposal[]> {
+    const result = await apiRequest<{ proposals: CaseProposal[] }>("cases.docket", casePath(caseId, "/proposals"));
+    return result.proposals;
+}
+
+export async function adoptCaseProposal(caseId: string, entryId: string): Promise<{ entry_id: string }> {
+    return postJson("cases.docket", casePath(caseId, `/proposals/${encodeURIComponent(entryId)}/adopt`), {});
+}
 
 export async function getCaseTracks(caseId: string, asOf?: string): Promise<CaseTracks> {
     const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";

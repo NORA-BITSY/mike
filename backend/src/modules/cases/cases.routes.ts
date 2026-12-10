@@ -38,6 +38,11 @@
 //   GET    /cases/:caseId/tracks                       visitation, permanency, barriers, assistance, communications (?as_of=)
 //   POST   /cases/:caseId/tracks/:track                record a visit, visitation change, permanency goal,
 //                                                     barrier, offer of assistance, its outcome, or a communication
+//   GET    /cases/:caseId/documents/:caseDocumentId/analysis   split, type and facts the loader would propose (computed)
+//   POST   /cases/:caseId/docket/load                  queue the docket load for the caller's side's PDFs
+//   GET    /cases/:caseId/docket/loads                 the caller's docket loads on the case
+//   GET    /cases/:caseId/proposals                    the caller's side's open proposals
+//   POST   /cases/:caseId/proposals/:entryId/adopt     make a proposal the side's shared statement
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -50,6 +55,11 @@ import { buildContentDisposition, createFileReadStream, headFile } from "../../l
 import { contentTypeForDocumentType } from "../../lib/documentTypes";
 import {
   acceptCaseInvitation,
+  adoptCaseProposal,
+  analyzeCaseDocument,
+  listCaseDocketLoads,
+  listCaseProposals,
+  startCaseDocketLoad,
   addCaseEntry,
   addCaseStageClaim,
   classifyCaseDocument,
@@ -581,6 +591,78 @@ casesRouter.post(
       caseId: req.params.caseId,
       track: req.params.track,
       body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Phase 5: docket loading (docs/phase5-docket-loading.md) ---------------
+
+casesRouter.get(
+  "/:caseId/documents/:caseDocumentId/analysis",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await analyzeCaseDocument(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/docket/load",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await startCaseDocketLoad(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(202).json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/docket/loads",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseDocketLoads(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/proposals",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseProposals(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/proposals/:entryId/adopt",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await adoptCaseProposal(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      entryId: req.params.entryId,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(201).json(result.data);

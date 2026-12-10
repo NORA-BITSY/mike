@@ -111,6 +111,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "case.flag.resolved": "Case flag resolved",
   "case.request.recorded": "Case request recorded",
   "case.track.recorded": "Case track statement recorded",
+  "case.docket.load_started": "Case docket load started",
+  "case.docket.loaded": "Case document loaded from docket",
+  "case.proposal.adopted": "Case proposal adopted",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {

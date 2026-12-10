@@ -65,6 +65,19 @@ export {
 export { handleCaseDocumentCheck } from "./cases.checks";
 
 export {
+  DOCKET_LOAD_JOB,
+  adoptCaseProposal,
+  analyzeCaseDocument,
+  handleCaseDocketLoad,
+  listCaseDocketLoads,
+  listCaseProposals,
+  startCaseDocketLoad,
+  type CaseProposal,
+  type DocketLoadStatus,
+  type DocumentAnalysisView,
+} from "./cases.docket";
+
+export {
   FLAG_RESOLUTION_STATES,
   classifyCaseDocument,
   getCaseManifest,

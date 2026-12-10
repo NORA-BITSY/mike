@@ -81,7 +81,7 @@ export type CaseDocument = {
   visibility: CaseDocumentVisibility;
   title: string;
   filed_on: string | null;
-  source: "upload" | "dropbox";
+  source: "upload" | "dropbox" | "split";
   source_ref: string | null;
   content_sha256: string;
   withdrawn_at: string | null;
@@ -158,7 +158,7 @@ async function readCaseDocumentChecks(
  * Queue the case-number check for a new filing. A filing stands without it,
  * so a failure to queue is logged, not returned.
  */
-async function queueCaseDocumentCheck(
+export async function queueCaseDocumentCheck(
   db: Db,
   input: { caseId: string; userId: string; caseDocumentId: string },
 ): Promise<void> {
@@ -240,7 +240,7 @@ function validateFiling(body: Record<string, unknown>): ServiceResult<FilingFiel
   return ok({ visibility: body.visibility, title, filedOn });
 }
 
-function titleFromFilename(filename: string): string {
+export function titleFromFilename(filename: string): string {
   const base = filename.replace(/\.[A-Za-z0-9]{1,8}$/, "").trim() || filename;
   return base.slice(0, MAX_CASE_DOCUMENT_TITLE);
 }

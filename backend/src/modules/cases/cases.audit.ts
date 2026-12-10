@@ -41,6 +41,9 @@ export const CASE_AUDIT_ACTIONS = [
   "case.flag.resolved",
   "case.request.recorded",
   "case.track.recorded",
+  "case.docket.load_started",
+  "case.docket.loaded",
+  "case.proposal.adopted",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
@@ -72,6 +75,12 @@ export type CaseAuditDetail = {
   /** A document type id from the case's jurisdiction pack. */
   document_type_id?: string | null;
   state?: string | null;
+  /** The proposal a person adopted (phase 5). */
+  proposal_entry_id?: string | null;
+  /** How a docket load ended: an enumerated outcome, never page text. */
+  outcome?: string | null;
+  /** Counts from a docket load (pages, parts filed, proposals). */
+  counts?: Record<string, number> | null;
 };
 
 export async function auditCaseAction(
