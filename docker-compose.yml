@@ -354,6 +354,10 @@ services:
       # container/machine, set WORKERS_MODE=none here and enable the
       # `worker` service below.
       - WORKERS_MODE=${WORKERS_MODE:-thread}
+      # NORA: no error reports leave the deployment unless an operator opts
+      # in (privacy policy, /privacy). Set SENTRY_DISABLED=false in the root
+      # .env together with SENTRY_DSN for a Sentry project of our own.
+      - SENTRY_DISABLED=${SENTRY_DISABLED:-true}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # Read-only ADC mount for Google Vertex AI managed provider (NORA One Public Alpha).
@@ -439,7 +443,7 @@ services:
         NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
         NEXT_PUBLIC_SENTRY_RELEASE: ${SENTRY_RELEASE:-}
         # Opt-out and install kind reach the browser bundle at build time.
-        NEXT_PUBLIC_SENTRY_DISABLED: ${SENTRY_DISABLED:-}
+        NEXT_PUBLIC_SENTRY_DISABLED: ${SENTRY_DISABLED:-true}
         NEXT_PUBLIC_SENTRY_INSTALL: ${SENTRY_INSTALL:-}
         GIT_SHA: ${GIT_SHA:-}
         # Sentry source-map upload (docs/observability.md); the token is the
@@ -457,7 +461,7 @@ services:
     environment:
       - API_BASE_URL=${API_BASE_URL:-http://backend:3001}
       # Next server side (the /api gateway); same project as the browser.
-      - SENTRY_DISABLED=${SENTRY_DISABLED:-}
+      - SENTRY_DISABLED=${SENTRY_DISABLED:-true}
       - SENTRY_INSTALL=${SENTRY_INSTALL:-}
       - SENTRY_DSN=${FRONTEND_SENTRY_DSN:-}
       - SENTRY_MAX_REPEAT_EVENTS_PER_DAY=${SENTRY_MAX_REPEAT_EVENTS_PER_DAY:-}

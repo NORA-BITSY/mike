@@ -105,11 +105,14 @@ describe("POST /monitoring", () => {
         expect((await GET().json()).reports).toBe("disabled");
     });
 
+    // NORA's privacy policy (/privacy) says no error reports leave the
+    // deployment, so the stock root .env turns reporting off whatever the
+    // image was built with; an operator opts in with SENTRY_DISABLED=false.
     it.each([
-        ["upstream", "", "", 200, "default"],
+        ["upstream", "", "", 204, "disabled"],
         ["fork without Sentry", "true", "", 204, "disabled"],
-        ["fork with its own Sentry", "", OWN_DSN, 200, "build"],
-    ])("preserves %s defaults with the stock Compose environment", async (_kind, disabled, dsn, status, source) => {
+        ["fork with its own Sentry", "", OWN_DSN, 204, "disabled"],
+    ])("turns %s images off with the stock Compose environment", async (_kind, disabled, dsn, status, source) => {
         const sample = parseEnv(readFileSync(path.resolve(__dirname, "../../../../.env.example"), "utf8"));
         process.env.NEXT_PUBLIC_SENTRY_DISABLED = disabled;
         process.env.NEXT_PUBLIC_SENTRY_DSN = dsn;

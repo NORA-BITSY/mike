@@ -26,6 +26,28 @@ describe("PrivacyPage", () => {
     });
 });
 
+describe("PrivacyPage answers", () => {
+    it("leaves no unanswered TODO on the page", () => {
+        const { container } = render(<PrivacyPage />);
+        expect(container.textContent).not.toMatch(/TODO/);
+    });
+
+    it("names the operator and the privacy contact", () => {
+        render(<PrivacyPage />);
+        expect(
+            screen.getByText(/operated by James Patrick White/),
+        ).toBeInTheDocument();
+        expect(
+            screen.getAllByRole("link", { name: "privacy@norafoundation.io" })[0],
+        ).toHaveAttribute("href", "mailto:privacy@norafoundation.io");
+    });
+
+    it("states the minimum age that sign-up asks for", () => {
+        render(<PrivacyPage />);
+        expect(screen.getByText(/18 or older to create an/)).toBeInTheDocument();
+    });
+});
+
 describe("ResearchWorkbenchNotice", () => {
     it("links to the privacy policy", () => {
         render(<ResearchWorkbenchNotice />);
