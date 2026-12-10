@@ -28,7 +28,9 @@ import {
     SIDE_KIND_LABELS,
 } from "./caseLabels";
 import { CaseDocuments } from "./CaseDocuments";
+import { CaseManifest } from "./CaseManifest";
 import { CaseRequirements } from "./CaseRequirements";
+import { CaseTracks } from "./CaseTracks";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
 const MUTED_TEXT_CLASS = "text-sm text-gray-500";
@@ -229,6 +231,10 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                             <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
 
                             <CaseRequirements caseId={caseId} seat={seat} />
+
+                            <CaseManifest caseId={caseId} seat={seat} sides={detail.sides} />
+
+                            <CaseTracks caseId={caseId} seat={seat} sides={detail.sides} />
 
                             {seat.is_admin && seat.status === "active" ? (
                                 <InviteForm

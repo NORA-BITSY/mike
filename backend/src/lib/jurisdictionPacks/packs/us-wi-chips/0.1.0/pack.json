@@ -1,0 +1,2485 @@
+{
+  "id": "us-wi-chips",
+  "version": "0.1.0",
+  "status": "draft",
+  "jurisdiction": {
+    "country": "US",
+    "state": "WI",
+    "caseType": "CHIPS",
+    "chapter": "Wis. Stat. ch. 48"
+  },
+  "lawCheckedOn": "2026-12-09",
+  "verificationLevels": {
+    "verified": "Read in full on the official site (wicourts.gov or docs.legis.wisconsin.gov) on the date given.",
+    "partial": "Matched against the official site through a search index: form number, title and revision, or a statute excerpt. The full official text was not opened.",
+    "unverified": "Not yet checked against an official source."
+  },
+  "settings": {
+    "clockWarningDays": 30,
+    "unconfirmedAfterDays": 14,
+    "pendingAfterDays": 14,
+    "visitWindowDays": 30
+  },
+  "decisions": {
+    "manifest": "manifest.jdm.json",
+    "flags": "flags.jdm.json"
+  },
+  "stages": [
+    "removal",
+    "petition",
+    "plea",
+    "disposition",
+    "case_plan",
+    "review",
+    "change",
+    "visitation",
+    "testing",
+    "services",
+    "termination",
+    "appeal",
+    "any"
+  ],
+  "scopes": {
+    "case": null,
+    "service": "orderedServices",
+    "assessment": "orderedAssessments",
+    "test": "tests",
+    "permanencyHearing": "permanencyHearings",
+    "placementChange": "placementChanges",
+    "provider": "releaseProviders",
+    "suspension": "suspensions",
+    "hearing": "hearings",
+    "addressChange": "addressChanges"
+  },
+  "flagTypes": [
+    {
+      "id": "missing",
+      "title": "Missing",
+      "implemented": true,
+      "description": "A required document is absent, or a conditional one whose condition is met. Also: a suspension of visitation with no order named or no written notice recorded, and an out-of-home case with no permanency goal on record."
+    },
+    {
+      "id": "unfinished",
+      "title": "Unfinished",
+      "implemented": true,
+      "description": "A classified document has not been confirmed by another side within the pack's confirmation window, or a requirement shows a later stage done while an earlier one is open. Also: visits missed in the visit window for a reason that is not the parent's."
+    },
+    {
+      "id": "pending",
+      "title": "Pending",
+      "implemented": true,
+      "description": "A request, or a proposed order, requirement or stage claim, has had no response from another side for longer than the pack's pending window. Also: a barrier with no assistance offered, accepted assistance not provided, and a communication that asked for a reply."
+    },
+    {
+      "id": "clock",
+      "title": "Clock",
+      "implemented": true,
+      "description": "A statutory, order-based or requirement deadline is within the warning window or has passed and is not satisfied."
+    },
+    {
+      "id": "unverified_authority",
+      "title": "Unverified authority",
+      "implemented": true,
+      "description": "A pack entry applied to this case has not been checked against official text."
+    },
+    {
+      "id": "contradictory",
+      "title": "Contradictory",
+      "implemented": true,
+      "description": "Sides state different values for the same fact or document type, or a stage claim or requirement term is disputed."
+    },
+    {
+      "id": "unclear",
+      "title": "Unclear",
+      "implemented": true,
+      "description": "A live requirement has no measurable standard, due date or verifier, or its clause changed in a later order."
+    },
+    {
+      "id": "infeasible",
+      "title": "Infeasible as written",
+      "implemented": true,
+      "description": "A requirement is blocked by a barrier that is open, substantiated (confirmed by another side or backed by evidence and not disputed) and not addressed by assistance that was provided or declined."
+    }
+  ],
+  "documents": [
+    {
+      "id": "tpc_request",
+      "stage": "removal",
+      "title": "Temporary physical custody request",
+      "level": "conditional",
+      "condition": "Child removed before disposition",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JC-1608",
+          "title": "Temporary Physical Custody Request and Supplement (Chapter 48)",
+          "revision": "03/25",
+          "scope": "ch48",
+          "icwaVariant": "IW-1608",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1608.pdf?formNumber=JC-1608&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.21",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/IV/21"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). That a written request must be on file before the hearing was not checked against § 48.21."
+      }
+    },
+    {
+      "id": "tpc_order",
+      "stage": "removal",
+      "title": "Order for temporary physical custody",
+      "level": "conditional",
+      "condition": "Child removed before disposition",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1711",
+          "title": "Order for Temporary Physical Custody (Secure/Non-secure)",
+          "revision": "09/24",
+          "scope": "ch48+ch938",
+          "icwaVariant": "IW-1711",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/forms/JD-1711.pdf"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Shared Chapter 48 and 938 form."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.21(1)",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/IV/21"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. Hearing within 48 hours of the decision to hold, excluding Saturdays, Sundays and legal holidays; petition filed by the time of the hearing."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-text-excerpt-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://docs.legis.wisconsin.gov/statutes/statutes/48/IV/21"
+        ],
+        "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. A hearing and a decision to continue custody are required when the child is not released; an order is the record of that decision."
+      }
+    },
+    {
+      "id": "notice_of_rights",
+      "stage": "removal",
+      "title": "Notice of rights and obligations",
+      "level": "required",
+      "condition": null,
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). No court form or statute for this notice has been identified yet."
+      }
+    },
+    {
+      "id": "chips_petition",
+      "stage": "petition",
+      "title": "Petition for protection or services",
+      "level": "required",
+      "condition": "Petition filed",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JC-1610",
+          "title": "Petition for Protection or Services (Chapter 48)",
+          "revision": "10/25",
+          "scope": "ch48",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1610.pdf?formNumber=JC-1610&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.25",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Cited from the form's subject matter; section text not read."
+          }
+        },
+        {
+          "cite": "Wis. Stat. § 48.13",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Grounds for jurisdiction; section text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Self-evident for a CHIPS case, but the statutory cite has not been read."
+      }
+    },
+    {
+      "id": "gal_appointment_order",
+      "stage": "petition",
+      "title": "Order appointing guardian ad litem",
+      "level": "required",
+      "condition": "Petition filed",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1798A",
+          "title": "Order Appointing Guardian ad Litem or Attorney (Chapters 48 and 938)",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1798A.pdf?formNumber=JD-1798A&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Companion forms: JD-1798B (consent of appointee)."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.235",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed in the form caption; whether a GAL is mandatory in every CHIPS case was not confirmed from the statute text."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Mandatory appointment not confirmed from § 48.235."
+      }
+    },
+    {
+      "id": "parent_counsel_order",
+      "stage": "petition",
+      "title": "Order on appointment of counsel for parent",
+      "level": "conditional",
+      "condition": "A parent asks for counsel",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1798A",
+          "title": "Order Appointing Guardian ad Litem or Attorney (Chapters 48 and 938)",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1798A.pdf?formNumber=JD-1798A&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. The form has a checkbox for parents' attorney(s)."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.23",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Right to counsel for parents in CHIPS cases differs from TPR cases; section text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether and when counsel must be appointed for a parent in a CHIPS case was not checked."
+      }
+    },
+    {
+      "id": "plea_hearing_record",
+      "stage": "plea",
+      "title": "Plea hearing record",
+      "level": "required",
+      "condition": "Plea hearing held",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.30",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/v/30/1"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Minutes or transcript of the hearing; no specific court form identified."
+      }
+    },
+    {
+      "id": "court_report_dispositional",
+      "stage": "disposition",
+      "title": "Court report for disposition",
+      "level": "required",
+      "condition": "Disposition entered",
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.33",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Court report section; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "dispositional_order_tpr_notice",
+      "stage": "disposition",
+      "title": "Dispositional order with termination of parental rights notice",
+      "level": "conditional",
+      "condition": "Disposition entered and child placed outside the home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JC-1611T",
+          "title": "Dispositional Order - Protection or Services with Termination of Parental Rights Notice",
+          "revision": "03/26",
+          "scope": "ch48",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1611T.pdf?formNumber=JC-1611T&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Correction: blueprint v1 listed this as JD-1611T. The Chapter 48 form uses the JC prefix."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.355",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/355/4"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        },
+        {
+          "cite": "Wis. Stat. § 48.356",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. Written notice of TPR grounds and conditions for return is required in an order placing a child outside the home or denying visitation."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-text-excerpt-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
+        ],
+        "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      }
+    },
+    {
+      "id": "dispositional_order",
+      "stage": "disposition",
+      "title": "Dispositional order (child remains at home)",
+      "level": "conditional",
+      "condition": "Disposition entered and child at home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JC-1611",
+          "title": "Dispositional Order - Protection or Services",
+          "revision": "11/23",
+          "scope": "ch48",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1611.pdf?formNumber=JC-1611&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.355",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/355/4"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Added in pack 0.1.0 so an in-home disposition also has a required order; not in blueprint v1."
+      }
+    },
+    {
+      "id": "tpr_grounds_notice",
+      "stage": "disposition",
+      "title": "Notice concerning grounds to terminate parental rights",
+      "level": "conditional",
+      "condition": "Child placed outside the home or visitation denied",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1753",
+          "title": "Notice Concerning Grounds to Terminate Parental Rights",
+          "revision": "03/26",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/forms/JD-1753.PDF"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. The form summary says the court should also inform parents orally."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.356",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-text-excerpt-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
+        ],
+        "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      }
+    },
+    {
+      "id": "conditions_for_return",
+      "stage": "disposition",
+      "title": "Conditions for return and general conditions attachment",
+      "level": "conditional",
+      "condition": "Disposition entered and child placed outside the home",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.356(1)",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. Court must inform the parent of the conditions necessary for the child to be returned."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether conditions are a separate attachment or part of JC-1611T was not checked."
+      }
+    },
+    {
+      "id": "family_interaction_plan",
+      "stage": "disposition",
+      "title": "Family interaction (visitation) plan",
+      "level": "conditional",
+      "condition": "Disposition entered and child placed outside the home",
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Source is likely DCF ongoing-services standards; not yet identified."
+      }
+    },
+    {
+      "id": "child_support_referral",
+      "stage": "disposition",
+      "title": "Child-support referral or determination",
+      "level": "conditional",
+      "condition": "Order requires a parent to contribute support",
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "permanency_plan",
+      "stage": "case_plan",
+      "title": "Permanency plan",
+      "level": "conditional",
+      "condition": "Child removed from the home",
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.38(3)",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/VII/38"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. Filing within 60 days after the child was first removed from the home; current wording of the trigger not confirmed."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-text-excerpt-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://docs.legis.wisconsin.gov/statutes/statutes/48/VII/38"
+        ],
+        "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      }
+    },
+    {
+      "id": "release_of_information",
+      "stage": "case_plan",
+      "title": "Release of information",
+      "level": "conditional",
+      "condition": "Order requires releases; one per provider",
+      "responsibleRole": "parent",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Order-based, not statutory. One per provider named in the order."
+      }
+    },
+    {
+      "id": "service_referral",
+      "stage": "case_plan",
+      "title": "Written referral for an ordered service",
+      "level": "required",
+      "condition": "Each ordered service",
+      "responsibleRole": "agency",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Required by the NORA case standard, not by Wisconsin law."
+      }
+    },
+    {
+      "id": "permanency_hearing_request",
+      "stage": "review",
+      "title": "Request for permanency hearing",
+      "level": "required",
+      "condition": "Each permanency hearing",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JD-1769",
+          "title": "Request for Permanency Hearing",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1769.pdf?formNumber=JD-1769&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. The form says it must be filed at least 5 business days before the hearing."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.38(5m)",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vii/38/5m"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1769.pdf?formNumber=JD-1769&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "permanency_hearing_order",
+      "stage": "review",
+      "title": "Permanency hearing order with reasonable-efforts finding",
+      "level": "required",
+      "condition": "Each permanency hearing held",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.38(5m)",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vii/38/5m"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Order form number not yet identified."
+      }
+    },
+    {
+      "id": "gal_statement",
+      "stage": "review",
+      "title": "Statement of guardian ad litem",
+      "level": "optional",
+      "condition": "Blueprint marked this 'to verify': the GAL in the test case wrote that the form is not filed in Pierce County",
+      "responsibleRole": "attorney",
+      "forms": [
+        {
+          "number": "JD-1799",
+          "title": "Statement of Guardian ad Litem (Chapters 48 and 938)",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1799.pdf?formNumber=JD-1799&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.235(3)",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Cited on the form listing; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Kept optional until local practice and § 48.235(3) are checked."
+      }
+    },
+    {
+      "id": "revision_request",
+      "stage": "change",
+      "title": "Request to change placement or revise dispositional order",
+      "level": "conditional",
+      "condition": "A party seeks revision, or an in-home to out-of-home placement change",
+      "responsibleRole": "any",
+      "forms": [
+        {
+          "number": "JD-1766",
+          "title": "Request to Change Placement/Revise Dispositional Order",
+          "revision": "10/25",
+          "scope": "ch48+ch938",
+          "icwaVariant": "IW-1766",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1766.pdf?formNumber=JD-1766&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.363",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        },
+        {
+          "cite": "Wis. Stat. § 48.357",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1766.pdf?formNumber=JD-1766&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "revision_order",
+      "stage": "change",
+      "title": "Order for revision of dispositional order with TPR notice",
+      "level": "conditional",
+      "condition": "Revision granted",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1786T",
+          "title": "Order for Revision of Dispositional Order with Termination of Parental Rights Notice",
+          "revision": "03/26",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1786T.pdf?formNumber=JD-1786T&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Companion JD-1786 has no TPR notice. Blueprint v1 number was right."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.363",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1786T.pdf?formNumber=JD-1786T&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "placement_change_notice",
+      "stage": "change",
+      "title": "Notice of change in placement (out-of-home to out-of-home)",
+      "level": "conditional",
+      "condition": "Placement change, out-of-home to out-of-home",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JD-1754",
+          "title": "Notice of Change in Placement",
+          "revision": "10/25",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/forms/JD-1754.PDF"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Parties have 10 business days after filing to object."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.357",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/forms/JD-1754.PDF"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "placement_change_order_out_to_out",
+      "stage": "change",
+      "title": "Order for change in placement with TPR notice (out-of-home to out-of-home)",
+      "level": "conditional",
+      "condition": "Placement change, out-of-home to out-of-home, ordered by the court",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1790T",
+          "title": "Order for Change in Placement with Termination of Parental Rights Notice (Out-of-Home to Out-of-Home)",
+          "revision": null,
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1790T.pdf?formNumber=JD-1790T&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Whether an order is always entered after a JD-1754 notice with no objection was not checked."
+      }
+    },
+    {
+      "id": "placement_change_order_in_to_out",
+      "stage": "change",
+      "title": "Order for change in placement with TPR notice (in-home to out-of-home)",
+      "level": "conditional",
+      "condition": "Placement change, in-home to out-of-home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1789T",
+          "title": "Order for Change in Placement with Termination of Parental Rights Notice (In-Home to Out-of-Home)",
+          "revision": null,
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1789T.pdf?formNumber=JD-1789T&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1789T.pdf?formNumber=JD-1789T&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "emergency_placement_change_notice",
+      "stage": "change",
+      "title": "Notice of postdisposition emergency change in placement and hearing request",
+      "level": "conditional",
+      "condition": "Emergency placement change, in-home to out-of-home",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JD-1767",
+          "title": "Notice of Postdisposition Emergency Change in Placement and Hearing Request",
+          "revision": null,
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1767.pdf?formNumber=JD-1767&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.357(2)",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Cited from the form listing; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1767.pdf?formNumber=JD-1767&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "emergency_placement_change_order",
+      "stage": "change",
+      "title": "Postdisposition emergency change in placement order with TPR notice",
+      "level": "conditional",
+      "condition": "Emergency placement change, in-home to out-of-home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1768T",
+          "title": "Postdisposition Emergency Change in Placement Order with Termination of Parental Rights Notice",
+          "revision": null,
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1768T.pdf?formNumber=JD-1768T&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Form summary: hearing within 48 hours excluding weekends and legal holidays."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1768T.pdf?formNumber=JD-1768T&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "placement_change_order_out_to_in",
+      "stage": "change",
+      "title": "Order for change in placement (out-of-home to in-home)",
+      "level": "conditional",
+      "condition": "Placement change, out-of-home to in-home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1792",
+          "title": "Order for Change in Placement (Out-of-Home to In-Home Only)",
+          "revision": "10/25",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1792.pdf?formNumber=JD-1792&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1792.pdf?formNumber=JD-1792&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "placement_change_order_in_to_in",
+      "stage": "change",
+      "title": "Order for change in placement (in-home to in-home)",
+      "level": "conditional",
+      "condition": "Placement change, in-home to in-home",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1793",
+          "title": "Order for Change in Placement (In-Home to In-Home)",
+          "revision": null,
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1793_summary.pdf?formNumber=JD-1793&formType=Summary&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JD-1793_summary.pdf?formNumber=JD-1793&formType=Summary&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "icpc_request_and_approval",
+      "stage": "change",
+      "title": "Interstate compact request and approval",
+      "level": "conditional",
+      "condition": "Out-of-state placement",
+      "responsibleRole": "agency",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.99",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Interstate Compact on the Placement of Children; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "suspension_explanation",
+      "stage": "visitation",
+      "title": "Written explanation of visitation suspension and court review",
+      "level": "conditional",
+      "condition": "Suspension exceeds 30 days and the order requires an explanation",
+      "responsibleRole": "agency",
+      "basis": "order",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Order-based condition from the test case's order, not a statute."
+      }
+    },
+    {
+      "id": "test_request",
+      "stage": "testing",
+      "title": "Test request",
+      "level": "conditional",
+      "condition": "Each ordered test",
+      "responsibleRole": "agency",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Evidence standard for test results; not a Wisconsin court requirement."
+      }
+    },
+    {
+      "id": "test_collection_record",
+      "stage": "testing",
+      "title": "Collection record",
+      "level": "conditional",
+      "condition": "Each ordered test",
+      "responsibleRole": "agency",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Evidence standard for test results; not a Wisconsin court requirement."
+      }
+    },
+    {
+      "id": "test_chain_of_custody",
+      "stage": "testing",
+      "title": "Chain of custody",
+      "level": "conditional",
+      "condition": "Each ordered test",
+      "responsibleRole": "agency",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Evidence standard for test results; not a Wisconsin court requirement."
+      }
+    },
+    {
+      "id": "test_lab_report",
+      "stage": "testing",
+      "title": "Laboratory report",
+      "level": "conditional",
+      "condition": "Each ordered test",
+      "responsibleRole": "agency",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Evidence standard for test results; not a Wisconsin court requirement."
+      }
+    },
+    {
+      "id": "assessment_report",
+      "stage": "services",
+      "title": "Assessment report and recommendations",
+      "level": "conditional",
+      "condition": "Each ordered assessment",
+      "responsibleRole": "any",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "provider_attendance_records",
+      "stage": "services",
+      "title": "Provider attendance and completion records",
+      "level": "conditional",
+      "condition": "Each ordered service",
+      "responsibleRole": "any",
+      "basis": "nora-standard",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "extension_request",
+      "stage": "change",
+      "title": "Request to extend dispositional order",
+      "level": "conditional",
+      "condition": "A party seeks an extension",
+      "responsibleRole": "any",
+      "forms": [
+        {
+          "number": "JD-1764",
+          "title": "Request to Extend Dispositional Order",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1764.pdf?formNumber=JD-1764&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.365",
+          "verification": {
+            "status": "partial",
+            "method": "official-text-excerpt-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/365"
+            ],
+            "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-text-excerpt-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/365"
+        ],
+        "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      }
+    },
+    {
+      "id": "tpr_petition",
+      "stage": "termination",
+      "title": "Petition for termination of parental rights",
+      "level": "conditional",
+      "condition": "TPR petition filed",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JC-1630",
+          "title": "Petition for Termination of Parental Rights",
+          "revision": "10/25",
+          "scope": "ch48",
+          "icwaVariant": "IW-1630",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/forms/jc-1630.pdf"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.42",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        },
+        {
+          "cite": "Wis. Stat. § 48.415",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Grounds; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/forms/jc-1630.pdf"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "tpr_summons",
+      "stage": "termination",
+      "title": "Summons (termination of parental rights)",
+      "level": "conditional",
+      "condition": "TPR petition filed",
+      "responsibleRole": "agency",
+      "forms": [
+        {
+          "number": "JC-1633",
+          "title": "Summons (Termination of Parental Rights)",
+          "revision": "09/22",
+          "scope": "ch48",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1633.pdf?formNumber=JC-1633&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.42",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "Listed on the form; text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JC-1633.pdf?formNumber=JC-1633&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "tpr_counsel_order",
+      "stage": "termination",
+      "title": "Order on counsel for parent (TPR)",
+      "level": "conditional",
+      "condition": "TPR petition filed",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1798A",
+          "title": "Order Appointing Guardian ad Litem or Attorney (Chapters 48 and 938)",
+          "revision": "12/24",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JD-1798A.pdf?formNumber=JD-1798A&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 48.23(2)",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "A parent appearing in an involuntary TPR shall be represented by counsel unless validly waived; read only as a search summary."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "tpr_plea_hearing_record",
+      "stage": "termination",
+      "title": "TPR plea hearing record",
+      "level": "conditional",
+      "condition": "TPR plea hearing held",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "tpr_order",
+      "stage": "termination",
+      "title": "Order concerning termination of parental rights (involuntary)",
+      "level": "conditional",
+      "condition": "TPR order entered",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JC-1639",
+          "title": "Order Concerning Termination of Parental Rights (Involuntary)",
+          "revision": "10/25",
+          "scope": "ch48",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/JC-1639.pdf?formNumber=JC-1639&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/JC-1639.pdf?formNumber=JC-1639&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "notice_of_intent",
+      "stage": "appeal",
+      "title": "Notice of intent to pursue postdisposition or appellate relief",
+      "level": "conditional",
+      "condition": "Appeal of a TPR order",
+      "responsibleRole": "attorney",
+      "forms": [
+        {
+          "number": "CA-100",
+          "title": "Notice of Intent to Pursue Postdisposition or Appellate Relief",
+          "revision": "01/21",
+          "scope": "tpr",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://www.wicourts.gov/formdisplay/CA-100.pdf?formNumber=CA-100&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Form summary says it is used only in TPR cases; a CHIPS (non-TPR) appeal follows a different rule."
+          }
+        }
+      ],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 809.107(2)(bm)",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [],
+            "note": "30 days after entry of the TPR order, per the form summary and JC-1644; rule text not read."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://www.wicourts.gov/formdisplay/CA-100.pdf?formNumber=CA-100&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "notice_of_appeal",
+      "stage": "appeal",
+      "title": "Notice of appeal",
+      "level": "conditional",
+      "condition": "Appeal filed",
+      "responsibleRole": "attorney",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "transcript_statement",
+      "stage": "appeal",
+      "title": "Statement on transcript",
+      "level": "conditional",
+      "condition": "Appeal filed",
+      "responsibleRole": "attorney",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "fee_waiver_ruling",
+      "stage": "appeal",
+      "title": "Fee waiver ruling",
+      "level": "conditional",
+      "condition": "Appeal filed with a fee waiver request",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      }
+    },
+    {
+      "id": "notice_of_hearing",
+      "stage": "any",
+      "title": "Notice of hearing",
+      "level": "required",
+      "condition": "Each hearing",
+      "responsibleRole": "court",
+      "forms": [],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Only the ICWA version (IW-1724, Notice of Hearing (Juvenile)) was found; the non-ICWA form was not identified."
+      }
+    },
+    {
+      "id": "change_of_address_notice",
+      "stage": "any",
+      "title": "Notice of change of address",
+      "level": "conditional",
+      "condition": "Each move by a parent, guardian, child or placement provider",
+      "responsibleRole": "any",
+      "forms": [
+        {
+          "number": "JD-1830",
+          "title": "Notice of Change of Address (Chapters 48 and 938)",
+          "revision": "09/22",
+          "scope": "ch48+ch938",
+          "verification": {
+            "status": "partial",
+            "method": "official-listing-via-search",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://wicourts.gov/formdisplay/JD-1830.pdf?formNumber=JD-1830&formType=Form&formatId=2&language=en"
+            ],
+            "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Not for changing a child's placement."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "partial",
+        "method": "official-listing-via-search",
+        "checkedOn": "2026-12-09",
+        "sources": [
+          "https://wicourts.gov/formdisplay/JD-1830.pdf?formNumber=JD-1830&formType=Form&formatId=2&language=en"
+        ],
+        "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      }
+    },
+    {
+      "id": "court_record_jd1779",
+      "stage": "any",
+      "title": "Court record (blueprint: JD-1779)",
+      "level": "optional",
+      "condition": "Blueprint listed JD-1779 as 'court record'; the number could not be matched to a title",
+      "responsibleRole": "court",
+      "forms": [
+        {
+          "number": "JD-1779",
+          "title": null,
+          "revision": null,
+          "scope": "unknown",
+          "verification": {
+            "status": "unverified",
+            "method": "none",
+            "checkedOn": "2026-12-09",
+            "sources": [
+              "https://wicourts.gov/forms1/juvformsindex.pdf"
+            ],
+            "note": "JD-1779 appears in the juvenile forms index but no title or purpose was found. Kept optional until identified."
+          }
+        }
+      ],
+      "authorities": [],
+      "requirement": {
+        "status": "unverified",
+        "method": "none",
+        "checkedOn": "2026-12-09",
+        "sources": [],
+        "note": "Number and purpose unconfirmed."
+      }
+    }
+  ],
+  "clocks": [
+    {
+      "id": "tpc_hearing",
+      "title": "Temporary physical custody hearing",
+      "responsibleRole": "court",
+      "appliesWhen": [
+        "removedBeforeDisposition"
+      ],
+      "satisfiedBy": {
+        "documentId": "tpc_order"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "custodyDecisionAt",
+            "add": {
+              "businessDays": 2
+            }
+          }
+        ]
+      },
+      "note": "48 hours excluding Saturdays, Sundays and legal holidays, counted here as 2 business days. Legal holidays are not modeled.",
+      "authority": {
+        "cite": "Wis. Stat. § 48.21(1)(a)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/IV/21"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+        }
+      }
+    },
+    {
+      "id": "plea_hearing_secure_custody",
+      "title": "Plea hearing (child in secure custody)",
+      "responsibleRole": "court",
+      "appliesWhen": [
+        "petitionFiled",
+        "heldInSecureCustody"
+      ],
+      "satisfiedBy": {
+        "fact": "pleaHearingHeld"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "petitionFiledOn",
+            "add": {
+              "days": 10
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Wis. Stat. § 48.30(1)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/v/30/1"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+        }
+      }
+    },
+    {
+      "id": "plea_hearing",
+      "title": "Plea hearing (child not in secure custody)",
+      "responsibleRole": "court",
+      "appliesWhen": [
+        "petitionFiled",
+        "!heldInSecureCustody"
+      ],
+      "satisfiedBy": {
+        "fact": "pleaHearingHeld"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "petitionFiledOn",
+            "add": {
+              "days": 30
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Wis. Stat. § 48.30(1)",
+        "verification": {
+          "status": "unverified",
+          "method": "none",
+          "checkedOn": "2026-12-09",
+          "sources": [],
+          "note": "The 30-day period for a child not in secure custody was not seen in the excerpts read; only the 10-day secure-custody period was."
+        }
+      }
+    },
+    {
+      "id": "permanency_plan_due",
+      "title": "Permanency plan filed",
+      "responsibleRole": "agency",
+      "appliesWhen": [
+        "removedFromHome"
+      ],
+      "satisfiedBy": {
+        "documentId": "permanency_plan"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "removedOn",
+            "add": {
+              "days": 60
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Wis. Stat. § 48.38(3)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/VII/38"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. Trigger read as 'first removed from the home' in the 2009 text; current wording not confirmed."
+        }
+      }
+    },
+    {
+      "id": "permanency_plan_review",
+      "title": "Permanency plan review",
+      "responsibleRole": "court",
+      "appliesWhen": [
+        "removedFromHome",
+        "!returnedHome"
+      ],
+      "recurring": {
+        "everyMonths": 6,
+        "anchor": "removedOn",
+        "completedListFact": "permanencyReviewDates"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "removedOn",
+            "add": {
+              "months": 6
+            }
+          }
+        ]
+      },
+      "note": "Every 6 months from removal; at 12 months and every 12 months after, a permanency hearing under § 48.38(5m) takes the place of a review.",
+      "authority": {
+        "cite": "Wis. Stat. § 48.38(5)(a)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/VII/38"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+        }
+      }
+    },
+    {
+      "id": "permanency_hearing",
+      "title": "Permanency hearing",
+      "responsibleRole": "court",
+      "appliesWhen": [
+        "removedFromHome",
+        "!returnedHome"
+      ],
+      "recurring": {
+        "everyMonths": 12,
+        "anchor": "removedOn",
+        "completedListFact": "permanencyHearingDates"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "removedOn",
+            "add": {
+              "months": 12
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Wis. Stat. § 48.38(5m)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/vii/38/5m"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+        }
+      }
+    },
+    {
+      "id": "permanency_hearing_request_filed",
+      "title": "Request for permanency hearing filed (JD-1769)",
+      "responsibleRole": "agency",
+      "appliesWhen": [
+        "removedFromHome"
+      ],
+      "satisfiedBy": {
+        "fact": "nextPermanencyHearingRequestFiled"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "nextPermanencyHearingOn",
+            "add": {
+              "businessDays": -5
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "JD-1769 instructions",
+        "verification": {
+          "status": "partial",
+          "method": "official-listing-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://www.wicourts.gov/formdisplay/JD-1769.pdf?formNumber=JD-1769&formType=Form&formatId=2&language=en"
+          ],
+          "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. Form says at least 5 business days before the hearing."
+        }
+      }
+    },
+    {
+      "id": "dispositional_order_expires",
+      "title": "Dispositional order expires",
+      "responsibleRole": "agency",
+      "appliesWhen": [
+        "dispositionEntered",
+        "!caseClosed"
+      ],
+      "satisfiedBy": {
+        "fact": "dispositionalOrderExtended"
+      },
+      "due": {
+        "combine": "latest",
+        "candidates": [
+          {
+            "anchor": "dispositionalOrderOn",
+            "add": {
+              "years": 1
+            }
+          },
+          {
+            "anchor": "childBirthDate",
+            "add": {
+              "years": 18
+            },
+            "onlyWhen": "outOfHomePlacement"
+          }
+        ]
+      },
+      "note": "In-home: one year after the order. Out-of-home: the later of the 18th birthday or one year after the order. § 48.368 exceptions and extensions under § 48.365 are not modeled.",
+      "authority": {
+        "cite": "Wis. Stat. § 48.355(4)",
+        "verification": {
+          "status": "partial",
+          "method": "official-text-excerpt-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/355/4"
+          ],
+          "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+        }
+      }
+    },
+    {
+      "id": "tpr_notice_of_intent",
+      "title": "Notice of intent to pursue relief (TPR)",
+      "responsibleRole": "attorney",
+      "appliesWhen": [
+        "tprOrderEntered"
+      ],
+      "satisfiedBy": {
+        "documentId": "notice_of_intent"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "tprOrderEnteredOn",
+            "add": {
+              "days": 30
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Wis. Stat. § 809.107(2)(bm)",
+        "verification": {
+          "status": "partial",
+          "method": "official-listing-via-search",
+          "checkedOn": "2026-12-09",
+          "sources": [
+            "https://www.wicourts.gov/formdisplay/CA-100.pdf?formNumber=CA-100&formType=Form&formatId=2&language=en"
+          ],
+          "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read. 30 days per the CA-100 form summary and the JC-1644 notice; rule text not read."
+        }
+      }
+    },
+    {
+      "id": "suspension_review",
+      "title": "Written explanation for visitation suspension",
+      "responsibleRole": "agency",
+      "scope": "suspension",
+      "appliesWhen": [
+        "item.orderRequiresExplanation"
+      ],
+      "satisfiedBy": {
+        "documentId": "suspension_explanation"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "item.startedOn",
+            "add": {
+              "days": 30
+            }
+          }
+        ]
+      },
+      "authority": {
+        "cite": "Order in the test case",
+        "verification": {
+          "status": "unverified",
+          "method": "none",
+          "checkedOn": "2026-12-09",
+          "sources": [],
+          "note": "Order-based; differs per order."
+        }
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": "isIndianChild",
+      "type": "boolean",
+      "title": "The child is an Indian child (ICWA applies)",
+      "stage": "removal"
+    },
+    {
+      "id": "removedBeforeDisposition",
+      "type": "boolean",
+      "title": "The child was removed before disposition",
+      "stage": "removal"
+    },
+    {
+      "id": "custodyDecisionAt",
+      "type": "date",
+      "title": "Date of the decision to hold the child in custody",
+      "stage": "removal"
+    },
+    {
+      "id": "heldInSecureCustody",
+      "type": "boolean",
+      "title": "The child is held in secure custody",
+      "stage": "removal"
+    },
+    {
+      "id": "removedFromHome",
+      "type": "boolean",
+      "title": "The child has been removed from the home",
+      "stage": "removal"
+    },
+    {
+      "id": "removedOn",
+      "type": "date",
+      "title": "Date the child was first removed from the home",
+      "stage": "removal"
+    },
+    {
+      "id": "returnedHome",
+      "type": "boolean",
+      "title": "The child has returned home",
+      "stage": "removal"
+    },
+    {
+      "id": "petitionFiled",
+      "type": "boolean",
+      "title": "A CHIPS petition has been filed",
+      "stage": "petition"
+    },
+    {
+      "id": "petitionFiledOn",
+      "type": "date",
+      "title": "Date the CHIPS petition was filed",
+      "stage": "petition"
+    },
+    {
+      "id": "parentCounselRequested",
+      "type": "boolean",
+      "title": "A parent has asked for counsel",
+      "stage": "petition"
+    },
+    {
+      "id": "pleaHearingHeld",
+      "type": "boolean",
+      "title": "The plea hearing has been held",
+      "stage": "plea"
+    },
+    {
+      "id": "dispositionEntered",
+      "type": "boolean",
+      "title": "A dispositional order has been entered",
+      "stage": "disposition",
+      "derivedFrom": "an entered or agreed dispositional order"
+    },
+    {
+      "id": "dispositionalOrderOn",
+      "type": "date",
+      "title": "Date the dispositional order was signed",
+      "stage": "disposition",
+      "derivedFrom": "the signed date of that order"
+    },
+    {
+      "id": "outOfHomePlacement",
+      "type": "boolean",
+      "title": "The child is placed outside the home",
+      "stage": "disposition"
+    },
+    {
+      "id": "visitationDenied",
+      "type": "boolean",
+      "title": "Visitation has been denied",
+      "stage": "disposition"
+    },
+    {
+      "id": "orderRequiresChildSupport",
+      "type": "boolean",
+      "title": "An order requires a parent to contribute support",
+      "stage": "disposition"
+    },
+    {
+      "id": "childBirthDate",
+      "type": "date",
+      "title": "The child's date of birth",
+      "stage": "disposition"
+    },
+    {
+      "id": "dispositionalOrderExtended",
+      "type": "boolean",
+      "title": "The dispositional order has been extended",
+      "stage": "change"
+    },
+    {
+      "id": "permanencyReviewDates",
+      "type": "dates",
+      "title": "Dates of completed permanency plan reviews",
+      "stage": "review"
+    },
+    {
+      "id": "permanencyHearingDates",
+      "type": "dates",
+      "title": "Dates of completed permanency hearings",
+      "stage": "review"
+    },
+    {
+      "id": "nextPermanencyHearingOn",
+      "type": "date",
+      "title": "Date of the next permanency hearing",
+      "stage": "review"
+    },
+    {
+      "id": "nextPermanencyHearingRequestFiled",
+      "type": "boolean",
+      "title": "The request for the next permanency hearing is filed",
+      "stage": "review"
+    },
+    {
+      "id": "revisionRequested",
+      "type": "boolean",
+      "title": "A party has asked to revise the dispositional order",
+      "stage": "change"
+    },
+    {
+      "id": "revisionGranted",
+      "type": "boolean",
+      "title": "A revision of the dispositional order was granted",
+      "stage": "change"
+    },
+    {
+      "id": "extensionRequested",
+      "type": "boolean",
+      "title": "A party has asked to extend the dispositional order",
+      "stage": "change"
+    },
+    {
+      "id": "tprPetitionFiled",
+      "type": "boolean",
+      "title": "A TPR petition has been filed",
+      "stage": "termination"
+    },
+    {
+      "id": "tprPleaHearingHeld",
+      "type": "boolean",
+      "title": "The TPR plea hearing has been held",
+      "stage": "termination"
+    },
+    {
+      "id": "tprOrderEntered",
+      "type": "boolean",
+      "title": "A TPR order has been entered",
+      "stage": "termination"
+    },
+    {
+      "id": "tprOrderEnteredOn",
+      "type": "date",
+      "title": "Date the TPR order was entered",
+      "stage": "termination"
+    },
+    {
+      "id": "tprAppealFiled",
+      "type": "boolean",
+      "title": "A TPR order is being appealed",
+      "stage": "appeal"
+    },
+    {
+      "id": "appealFiled",
+      "type": "boolean",
+      "title": "An appeal has been filed",
+      "stage": "appeal"
+    },
+    {
+      "id": "feeWaiverRequested",
+      "type": "boolean",
+      "title": "The appeal asks for a fee waiver",
+      "stage": "appeal"
+    },
+    {
+      "id": "caseClosed",
+      "type": "boolean",
+      "title": "The case is closed",
+      "stage": "any",
+      "derivedFrom": "the case status"
+    }
+  ],
+  "collections": {
+    "orderedServices": {
+      "title": "Ordered services",
+      "fields": [
+        {
+          "id": "started",
+          "type": "boolean",
+          "title": "The service has started"
+        }
+      ],
+      "fromRequirements": {
+        "category": "service",
+        "fields": {
+          "started": "attempted"
+        }
+      }
+    },
+    "orderedAssessments": {
+      "title": "Ordered assessments",
+      "fields": [
+        {
+          "id": "completed",
+          "type": "boolean",
+          "title": "The assessment is complete"
+        }
+      ],
+      "fromRequirements": {
+        "category": "assessment",
+        "fields": {
+          "completed": "completed"
+        }
+      }
+    },
+    "tests": {
+      "title": "Ordered tests",
+      "fields": [
+        {
+          "id": "collected",
+          "type": "boolean",
+          "title": "A sample was collected"
+        }
+      ],
+      "fromRequirements": {
+        "category": "testing",
+        "fields": {
+          "collected": "attempted"
+        }
+      }
+    },
+    "permanencyHearings": {
+      "title": "Permanency hearings",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Hearing date"
+        },
+        {
+          "id": "held",
+          "type": "boolean",
+          "title": "The hearing was held"
+        }
+      ]
+    },
+    "placementChanges": {
+      "title": "Placement changes",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Date of the change"
+        },
+        {
+          "id": "kind",
+          "type": "enum",
+          "title": "Direction of the change",
+          "values": [
+            "out_to_out",
+            "in_to_out",
+            "out_to_in",
+            "in_to_in"
+          ]
+        },
+        {
+          "id": "emergency",
+          "type": "boolean",
+          "title": "An emergency change"
+        },
+        {
+          "id": "outOfState",
+          "type": "boolean",
+          "title": "The new placement is out of state"
+        }
+      ]
+    },
+    "releaseProviders": {
+      "title": "Providers needing a release",
+      "fields": [
+        {
+          "id": "provider",
+          "type": "text",
+          "title": "Provider name"
+        }
+      ]
+    },
+    "suspensions": {
+      "title": "Visitation suspensions",
+      "fields": [
+        {
+          "id": "startedOn",
+          "type": "date",
+          "title": "Date the suspension started"
+        },
+        {
+          "id": "days",
+          "type": "number",
+          "title": "Length in days"
+        },
+        {
+          "id": "orderRequiresExplanation",
+          "type": "boolean",
+          "title": "The order requires a written explanation"
+        }
+      ],
+      "fromTrack": "visitation"
+    },
+    "hearings": {
+      "title": "Hearings",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Hearing date"
+        }
+      ]
+    },
+    "addressChanges": {
+      "title": "Changes of address",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Date of the move"
+        }
+      ]
+    }
+  }
+}
