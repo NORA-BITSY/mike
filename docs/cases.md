@@ -12,6 +12,10 @@ people. Entries have no screen yet. Documents, the required-document
 manifest, flags and scoring come in later phases and attach to the same
 model.
 
+Phase 2 (court orders, the requirements drawn from them, and the six stages
+each side claims, confirms or disputes) builds on the record described here
+without changing its rules: see [`phase2-requirements.md`](phase2-requirements.md).
+
 ## Why not a project
 
 A project assumes one trusted group. Its roles (`owner`, `editor`, `viewer`)

@@ -4945,6 +4945,278 @@ export interface CaseImportStatus {
     finished_at: string | null;
 }
 
+// ---------------------------------------------------------------------------
+// Case orders, requirements and stages (docs/phase2-requirements.md)
+// ---------------------------------------------------------------------------
+
+export type CaseVisibility = "shared" | "side";
+export type CaseOrderKind =
+    | "temporary_custody"
+    | "dispositional"
+    | "permanency"
+    | "revision"
+    | "change_of_placement"
+    | "visitation"
+    | "other";
+export type CaseRequirementBasis = "order" | "case_plan" | "statute" | "agreement" | "other";
+export type CaseRequirementCategory =
+    | "condition_for_return"
+    | "service"
+    | "visitation"
+    | "testing"
+    | "assessment"
+    | "communication"
+    | "court_action"
+    | "other";
+export type CaseStage = "required" | "communicated" | "enabled" | "attempted" | "completed" | "verified";
+export type CaseClaimStage = Exclude<CaseStage, "required">;
+export type CaseClaimValue = "met" | "partly_met" | "not_met" | "not_applicable";
+export type CaseStanding =
+    | "draft"
+    | "proposed"
+    | "agreed"
+    | "entered"
+    | "contested"
+    | "withdrawn"
+    | "superseded";
+export type CaseStageState =
+    | "open"
+    | "claimed"
+    | "confirmed"
+    | "verified"
+    | "partly_met"
+    | "not_met"
+    | "not_applicable"
+    | "disputed";
+export type CaseRequirementStatus = "live" | "pending_order" | "removed_by_order" | "withdrawn";
+
+export interface CaseEntryResponse {
+    id: string;
+    entry_id: string;
+    side_id: string;
+    author_user_id: string | null;
+    response: "confirm" | "dispute" | "comment";
+    body: { text?: string };
+    created_at: string;
+}
+
+/** One statement on the record, with what the other sides said about it. */
+export interface CaseRecordStatement {
+    entry_id: string;
+    side_id: string;
+    author_user_id: string | null;
+    visibility: CaseVisibility;
+    created_at: string;
+    withdrawn_at: string | null;
+    standing: CaseStanding;
+    stances: Record<string, "confirm" | "dispute">;
+    responses: CaseEntryResponse[];
+}
+
+export interface CaseOrderClause {
+    id: string;
+    clause_key: string;
+    position: number;
+    text: string;
+    change: "added" | "changed" | "unchanged" | "removed";
+    prior_clause_id: string | null;
+}
+
+export interface CaseOrderVersion extends CaseRecordStatement {
+    id: string;
+    version_no: number;
+    prior_version_id: string | null;
+    signed_on: string | null;
+    effective_on: string | null;
+    case_document_id: string | null;
+    clauses: CaseOrderClause[];
+}
+
+export interface CaseOrder {
+    id: string;
+    order_kind: CaseOrderKind;
+    title: string;
+    created_at: string;
+    operative_version_id: string | null;
+    versions: CaseOrderVersion[];
+}
+
+export interface CaseRequirementTerms {
+    action: string;
+    obligor_kind: CaseSideKind;
+    obligor_side_id?: string;
+    standard?: string;
+    verifier_side_kind?: CaseSideKind;
+    due?:
+        | { kind: "date"; on: string }
+        | { kind: "relative"; days: number; after: string }
+        | { kind: "ongoing" };
+    recurrence?: string;
+    clause_quote?: string;
+    notes?: string;
+}
+
+export interface CaseStageCell {
+    stage: CaseStage;
+    state: CaseStageState;
+    entry_ids: string[];
+    draft_entry_ids: string[];
+}
+
+export interface CaseStageClaim extends CaseRecordStatement {
+    id: string;
+    stage: CaseClaimStage;
+    claim: CaseClaimValue;
+    occurrence: string;
+    as_of: string | null;
+    detail: string | null;
+    evidence: Array<{ case_document_id: string; page?: number; note?: string }>;
+    supersedes_id: string | null;
+}
+
+export interface CaseRequirement {
+    id: string;
+    clause_id: string | null;
+    order_id: string | null;
+    basis: CaseRequirementBasis;
+    category: CaseRequirementCategory;
+    created_at: string;
+    status: CaseRequirementStatus;
+    clause_changed: boolean;
+    terms: CaseRecordStatement & { body: CaseRequirementTerms };
+    prior_terms_entry_ids: string[];
+    stages: CaseStageCell[];
+    reached: CaseStage | null;
+    gaps: CaseStage[];
+    occurrences: Array<{
+        occurrence: string;
+        stages: CaseStageCell[];
+        reached: CaseStage | null;
+        gaps: CaseStage[];
+    }>;
+    claims: CaseStageClaim[];
+}
+
+export interface CaseBoard {
+    case: CaseMembership;
+    sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+    orders: CaseOrder[];
+    requirements: CaseRequirement[];
+}
+
+export interface RecordCaseOrderInput {
+    visibility: CaseVisibility;
+    order_kind: CaseOrderKind;
+    title: string;
+    signed_on?: string | null;
+    effective_on?: string | null;
+    case_document_id?: string | null;
+    clauses: Array<{ clause_key: string; text: string }>;
+}
+
+export interface ReviseCaseOrderInput {
+    visibility: CaseVisibility;
+    prior_version_id: string;
+    signed_on?: string | null;
+    effective_on?: string | null;
+    case_document_id?: string | null;
+    clauses: Array<{ clause_key: string; text: string; prior_clause_key?: string }>;
+}
+
+export interface RecordCaseRequirementInput {
+    visibility: CaseVisibility;
+    basis: CaseRequirementBasis;
+    category: CaseRequirementCategory;
+    clause_id?: string | null;
+    terms: CaseRequirementTerms;
+}
+
+export interface AddCaseStageClaimInput {
+    visibility: CaseVisibility;
+    stage: CaseClaimStage;
+    claim: CaseClaimValue;
+    as_of?: string | null;
+    detail?: string | null;
+    occurrence?: string | null;
+    evidence?: Array<{ case_document_id: string; page?: number; note?: string }>;
+    supersedes_id?: string | null;
+}
+
+function postJson<T>(operation: string, path: string, body: unknown): Promise<T> {
+    return apiRequest<T>(operation, path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+}
+
+export async function getCaseBoard(caseId: string): Promise<CaseBoard> {
+    return apiRequest<CaseBoard>("cases.board", casePath(caseId, "/board"));
+}
+
+export async function recordCaseOrder(
+    caseId: string,
+    input: RecordCaseOrderInput,
+): Promise<{ order_id: string; version_id: string; entry_id: string }> {
+    return postJson("cases.orders", casePath(caseId, "/orders"), input);
+}
+
+export async function reviseCaseOrder(
+    caseId: string,
+    orderId: string,
+    input: ReviseCaseOrderInput,
+): Promise<{ version_id: string; entry_id: string }> {
+    return postJson(
+        "cases.orders",
+        casePath(caseId, `/orders/${encodeURIComponent(orderId)}/versions`),
+        input,
+    );
+}
+
+export async function recordCaseRequirement(
+    caseId: string,
+    input: RecordCaseRequirementInput,
+): Promise<{ requirement_id: string; entry_id: string }> {
+    return postJson("cases.requirements", casePath(caseId, "/requirements"), input);
+}
+
+export async function reviseCaseRequirementTerms(
+    caseId: string,
+    requirementId: string,
+    terms: CaseRequirementTerms,
+): Promise<{ entry_id: string }> {
+    return postJson(
+        "cases.requirements",
+        casePath(caseId, `/requirements/${encodeURIComponent(requirementId)}/terms`),
+        { terms },
+    );
+}
+
+export async function addCaseStageClaim(
+    caseId: string,
+    requirementId: string,
+    input: AddCaseStageClaimInput,
+): Promise<{ claim_id: string; entry_id: string }> {
+    return postJson(
+        "cases.requirements",
+        casePath(caseId, `/requirements/${encodeURIComponent(requirementId)}/claims`),
+        input,
+    );
+}
+
+/** Confirm, dispute or comment on another side's shared entry. */
+export async function respondToCaseEntry(
+    caseId: string,
+    entryId: string,
+    input: { response: "confirm" | "dispute" | "comment"; text?: string },
+): Promise<{ id: string }> {
+    return postJson(
+        "cases.entries",
+        casePath(caseId, `/entries/${encodeURIComponent(entryId)}/responses`),
+        input,
+    );
+}
+
 export async function listCaseDocuments(caseId: string): Promise<CaseDocument[]> {
     const result = await apiRequest<{ documents: CaseDocument[] }>(
         "cases.documents",

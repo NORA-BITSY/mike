@@ -31,6 +31,11 @@ export const CASE_AUDIT_ACTIONS = [
   "case.document.filed",
   "case.document.withdrawn",
   "case.document.import_started",
+  "case.order.recorded",
+  "case.order.revised",
+  "case.requirement.recorded",
+  "case.requirement.revised",
+  "case.stage.claimed",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
@@ -52,6 +57,11 @@ export type CaseAuditDetail = {
   case_document_id?: string | null;
   source?: string | null;
   count?: number | null;
+  order_id?: string | null;
+  version_id?: string | null;
+  requirement_id?: string | null;
+  stage?: string | null;
+  claim?: string | null;
 };
 
 export async function auditCaseAction(
