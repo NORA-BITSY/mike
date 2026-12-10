@@ -47,6 +47,17 @@ export interface DocumentType {
   authorities: Authority[];
   /** Verification of the claim that this document is required at all. */
   requirement: Verification;
+  /**
+   * Hints for recognising a filed copy (phase 5 classifier): form numbers
+   * seen on real filings beyond `forms`, and case-insensitive regular
+   * expressions for its heading. Not law; carries no verification.
+   */
+  recognize?: DocumentRecognition;
+}
+
+export interface DocumentRecognition {
+  forms?: string[];
+  titles: string[];
 }
 
 export type DateOffset = {
@@ -142,6 +153,8 @@ export interface JurisdictionPack {
   collections: Record<string, CollectionDefinition>;
   flagTypes: FlagTypeDefinition[];
   documents: DocumentType[];
+  /** What the documents' `recognize` hints are and where they came from. */
+  recognizeNote?: string;
   clocks: ClockDefinition[];
 }
 

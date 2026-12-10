@@ -147,6 +147,12 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). That a written request must be on file before the hearing was not checked against § 48.21."
+      },
+      "recognize": {
+        "titles": [
+          "temporary physical custody request",
+          "\\bTPC request\\b"
+        ]
       }
     },
     {
@@ -196,6 +202,11 @@
           "https://docs.legis.wisconsin.gov/statutes/statutes/48/IV/21"
         ],
         "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened. A hearing and a decision to continue custody are required when the child is not released; an order is the record of that decision."
+      },
+      "recognize": {
+        "titles": [
+          "order for temporary physical custody"
+        ]
       }
     },
     {
@@ -213,6 +224,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). No court form or statute for this notice has been identified yet."
+      },
+      "recognize": {
+        "titles": [
+          "notice of rights and obligations"
+        ]
       }
     },
     {
@@ -267,6 +283,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Self-evident for a CHIPS case, but the statutory cite has not been read."
+      },
+      "recognize": {
+        "titles": [
+          "petition for protection or services"
+        ]
       }
     },
     {
@@ -311,6 +332,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Mandatory appointment not confirmed from § 48.235."
+      },
+      "recognize": {
+        "titles": [
+          "order appointing guardian ad litem"
+        ]
       }
     },
     {
@@ -355,6 +381,15 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether and when counsel must be appointed for a parent in a CHIPS case was not checked."
+      },
+      "recognize": {
+        "titles": [
+          "order on petition for appointment of (an )?attorney",
+          "order appointing counsel"
+        ],
+        "forms": [
+          "GF-152B"
+        ]
       }
     },
     {
@@ -413,6 +448,12 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      },
+      "recognize": {
+        "titles": [
+          "\\bcourt report\\b",
+          "\\bdispositional report\\b"
+        ]
       }
     },
     {
@@ -473,6 +514,11 @@
           "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/356"
         ],
         "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      },
+      "recognize": {
+        "titles": [
+          "dispositional order[\\s\\S]{0,80}termination of parental rights notice"
+        ]
       }
     },
     {
@@ -519,6 +565,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Added in pack 0.1.0 so an in-home disposition also has a required order; not in blueprint v1."
+      },
+      "recognize": {
+        "titles": [
+          "dispositional order\\b(?![\\s\\S]{0,80}termination of parental rights)"
+        ]
       }
     },
     {
@@ -597,6 +648,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether conditions are a separate attachment or part of JC-1611T was not checked."
+      },
+      "recognize": {
+        "titles": [
+          "conditions for (the child's )?return"
+        ]
       }
     },
     {
@@ -614,6 +670,12 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Source is likely DCF ongoing-services standards; not yet identified."
+      },
+      "recognize": {
+        "titles": [
+          "family interaction plan",
+          "\\bvisitation plan\\b"
+        ]
       }
     },
     {
@@ -663,6 +725,11 @@
           "https://docs.legis.wisconsin.gov/statutes/statutes/48/VII/38"
         ],
         "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      },
+      "recognize": {
+        "titles": [
+          "permanency plan\\b"
+        ]
       }
     },
     {
@@ -680,6 +747,12 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Order-based, not statutory. One per provider named in the order."
+      },
+      "recognize": {
+        "titles": [
+          "(authorization|consent) (for|to) (the )?(use|release|disclos)",
+          "release of information\\b"
+        ]
       }
     },
     {
@@ -746,6 +819,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1769.pdf?formNumber=JD-1769&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "request for permanency hearing"
+        ]
       }
     },
     {
@@ -776,6 +854,15 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Order form number not yet identified."
+      },
+      "recognize": {
+        "titles": [
+          "permanency hearing order"
+        ],
+        "forms": [
+          "JD-1791T",
+          "JD-1791"
+        ]
       }
     },
     {
@@ -820,6 +907,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Kept optional until local practice and § 48.235(3) are checked."
+      },
+      "recognize": {
+        "titles": [
+          "statement of guardian ad litem"
+        ]
       }
     },
     {
@@ -877,6 +969,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1766.pdf?formNumber=JD-1766&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "request to (change placement|revise dispositional order)"
+        ]
       }
     },
     {
@@ -923,6 +1020,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1786T.pdf?formNumber=JD-1786T&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "order for revision of dispositional order"
+        ]
       }
     },
     {
@@ -969,6 +1071,11 @@
           "https://www.wicourts.gov/forms/JD-1754.PDF"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "notice of change in placement"
+        ]
       }
     },
     {
@@ -1002,6 +1109,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Whether an order is always entered after a JD-1754 notice with no objection was not checked."
+      },
+      "recognize": {
+        "titles": [
+          "order for change in placement[\\s\\S]{0,60}out-of-home to out-of-home"
+        ]
       }
     },
     {
@@ -1037,6 +1149,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1789T.pdf?formNumber=JD-1789T&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "order for change in placement[\\s\\S]{0,60}in-home to out-of-home"
+        ]
       }
     },
     {
@@ -1083,6 +1200,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1767.pdf?formNumber=JD-1767&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "notice of postdisposition emergency change in placement"
+        ]
       }
     },
     {
@@ -1118,6 +1240,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1768T.pdf?formNumber=JD-1768T&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "postdisposition emergency change in placement order"
+        ]
       }
     },
     {
@@ -1153,6 +1280,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1792.pdf?formNumber=JD-1792&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "order for change in placement[\\s\\S]{0,60}out-of-home to in-home"
+        ]
       }
     },
     {
@@ -1188,6 +1320,11 @@
           "https://www.wicourts.gov/formdisplay/JD-1793_summary.pdf?formNumber=JD-1793&formType=Summary&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "order for change in placement[\\s\\S]{0,60}in-home to in-home"
+        ]
       }
     },
     {
@@ -1306,6 +1443,12 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Evidence standard for test results; not a Wisconsin court requirement."
+      },
+      "recognize": {
+        "titles": [
+          "\\b(laboratory|toxicology) (report|results)\\b",
+          "\\bhair (follicle )?(drug )?test(ing)? results\\b"
+        ]
       }
     },
     {
@@ -1324,6 +1467,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      },
+      "recognize": {
+        "titles": [
+          "\\bassessment (report|summary)\\b"
+        ]
       }
     },
     {
@@ -1390,6 +1538,11 @@
           "https://docs.legis.wisconsin.gov/statutes/statutes/48/vi/365"
         ],
         "note": "Statute text read only as excerpts of docs.legis.wisconsin.gov returned by a search index on 2026-12-09; the full current section was not opened."
+      },
+      "recognize": {
+        "titles": [
+          "request to extend dispositional order"
+        ]
       }
     },
     {
@@ -1447,6 +1600,11 @@
           "https://www.wicourts.gov/forms/jc-1630.pdf"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "petition for termination of parental rights"
+        ]
       }
     },
     {
@@ -1493,6 +1651,11 @@
           "https://www.wicourts.gov/formdisplay/JC-1633.pdf?formNumber=JC-1633&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "summons\\b"
+        ]
       }
     },
     {
@@ -1589,6 +1752,11 @@
           "https://www.wicourts.gov/formdisplay/JC-1639.pdf?formNumber=JC-1639&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "order (concerning|terminating) (termination of )?parental rights"
+        ]
       }
     },
     {
@@ -1635,6 +1803,14 @@
           "https://www.wicourts.gov/formdisplay/CA-100.pdf?formNumber=CA-100&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "notice of intent to pursue post-?dispositi(on|onal) (or appellate )?relief"
+        ],
+        "forms": [
+          "CA-110"
+        ]
       }
     },
     {
@@ -1652,6 +1828,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      },
+      "recognize": {
+        "titles": [
+          "notice of appeal\\b(?! and circuit court)"
+        ]
       }
     },
     {
@@ -1669,6 +1850,14 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      },
+      "recognize": {
+        "titles": [
+          "statement on transcript\\b"
+        ],
+        "forms": [
+          "CA-130"
+        ]
       }
     },
     {
@@ -1686,6 +1875,14 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+      },
+      "recognize": {
+        "titles": [
+          "order on petition for waiver of fees"
+        ],
+        "forms": [
+          "CV-410B"
+        ]
       }
     },
     {
@@ -1703,6 +1900,15 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Only the ICWA version (IW-1724, Notice of Hearing (Juvenile)) was found; the non-ICWA form was not identified."
+      },
+      "recognize": {
+        "titles": [
+          "notice of hearing\\b"
+        ],
+        "forms": [
+          "JD-1724",
+          "GF-101S"
+        ]
       }
     },
     {
@@ -1738,6 +1944,11 @@
           "https://wicourts.gov/formdisplay/JD-1830.pdf?formNumber=JD-1830&formType=Form&formatId=2&language=en"
         ],
         "note": "Form number, title and revision matched against the official wicourts.gov form listing through a search index on 2026-12-09. The PDF itself was not opened (wicourts.gov is blocked in the build environment), so the form's contents were not read."
+      },
+      "recognize": {
+        "titles": [
+          "notice of change of address"
+        ]
       }
     },
     {
@@ -1771,6 +1982,11 @@
         "checkedOn": "2026-12-09",
         "sources": [],
         "note": "Number and purpose unconfirmed."
+      },
+      "recognize": {
+        "titles": [
+          "juvenile court record\\b"
+        ]
       }
     }
   ],
@@ -2481,5 +2697,6 @@
         }
       ]
     }
-  }
+  },
+  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of the 2024JC000051 Pierce County docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines."
 }

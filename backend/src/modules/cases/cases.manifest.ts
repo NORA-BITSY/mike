@@ -138,7 +138,7 @@ async function rpcRows<T>(db: Db, name: string, caseId: string, userId: string):
 }
 
 /** Which collection each per-item document type is drawn from. */
-function typeCollections(loaded: LoadedPack): Map<string, string> {
+export function typeCollections(loaded: LoadedPack): Map<string, string> {
   const out = new Map<string, string>();
   const rules = (loaded.manifestDecision as {
     nodes: Array<{ type: string; content?: { rules: Array<{ scope?: string; documentId?: string }> } }>;
@@ -365,9 +365,9 @@ export async function getCaseManifest(
 // Writing
 // ---------------------------------------------------------------------------
 
-type Seated = { seat: CaseMembership; loaded: LoadedPack };
+export type Seated = { seat: CaseMembership; loaded: LoadedPack };
 
-async function seatWithPack(db: Db, userId: string, caseId: string): Promise<ServiceResult<Seated>> {
+export async function seatWithPack(db: Db, userId: string, caseId: string): Promise<ServiceResult<Seated>> {
   const seat = await requireMembership(db, userId, caseId);
   if (!seat.ok) return seat;
   const loaded = packForJurisdiction(seat.data.jurisdiction);

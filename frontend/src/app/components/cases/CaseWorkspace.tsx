@@ -27,6 +27,7 @@ import {
     ROLE_LABELS,
     SIDE_KIND_LABELS,
 } from "./caseLabels";
+import { CaseDocketLoad } from "./CaseDocketLoad";
 import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
 import { CaseRequirements } from "./CaseRequirements";
@@ -229,6 +230,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                             </section>
 
                             <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
+
+                            <CaseDocketLoad caseId={caseId} seat={seat} />
 
                             <CaseRequirements caseId={caseId} seat={seat} />
 

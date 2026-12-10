@@ -338,6 +338,21 @@ async function readPdfPages(buf: ArrayBuffer): Promise<PdfReadResult> {
   }
 }
 
+/**
+ * One string per page, in page order, or null when the PDF cannot be read.
+ * For callers that reason about pages (the docket splitter), not the joined
+ * text.
+ */
+export async function extractPdfPageTexts(buf: ArrayBuffer): Promise<string[] | null> {
+  const read = await readPdfPages(buf);
+  if (!read.pages) {
+    reportUnreadablePdf(read.cause);
+    return null;
+  }
+  // Without the "[Page N]" marker readPdfPages puts in front for the model.
+  return read.pages.map((page) => page.text.replace(/^\[Page \d+\]\n/, ""));
+}
+
 /** Strict extraction for persisted search: unreadable is not a successful blank. */
 export async function extractPdfTextForIndex(buf: ArrayBuffer): Promise<{ text: string; textlessPageCount: number }> {
   const read = await readPdfPages(buf);
