@@ -22,6 +22,7 @@ import type {
   JurisdictionPack,
   RequirementCheck,
   Role,
+  TrackCheck,
 } from "../../lib/jurisdictionPacks";
 import { stancesOn, type DerivationContext } from "./cases.board";
 import type { CaseBoard, EntryRow } from "./cases.requirements";
@@ -516,6 +517,8 @@ export function buildCaseInput(input: {
   requests: CaseRequest[];
   conflicts: ConflictCheck[];
   resolutions: FlagResolution[];
+  /** Phase 4: checks from the tracks (cases.tracks.ts). */
+  tracks?: TrackCheck[];
 }): CaseInput {
   const declared = new Map<string, FactDefinition>(input.pack.facts.map((f) => [f.id, f]));
   const facts: Record<string, FactValue> = {};
@@ -558,8 +561,33 @@ export function buildCaseInput(input: {
     requests: input.requests,
     requirements: input.requirements,
     conflicts: input.conflicts,
+    tracks: input.tracks ?? [],
     resolutions: input.resolutions,
   };
+}
+
+/**
+ * The case facts and placement changes the tracks read (phase 4), from the
+ * stated facts and the derived ones, without a pack: the tracks work for a
+ * case whose jurisdiction has no pack yet. A stated value wins.
+ */
+export function trackFacts(
+  facts: ResolvedFact[],
+  derived: Record<string, FactValue>,
+): { facts: Record<string, FactValue>; placementChanges: CaseItem[] } {
+  const out: Record<string, FactValue> = { ...derived };
+  const changes = new Map<string, CaseItem>();
+  for (const fact of facts) {
+    if (fact.source !== "stated") continue;
+    if (!fact.collection) {
+      out[fact.fact] = fact.value as FactValue;
+    } else if (fact.collection === "placementChanges" && fact.item_key) {
+      const item = changes.get(fact.item_key) ?? { key: fact.item_key };
+      item[fact.fact] = fact.value;
+      changes.set(fact.item_key, item);
+    }
+  }
+  return { facts: out, placementChanges: [...changes.values()] };
 }
 
 /** Facts in conflict, as checks for the flag table. */

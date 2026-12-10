@@ -111,6 +111,12 @@ export interface CollectionDefinition {
    * is settled (confirmed, verified or not applicable).
    */
   fromRequirements?: { category: string; fields: Record<string, string> };
+  /**
+   * Items the case workspace draws from one of its tracks (phase 4): for
+   * "visitation", one item per suspension of visitation, keyed by the entry
+   * that suspended it, with startedOn and days filled in.
+   */
+  fromTrack?: "visitation";
 }
 
 export interface JurisdictionPack {
@@ -120,7 +126,13 @@ export interface JurisdictionPack {
   jurisdiction: { country: string; state: string; caseType: string; chapter: string };
   lawCheckedOn: string;
   verificationLevels: Record<VerificationStatus, string>;
-  settings: { clockWarningDays: number; unconfirmedAfterDays: number; pendingAfterDays: number };
+  settings: {
+    clockWarningDays: number;
+    unconfirmedAfterDays: number;
+    pendingAfterDays: number;
+    /** Phase 4: how far back missed visits are counted for a flag. */
+    visitWindowDays?: number;
+  };
   stages: string[];
   /** Scope name -> collection name in CaseInput.collections ("case" maps to null). */
   scopes: Record<string, string | null>;
@@ -193,9 +205,32 @@ export interface RequirementCheck {
   disputedStages: string[];
 }
 
-/** Two sides say different things about the same fact or document. */
+/**
+ * One thing a phase 4 track (visitation, permanency, barriers, assistance,
+ * communications) puts before the flag rules. The rules read `subject` and
+ * `values`; the rest describes the flag.
+ */
+export interface TrackCheck {
+  subject:
+    | "suspension"
+    | "visitation"
+    | "permanency"
+    | "barrier"
+    | "feasibility"
+    | "assistance"
+    | "communication";
+  /** Stable id: the entry that began the thing, a requirement id, or the track name. */
+  id: string;
+  title: string;
+  owner: Role;
+  values: Record<string, number | boolean | string | null>;
+  evidence?: Record<string, unknown>;
+}
+
+/** Two sides say different things about the same fact, document or track entry. */
 export interface ConflictCheck {
-  /** "fact" or "document". */
+  /** "fact", "document", or a track subject: "visit", "visitation_change",
+   *  "permanency_goal", "barrier", "assistance", "communication". */
   subject: string;
   /** Stable id: fact name (with item) or case document id. */
   id: string;
@@ -215,6 +250,7 @@ export interface CaseInput {
   requests?: CaseRequest[];
   requirements?: RequirementCheck[];
   conflicts?: ConflictCheck[];
+  tracks?: TrackCheck[];
   resolutions?: FlagResolution[];
 }
 
@@ -242,6 +278,27 @@ export interface ClockStatus {
 }
 
 export type FlagSeverity = "high" | "medium" | "low";
+
+export const FLAG_TARGET_KINDS = [
+  "document",
+  "clock",
+  "request",
+  "authority",
+  "requirement",
+  "fact",
+  // Phase 4 tracks.
+  "suspension",
+  "visitation",
+  "permanency",
+  "barrier",
+  "feasibility",
+  "assistance",
+  "communication",
+  "visit",
+  "visitation_change",
+  "permanency_goal",
+] as const;
+export type FlagTargetKind = (typeof FLAG_TARGET_KINDS)[number];
 export type FlagState = "open" | "not_applicable" | "resolved";
 
 export interface Flag {
@@ -252,7 +309,7 @@ export interface Flag {
   /** "<pack id>@<version>/flags/<rule>" */
   ruleId: string;
   target: {
-    kind: "document" | "clock" | "request" | "authority" | "requirement" | "fact";
+    kind: FlagTargetKind;
     id: string;
     instanceKey: string | null;
   };

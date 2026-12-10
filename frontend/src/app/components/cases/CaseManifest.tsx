@@ -278,7 +278,7 @@ export function CaseManifest({
 }
 
 /** Confirm or dispute another side's shared statement. A dispute needs a reason. */
-function Answer({
+export function Answer({
     statement,
     seat,
     onRespond,
@@ -346,7 +346,7 @@ function Answer({
     );
 }
 
-function statedBy(statement: CaseManifestStatement, sideLabel: (id: string) => string): string {
+export function statedBy(statement: CaseManifestStatement, sideLabel: (id: string) => string): string {
     const parts = [`${sideLabel(statement.side_id)}`];
     for (const [sideId, stance] of Object.entries(statement.stances)) {
         parts.push(`${stance === "confirm" ? "confirmed" : "disputed"} by ${sideLabel(sideId)}`);

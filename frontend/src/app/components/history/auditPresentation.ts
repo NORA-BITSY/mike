@@ -110,6 +110,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "case.document.typed": "Case document type stated",
   "case.flag.resolved": "Case flag resolved",
   "case.request.recorded": "Case request recorded",
+  "case.track.recorded": "Case track statement recorded",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {

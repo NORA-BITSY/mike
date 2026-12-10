@@ -40,6 +40,7 @@ export const CASE_AUDIT_ACTIONS = [
   "case.document.typed",
   "case.flag.resolved",
   "case.request.recorded",
+  "case.track.recorded",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 

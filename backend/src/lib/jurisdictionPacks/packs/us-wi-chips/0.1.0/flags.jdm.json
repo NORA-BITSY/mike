@@ -51,6 +51,16 @@
             "id": "clearedBy",
             "name": "Cleared by",
             "field": "clearedBy"
+          },
+          {
+            "id": "title",
+            "name": "Title (track rules)",
+            "field": "title"
+          },
+          {
+            "id": "aspect",
+            "name": "Aspect (track rules)",
+            "field": "aspect"
           }
         ],
         "rules": [
@@ -179,6 +189,98 @@
             "type": "\"contradictory\"",
             "severity": "\"high\"",
             "clearedBy": "\"The sides settle on one value: one corrects or withdraws its statement, or the court decides.\""
+          },
+          {
+            "_id": "f015",
+            "ruleId": "\"f015\"",
+            "kind": "\"track\"",
+            "when": "subject == 'suspension' and inEffect == true and hasOrder != true",
+            "type": "\"missing\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Name the order that suspended visitation, or record the court order that did.\"",
+            "title": "\"No order named for the suspension\"",
+            "aspect": "\"order\""
+          },
+          {
+            "_id": "f016",
+            "ruleId": "\"f016\"",
+            "kind": "\"track\"",
+            "when": "subject == 'suspension' and inEffect == true and noticeRecorded != true",
+            "type": "\"missing\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"Record when the parent was given written notice of the suspension and its reason.\"",
+            "title": "\"No written notice recorded\"",
+            "aspect": "\"notice\""
+          },
+          {
+            "_id": "f017",
+            "ruleId": "\"f017\"",
+            "kind": "\"track\"",
+            "when": "subject == 'visitation' and missedByOthers > 0",
+            "type": "\"unfinished\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record make-up visits, or why each visit could not be provided.\"",
+            "title": "\"Visits not provided\""
+          },
+          {
+            "_id": "f018",
+            "ruleId": "\"f018\"",
+            "kind": "\"track\"",
+            "when": "subject == 'permanency' and outOfHome == true and hasGoal != true",
+            "type": "\"missing\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record the permanency goal from the permanency plan or the latest order.\"",
+            "title": "\"No permanency goal on record\""
+          },
+          {
+            "_id": "f019",
+            "ruleId": "\"f019\"",
+            "kind": "\"track\"",
+            "when": "subject == 'permanency' and goalChangedWithoutOrder == true",
+            "type": "\"unclear\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Name the order or permanency hearing that changed the goal.\"",
+            "title": "\"Goal changed without a court order\""
+          },
+          {
+            "_id": "f020",
+            "ruleId": "\"f020\"",
+            "kind": "\"track\"",
+            "when": "subject == 'barrier' and open == true and assistanceOffered != true and daysOpen >= settings.pendingAfterDays",
+            "type": "\"pending\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Offer assistance on the record, or answer the barrier: confirm it, dispute it, or say why it does not apply.\"",
+            "title": "\"No assistance offered\""
+          },
+          {
+            "_id": "f021",
+            "ruleId": "\"f021\"",
+            "kind": "\"track\"",
+            "when": "subject == 'feasibility' and done != true and blockingCount > 0",
+            "type": "\"infeasible\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"Provide assistance that removes the barrier, or ask the court to change the requirement.\"",
+            "title": "\"Blocked by an unaddressed barrier\""
+          },
+          {
+            "_id": "f022",
+            "ruleId": "\"f022\"",
+            "kind": "\"track\"",
+            "when": "subject == 'assistance' and accepted == true and provided != true and daysSinceAccepted >= settings.pendingAfterDays",
+            "type": "\"pending\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record that the assistance was provided, or why it was not.\"",
+            "title": "\"Accepted assistance not provided\""
+          },
+          {
+            "_id": "f023",
+            "ruleId": "\"f023\"",
+            "kind": "\"track\"",
+            "when": "subject == 'communication' and replied != true and hasReplyBy == true and daysPastReplyBy > 0",
+            "type": "\"clock\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record the reply on the record.\"",
+            "title": "\"Reply overdue\""
           }
         ]
       }

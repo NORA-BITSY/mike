@@ -80,7 +80,19 @@ describe.each(listPacks())("jurisdiction pack $id@$version", ({ id, version }) =
     for (const rule of tableRules(loaded.flagsDecision)) expect(implemented).toContain(unquote(rule.type));
   });
 
-  it("points clocks at documents, facts and scopes that exist", () => {
+  it("uses only the check kinds the evaluator builds, and names what each track rule found", () => {
+    const kinds = new Set(["document", "clock", "request", "authority", "requirement", "conflict", "track"]);
+    const rules = tableRules(loaded.flagsDecision) as Array<TableRule & { title?: string }>;
+    for (const rule of rules) {
+      expect(kinds, rule._id).toContain(unquote(rule.kind));
+      if (unquote(rule.kind) === "track") expect(unquote(rule.title).length, rule._id).toBeGreaterThan(0);
+    }
+    for (const [name, def] of Object.entries(pack.collections)) {
+      if (def.fromTrack) expect(["visitation"], name).toContain(def.fromTrack);
+    }
+  });
+
+    it("points clocks at documents, facts and scopes that exist", () => {
     for (const clock of pack.clocks) {
       if (clock.satisfiedBy?.documentId) expect(docIds).toContain(clock.satisfiedBy.documentId);
       if (clock.scope) expect(Object.keys(pack.scopes)).toContain(clock.scope);

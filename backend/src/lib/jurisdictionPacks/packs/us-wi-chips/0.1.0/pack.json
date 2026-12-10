@@ -17,7 +17,8 @@
   "settings": {
     "clockWarningDays": 30,
     "unconfirmedAfterDays": 14,
-    "pendingAfterDays": 14
+    "pendingAfterDays": 14,
+    "visitWindowDays": 30
   },
   "decisions": {
     "manifest": "manifest.jdm.json",
@@ -55,19 +56,19 @@
       "id": "missing",
       "title": "Missing",
       "implemented": true,
-      "description": "A required document is absent, or a conditional one whose condition is met."
+      "description": "A required document is absent, or a conditional one whose condition is met. Also: a suspension of visitation with no order named or no written notice recorded, and an out-of-home case with no permanency goal on record."
     },
     {
       "id": "unfinished",
       "title": "Unfinished",
       "implemented": true,
-      "description": "A classified document has not been confirmed by another side within the pack's confirmation window, or a requirement shows a later stage done while an earlier one is open."
+      "description": "A classified document has not been confirmed by another side within the pack's confirmation window, or a requirement shows a later stage done while an earlier one is open. Also: visits missed in the visit window for a reason that is not the parent's."
     },
     {
       "id": "pending",
       "title": "Pending",
       "implemented": true,
-      "description": "A request, or a proposed order, requirement or stage claim, has had no response from another side for longer than the pack's pending window."
+      "description": "A request, or a proposed order, requirement or stage claim, has had no response from another side for longer than the pack's pending window. Also: a barrier with no assistance offered, accepted assistance not provided, and a communication that asked for a reply."
     },
     {
       "id": "clock",
@@ -96,8 +97,8 @@
     {
       "id": "infeasible",
       "title": "Infeasible as written",
-      "implemented": false,
-      "description": "An order's terms cannot all be met. Needs parsed order conditions (phase 2)."
+      "implemented": true,
+      "description": "A requirement is blocked by a barrier that is open, substantiated (confirmed by another side or backed by evidence and not disputed) and not addressed by assistance that was provided or declined."
     }
   ],
   "documents": [
@@ -2457,7 +2458,8 @@
           "type": "boolean",
           "title": "The order requires a written explanation"
         }
-      ]
+      ],
+      "fromTrack": "visitation"
     },
     "hearings": {
       "title": "Hearings",

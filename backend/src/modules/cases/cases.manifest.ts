@@ -18,7 +18,11 @@ import {
   evaluateCase,
   packForJurisdiction,
   type ApplicableDocument,
+  type CaseInput,
+  type CaseItem,
   type ClockStatus,
+  type EvaluationResult,
+  type FactValue,
   type CollectionDefinition,
   type FactDefinition,
   type Flag,
@@ -44,6 +48,7 @@ import {
   resolveDocumentTypes,
   resolveFacts,
   resolveResolutions,
+  trackFacts,
   type Classification,
   type DocumentTypeRow,
   type FiledDocument,
@@ -51,6 +56,7 @@ import {
   type ResolutionStatement,
   type ResolvedFact,
 } from "./cases.flags";
+import { deriveTracks, trackFlagInput, type CaseTracks, type TrackFlagInput } from "./cases.tracks";
 import {
   evidenceOf,
   loadCaseRecord,
@@ -59,6 +65,7 @@ import {
   optionalUuid,
   requiredText,
   visibilityOf,
+  type CaseBoard,
   type Visibility,
 } from "./cases.requirements";
 import {
@@ -77,6 +84,8 @@ const NO_PACK =
 const CLOSED = "The case is closed and takes no new entries.";
 const MAX_TEXT = 10_000;
 const MAX_DATES = 100;
+/** Visit window when no pack says otherwise. */
+const DEFAULT_VISIT_WINDOW_DAYS = 30;
 const FACT_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 const ITEM_KEY = /^[A-Za-z0-9._-]{1,80}$/;
 
@@ -143,11 +152,32 @@ function typeCollections(loaded: LoadedPack): Map<string, string> {
   return out;
 }
 
-/** The manifest, clocks and flags of one case, as the caller's side sees it. */
-export async function getCaseManifest(
+/**
+ * Everything one reader's evaluation of a case rests on: the record, the
+ * tracks (phase 4) and, when a pack covers the jurisdiction, the pack's
+ * evaluation. The manifest and the tracks views are both cut from this, so
+ * the two can never disagree about a flag.
+ */
+export type CaseEvaluation = {
+  board: CaseBoard;
+  day: string;
+  loaded: LoadedPack | null;
+  facts: ResolvedFact[];
+  derived: Record<string, FactValue>;
+  types: ReturnType<typeof resolveDocumentTypes> | null;
+  items: Record<string, CaseItem[]>;
+  requests: RequestView[];
+  resolutions: ReturnType<typeof resolveResolutions>;
+  tracks: CaseTracks;
+  trackInput: TrackFlagInput;
+  caseInput: CaseInput | null;
+  result: EvaluationResult | null;
+};
+
+export async function evaluateCaseRecord(
   db: Db,
   input: { userId: string; caseId: string; asOf?: unknown },
-): Promise<ServiceResult<CaseManifest>> {
+): Promise<ServiceResult<CaseEvaluation>> {
   const asOf = optionalDate(input.asOf, "as_of");
   if (!asOf.ok) return failure("validation", asOf.message);
   const record = await loadCaseRecord(db, input);
@@ -156,7 +186,99 @@ export async function getCaseManifest(
   const seat = board.case;
   const day = asOf.value ?? todayUtc();
   const loaded = packForJurisdiction(seat.jurisdiction);
+
+  const facts = resolveFacts({ ctx, entries, readerSideId: seat.side_id });
+  const derived = derivedFacts(board);
+  const resolutions = resolveResolutions({ ctx, entries, readerSideId: seat.side_id });
+  const requests = pendingRequests({ ctx, entries, board });
+  const known = trackFacts(facts, derived);
+  const tracks = deriveTracks({
+    ctx,
+    entries,
+    board,
+    readerSideId: seat.side_id,
+    asOf: day,
+    facts: known.facts,
+    placementChanges: known.placementChanges,
+    visitWindowDays: loaded?.pack.settings.visitWindowDays ?? DEFAULT_VISIT_WINDOW_DAYS,
+  });
+  const trackInput = trackFlagInput({
+    tracks,
+    board,
+    trackCollections: Object.entries(loaded?.pack.collections ?? {})
+      .filter(([, def]) => def.fromTrack === "visitation")
+      .map(([name]) => ({ name, track: "visitation" as const })),
+  });
+
   if (!loaded) {
+    return ok({
+      board, day, loaded: null, facts, derived, types: null, items: {}, requests, resolutions,
+      tracks, trackInput, caseInput: null, result: null,
+    });
+  }
+  const { pack } = loaded;
+
+  const filed = await rpcRows<FiledDocument>(db, "nora_case_documents_for", input.caseId, input.userId);
+  if (!filed.ok) return filed;
+  const typeRows = await rpcRows<DocumentTypeRow>(db, "nora_case_document_types_for", input.caseId, input.userId);
+  if (!typeRows.ok) return typeRows;
+
+  const types = resolveDocumentTypes({
+    ctx,
+    rows: typeRows.data,
+    documents: filed.data,
+    packId: pack.id,
+    readerSideId: seat.side_id,
+  });
+  const requirements = requirementChecks(board);
+  const items = { ...requirementItems(pack, board), ...trackInput.items };
+  const sideKinds = new Map(board.sides.map((side) => [side.id, side.kind]));
+
+  const caseInput = buildCaseInput({
+    pack,
+    asOf: day,
+    facts,
+    derived,
+    classifications: types.classifications,
+    requirementItems: items,
+    requirements,
+    requests: [...packRequests(requests, sideKinds), ...trackInput.requests],
+    conflicts: [...factConflicts(pack, facts), ...types.conflicts, ...trackInput.conflicts],
+    resolutions: resolutions.applied,
+    tracks: trackInput.checks,
+  });
+  let result: EvaluationResult;
+  try {
+    result = await evaluateCase(loaded, caseInput);
+  } catch (error) {
+    return internalFailure(error);
+  }
+  return ok({
+    board, day, loaded, facts, derived, types, items, requests, resolutions,
+    tracks, trackInput, caseInput, result,
+  });
+}
+
+/** Flags with the resolution entries that name them. */
+export function flagsWithResolutions(evaluation: CaseEvaluation): Array<Flag & { resolution_entry_ids: string[] }> {
+  return (evaluation.result?.flags ?? []).map((flag) => ({
+    ...flag,
+    resolution_entry_ids: evaluation.resolutions.resolutions
+      .filter((r) => r.flag_key === flag.key)
+      .map((r) => r.entry_id),
+  }));
+}
+
+/** The manifest, clocks and flags of one case, as the caller's side sees it. */
+export async function getCaseManifest(
+  db: Db,
+  input: { userId: string; caseId: string; asOf?: unknown },
+): Promise<ServiceResult<CaseManifest>> {
+  const evaluation = await evaluateCaseRecord(db, input);
+  if (!evaluation.ok) return evaluation;
+  const { board, day, loaded, facts, derived, types, items, requests, resolutions, caseInput, result } = evaluation.data;
+  const seat = board.case;
+  if (!loaded || !types || !caseInput || !result) {
     return ok({
       case: seat,
       pack: null,
@@ -176,45 +298,6 @@ export async function getCaseManifest(
     });
   }
   const { pack } = loaded;
-
-  const filed = await rpcRows<FiledDocument>(db, "nora_case_documents_for", input.caseId, input.userId);
-  if (!filed.ok) return filed;
-  const typeRows = await rpcRows<DocumentTypeRow>(db, "nora_case_document_types_for", input.caseId, input.userId);
-  if (!typeRows.ok) return typeRows;
-
-  const facts = resolveFacts({ ctx, entries, readerSideId: seat.side_id });
-  const derived = derivedFacts(board);
-  const types = resolveDocumentTypes({
-    ctx,
-    rows: typeRows.data,
-    documents: filed.data,
-    packId: pack.id,
-    readerSideId: seat.side_id,
-  });
-  const requirements = requirementChecks(board);
-  const items = requirementItems(pack, board);
-  const requests = pendingRequests({ ctx, entries, board });
-  const sideKinds = new Map(board.sides.map((side) => [side.id, side.kind]));
-  const resolutions = resolveResolutions({ ctx, entries, readerSideId: seat.side_id });
-
-  const caseInput = buildCaseInput({
-    pack,
-    asOf: day,
-    facts,
-    derived,
-    classifications: types.classifications,
-    requirementItems: items,
-    requirements,
-    requests: packRequests(requests, sideKinds),
-    conflicts: [...factConflicts(pack, facts), ...types.conflicts],
-    resolutions: resolutions.applied,
-  });
-  let result;
-  try {
-    result = await evaluateCase(loaded, caseInput);
-  } catch (error) {
-    return internalFailure(error);
-  }
 
   const collectionOf = typeCollections(loaded);
   const caseFacts = new Map(facts.filter((f) => !f.collection).map((f) => [f.fact, f]));
@@ -271,12 +354,7 @@ export async function getCaseManifest(
     classifications: types.classifications,
     classification_drafts: types.drafts,
     clocks: result.clocks,
-    flags: result.flags.map((flag) => ({
-      ...flag,
-      resolution_entry_ids: resolutions.resolutions
-        .filter((r) => r.flag_key === flag.key)
-        .map((r) => r.entry_id),
-    })),
+    flags: flagsWithResolutions(evaluation.data),
     resolutions: resolutions.resolutions,
     resolution_drafts: resolutions.drafts,
     requests,

@@ -63,8 +63,15 @@ Implemented flag types: missing, unfinished, pending, clock, unverified
 authority, contradictory (sides disagree on a fact or document type, or a
 stage is disputed) and unclear (a requirement lacks a standard, due date or
 verifier). Requirement and conflict checks come from the case record
-(`requirements` and `conflicts` in the case input). Declared but not
-implemented: infeasible.
+(`requirements` and `conflicts` in the case input). Phase 4 adds `track`
+checks (`tracks` in the case input, built by the cases module from the
+visitation, permanency, barrier, assistance and communication tracks; see
+`docs/phase4-tracks.md`): a track rule reads `subject` and the check's values,
+names what it found in a `title` output, and may add an `aspect` output that
+becomes the flag key's last part when one check can raise two flags of a
+type. Infeasible (a requirement blocked by a substantiated, unaddressed
+barrier) is implemented by rule f021. A collection may draw its items from a
+track (`fromTrack`), as `suspensions` does from visitation.
 
 `pack.json` also declares every fact the rules read (`facts`, with a type)
 and the item fields of each collection (`collections`); the cases module

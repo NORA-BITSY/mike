@@ -76,6 +76,31 @@ export {
 } from "./cases.manifest";
 
 export {
+  TRACK_ROUTES,
+  getCaseTracks,
+  recordCaseTrackEntry,
+  type CaseTracksView,
+  type TrackRoute,
+} from "./cases.tracking";
+
+export {
+  ASSISTANCE_CATEGORIES,
+  ASSISTANCE_OUTCOMES,
+  BARRIER_CATEGORIES,
+  BARRIER_STATUSES,
+  COMMUNICATION_CHANNELS,
+  PERMANENCY_GOALS,
+  PERMANENCY_SOURCES,
+  TRACK_ENTRY_KINDS,
+  VISITATION_AUTHORITIES,
+  VISITATION_CHANGES,
+  VISIT_CAUSES,
+  VISIT_STATUSES,
+  VISIT_SUPERVISION,
+  type CaseTracks,
+} from "./cases.tracks";
+
+export {
   CLAIM_STAGES,
   CLAIM_VALUES,
   STAGES,
