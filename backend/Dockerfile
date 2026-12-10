@@ -4,8 +4,10 @@ FROM node:22-slim AS base
 # postgresql-client: docker-compose.yml runs db-init from this image so the
 # schema and migrations applied always belong to the same release as the code
 # (scripts/migrate.sh needs psql).
+# ocrmypdf (with tesseract-ocr-eng) adds a text layer to scanned PDF pages at
+# upload (see src/lib/ocr.ts); set PDF_OCR=off to skip it at runtime.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends libreoffice util-linux postgresql-client ca-certificates \
+  && apt-get install -y --no-install-recommends libreoffice util-linux postgresql-client ca-certificates ocrmypdf tesseract-ocr-eng \
   && rm -rf /var/lib/apt/lists/*
 
 FROM base AS build

@@ -443,3 +443,22 @@ export async function extractLegacyOfficeText(
     ) as ArrayBuffer,
   );
 }
+
+/**
+ * Page count and pages without a text layer, from one pdf.js pass. Null when
+ * the PDF cannot be parsed. For callers that store a PDF outside the upload
+ * worker (which measures the two separately).
+ */
+export async function measurePdfPages(
+  buf: ArrayBuffer,
+): Promise<{ pageCount: number; textlessPageCount: number } | null> {
+  const read = await readPdfPages(buf);
+  if (!read.pages) {
+    reportUnreadablePdf(read.cause);
+    return null;
+  }
+  return {
+    pageCount: read.pages.length,
+    textlessPageCount: read.pages.filter((page) => page.empty).length,
+  };
+}

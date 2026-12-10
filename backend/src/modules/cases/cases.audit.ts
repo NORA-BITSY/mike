@@ -28,6 +28,9 @@ export const CASE_AUDIT_ACTIONS = [
   "case.entry.added",
   "case.entry.withdrawn",
   "case.entry.responded",
+  "case.document.filed",
+  "case.document.withdrawn",
+  "case.document.import_started",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
@@ -46,6 +49,9 @@ export type CaseAuditDetail = {
   visibility?: string | null;
   kind?: string | null;
   response?: string | null;
+  case_document_id?: string | null;
+  source?: string | null;
+  count?: number | null;
 };
 
 export async function auditCaseAction(

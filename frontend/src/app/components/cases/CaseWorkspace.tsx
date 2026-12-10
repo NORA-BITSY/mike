@@ -27,6 +27,7 @@ import {
     ROLE_LABELS,
     SIDE_KIND_LABELS,
 } from "./caseLabels";
+import { CaseDocuments } from "./CaseDocuments";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
 const MUTED_TEXT_CLASS = "text-sm text-gray-500";
@@ -223,6 +224,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                                     </p>
                                 ) : null}
                             </section>
+
+                            <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
 
                             {seat.is_admin && seat.status === "active" ? (
                                 <InviteForm

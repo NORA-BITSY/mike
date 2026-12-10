@@ -39,6 +39,7 @@ import {
 import { asReportableError, withResponseStatus } from "../../lib/httpError";
 import { shouldConvertToPdf } from "../../lib/documentTypes";
 import { countPagesWithoutText } from "../../lib/pdfText";
+import { ocrConfig, ocrPdf, type OcrError } from "../../lib/ocr";
 import { uploadJobWallClockMs } from "../../lib/runtimeConfig";
 import {
   copyFile,
@@ -290,6 +291,57 @@ async function countTextlessPdfPages(filePath: string): Promise<number | null> {
   }
 }
 
+// A PDF with pages that have no text layer (a scan, a fax, a photo) gets a
+// searchable copy: OCRmyPDF adds an invisible text layer to those pages only,
+// and the copy is stored as the version's PDF rendition, which the viewer and
+// the text index read. The uploaded bytes stay the file of record, so their
+// hash is still the hash of what the person uploaded. Without OCR installed,
+// or if it fails, the upload goes ahead exactly as before: the page count
+// below still flags the document as needing OCR.
+async function buildSearchableRendition(args: {
+  artifact: SealedFileArtifact;
+  fileType: string;
+  textlessPageCount: number | null;
+  userId: string;
+  documentId: string;
+  versionSlug?: string;
+}): Promise<{ pdfPath: string; textlessPageCount: number | null } | null> {
+  if (args.fileType !== "pdf" || !args.textlessPageCount) return null;
+  const config = ocrConfig();
+  if (!config.enabled) return null;
+  try {
+    markStage("ocr");
+    const outputPath = await ocrPdf(
+      args.artifact.filePath,
+      join(args.artifact.directory, "ocr"),
+      config,
+    );
+    const key = convertedPdfKey(args.userId, args.documentId, args.versionSlug);
+    await uploadFileFromPath(key, outputPath, "application/pdf");
+    return {
+      pdfPath: key,
+      textlessPageCount: await countTextlessPdfPages(outputPath),
+    };
+  } catch (error) {
+    const kind = (error as OcrError | undefined)?.kind ?? "ocr.failed";
+    // An encrypted or malformed scan is the person's file, not our fault:
+    // logged, not reported.
+    if (kind !== "ocr.unreadable") {
+      reportError(error, {
+        level: "warning",
+        tags: { component: "upload-worker", stage: "ocr" },
+        extra: { document_id: args.documentId },
+        fingerprint: ["upload-ocr-failed", kind],
+      });
+    }
+    console.error("[upload-worker] OCR failed; keeping the upload without it", {
+      documentId: args.documentId,
+      kind,
+    });
+    return null;
+  }
+}
+
 async function buildPdfRendition(args: {
   sourceFilePath: string;
   workingDirectory: string;
@@ -533,7 +585,7 @@ async function processCreatedDocument(
 
   const sourcePath = storageKey(session.user_id, documentId, file.filename);
   await copyFile(file.sealed_storage_path, sourcePath);
-  const pdfPath = await buildPdfRendition({
+  let pdfPath = await buildPdfRendition({
     sourceFilePath: artifact.filePath,
     workingDirectory: artifact.directory,
     fileType: file.file_type,
@@ -543,10 +595,21 @@ async function processCreatedDocument(
   });
   const pageCount =
     file.file_type === "pdf" ? await countPdfPages(artifact.filePath) : null;
-  const textlessPageCount =
+  let textlessPageCount =
     file.file_type === "pdf"
       ? await countTextlessPdfPages(artifact.filePath)
       : null;
+  const searchable = await buildSearchableRendition({
+    artifact,
+    fileType: file.file_type,
+    textlessPageCount,
+    userId: session.user_id,
+    documentId,
+  });
+  if (searchable) {
+    pdfPath = searchable.pdfPath;
+    textlessPageCount = searchable.textlessPageCount;
+  }
 
   const { error: versionError } = await createDocumentVersion(db, {
     id: versionId,
@@ -629,7 +692,7 @@ async function processNewDocumentVersion(
     file.filename,
   );
   await copyFile(file.sealed_storage_path, sourcePath);
-  const pdfPath = await buildPdfRendition({
+  let pdfPath = await buildPdfRendition({
     sourceFilePath: artifact.filePath,
     workingDirectory: artifact.directory,
     fileType: file.file_type,
@@ -640,10 +703,22 @@ async function processNewDocumentVersion(
   });
   const pageCount =
     file.file_type === "pdf" ? await countPdfPages(artifact.filePath) : null;
-  const textlessPageCount =
+  let textlessPageCount =
     file.file_type === "pdf"
       ? await countTextlessPdfPages(artifact.filePath)
       : null;
+  const searchable = await buildSearchableRendition({
+    artifact,
+    fileType: file.file_type,
+    textlessPageCount,
+    userId: session.user_id,
+    documentId,
+    versionSlug,
+  });
+  if (searchable) {
+    pdfPath = searchable.pdfPath;
+    textlessPageCount = searchable.textlessPageCount;
+  }
 
   const { data: version, error } = await createDocumentVersion(db, {
     id: versionId,
