@@ -43,6 +43,10 @@
 //   GET    /cases/:caseId/docket/loads                 the caller's docket loads on the case
 //   GET    /cases/:caseId/proposals                    the caller's side's open proposals
 //   POST   /cases/:caseId/proposals/:entryId/adopt     make a proposal the side's shared statement
+//   GET    /cases/:caseId/scores                       the pack's scores over the shared record (?as_of=)
+//   GET    /cases/:caseId/report                       the sealed shared-record report and its sign-offs (?as_of=)
+//   POST   /cases/:caseId/report/signoffs              sign the report as of a date, by its digest
+//   GET    /cases/:caseId/export                       download the report (?format=csv) or the sealed record (json)
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -53,6 +57,7 @@ import { sendInternalError } from "../../lib/httpError";
 import { pipeToResponse } from "../../lib/pipeToResponse";
 import { buildContentDisposition, createFileReadStream, headFile } from "../../lib/storage";
 import { contentTypeForDocumentType } from "../../lib/documentTypes";
+import { exportCaseRecord, getCaseReport, getCaseScores, signCaseReport } from "./cases.report";
 import {
   acceptCaseInvitation,
   adoptCaseProposal,
@@ -666,6 +671,72 @@ casesRouter.post(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(201).json(result.data);
+  }),
+);
+
+// --- Phase 6: reports, exports, scores (docs/phase6-reports-scoring.md) ----
+
+const asOfOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+
+casesRouter.get(
+  "/:caseId/scores",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseScores(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: asOfOf(req.query.as_of),
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/report",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseReport(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: asOfOf(req.query.as_of),
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/report/signoffs",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await signCaseReport(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/export",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await exportCaseRecord(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      asOf: asOfOf(req.query.as_of),
+      format: req.query.format,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Content-Type", result.data.contentType);
+    res.setHeader("Content-Disposition", buildContentDisposition("attachment", result.data.filename));
+    res.setHeader("Cache-Control", "no-store");
+    res.send(result.data.body);
   }),
 );
 

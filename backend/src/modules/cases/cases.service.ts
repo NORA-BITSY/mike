@@ -146,6 +146,17 @@ export {
 } from "./cases.requirements";
 
 export {
+  exportCaseRecord,
+  getCaseReport,
+  getCaseScores,
+  signCaseReport,
+  type CaseReport,
+  type CaseReportView,
+  type CaseScoresView,
+  type ReportSignoff,
+} from "./cases.report";
+
+export {
   CASE_ROLES,
   CASE_SIDE_KINDS,
   type CaseMembership,

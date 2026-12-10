@@ -31,6 +31,7 @@ import { CaseDocketLoad } from "./CaseDocketLoad";
 import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
 import { CaseRequirements } from "./CaseRequirements";
+import { CaseScores } from "./CaseScores";
 import { CaseTracks } from "./CaseTracks";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
@@ -238,6 +239,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                             <CaseManifest caseId={caseId} seat={seat} sides={detail.sides} />
 
                             <CaseTracks caseId={caseId} seat={seat} sides={detail.sides} />
+
+                            <CaseScores caseId={caseId} />
 
                             {seat.is_admin && seat.status === "active" ? (
                                 <InviteForm

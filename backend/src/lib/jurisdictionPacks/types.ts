@@ -156,6 +156,45 @@ export interface JurisdictionPack {
   /** What the documents' `recognize` hints are and where they came from. */
   recognizeNote?: string;
   clocks: ClockDefinition[];
+  /** Phase 6: what the scoring page measures, and against which standard. */
+  scoring?: ScoringDefinition;
+}
+
+// ---- Scoring (phase 6, docs/phase6-reports-scoring.md) ----
+
+/** Measures the case workspace knows how to compute from the record. */
+export const SCORE_MEASURES = [
+  "requirements_settled",
+  "requirements_enabled",
+  "visits_not_missed",
+  "barriers_addressed",
+  "help_delivered",
+  "replies_on_time",
+  "documents_present",
+] as const;
+export type ScoreMeasure = (typeof SCORE_MEASURES)[number];
+
+/** Whose conduct an item rates. "record" rates the file itself. */
+export const SCORE_SUBJECTS = ["agency", "parent", "record"] as const;
+export type ScoreSubject = (typeof SCORE_SUBJECTS)[number];
+
+export interface ScoringItemDefinition {
+  id: string;
+  title: string;
+  description: string;
+  measure: ScoreMeasure;
+  subject: ScoreSubject;
+  /** Relative weight inside its subject; 0 shows the item without counting it. */
+  weight: number;
+  /** The published standard the item is pegged to (for example a CFSR OSRI item). */
+  reference: { source: string; item: string; verification: Verification } | null;
+}
+
+export interface ScoringDefinition {
+  title: string;
+  /** Shown with every score: what the score is and is not. */
+  disclaimer: string;
+  items: ScoringItemDefinition[];
 }
 
 export interface LoadedPack {

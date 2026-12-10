@@ -195,6 +195,9 @@ jobs:
       - name: Proposals keep to their side and parts to their bundle (NORA case docket isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-docket.isolation.sql
 
+      - name: Report sign-offs are shared and never superseded (NORA case report isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-report.isolation.sql
+
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs
 

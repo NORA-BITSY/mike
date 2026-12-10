@@ -114,6 +114,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "case.docket.load_started": "Case docket load started",
   "case.docket.loaded": "Case document loaded from docket",
   "case.proposal.adopted": "Case proposal adopted",
+  "case.report.signed": "Case report signed",
+  "case.report.exported": "Case record exported",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {
