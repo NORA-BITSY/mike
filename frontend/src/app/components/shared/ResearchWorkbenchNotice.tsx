@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/app/lib/utils";
 
 export const RESEARCH_WORKBENCH_NOTICE =
@@ -15,7 +16,13 @@ export function ResearchWorkbenchNotice({
                 className,
             )}
         >
-            {RESEARCH_WORKBENCH_NOTICE}
+            {RESEARCH_WORKBENCH_NOTICE}{" "}
+            <Link
+                href="/privacy"
+                className="underline underline-offset-2 transition-colors hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+                Privacy
+            </Link>
         </p>
     );
 }
