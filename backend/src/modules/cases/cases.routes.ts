@@ -59,6 +59,7 @@ casesRouter.post(
   asyncRoute(async (req, res) => {
     const result = await createCase(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
@@ -98,6 +99,7 @@ casesRouter.post(
   requireAuth,
   asyncRoute(async (req, res) => {
     const result = await declineCaseInvitation(createServerSupabase(), {
+      userId: res.locals.userId as string,
       userEmail: res.locals.userEmail as string | undefined,
       invitationId: req.params.invitationId,
     });
@@ -125,6 +127,7 @@ casesRouter.post(
   asyncRoute(async (req, res) => {
     const result = await inviteToCase(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       body: req.body,
     });
@@ -139,6 +142,7 @@ casesRouter.delete(
   asyncRoute(async (req, res) => {
     const result = await cancelCaseInvitation(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       invitationId: req.params.invitationId,
     });
@@ -153,6 +157,7 @@ casesRouter.delete(
   asyncRoute(async (req, res) => {
     const result = await removeCaseMember(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       memberId: req.params.memberId,
     });
@@ -180,6 +185,7 @@ casesRouter.post(
   asyncRoute(async (req, res) => {
     const result = await addCaseEntry(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       body: req.body,
     });
@@ -194,6 +200,7 @@ casesRouter.post(
   asyncRoute(async (req, res) => {
     const result = await withdrawCaseEntry(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       entryId: req.params.entryId,
     });
@@ -208,6 +215,7 @@ casesRouter.post(
   asyncRoute(async (req, res) => {
     const result = await respondToCaseEntry(createServerSupabase(), {
       userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       entryId: req.params.entryId,
       body: req.body,

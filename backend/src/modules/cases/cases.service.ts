@@ -19,7 +19,8 @@
 //      nora_case_entry_responses directly.
 //
 // Every function takes an explicit `db`, returns a `ServiceResult`, and never
-// touches req/res.
+// touches req/res. Each successful change also writes one audit row through
+// cases.audit.ts, after the change and never in place of it.
 
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
@@ -30,6 +31,7 @@ import {
   type ServiceFailure,
   type ServiceResult,
 } from "../../lib/serviceResult";
+import { auditCaseAction } from "./cases.audit";
 
 export const CASE_SIDE_KINDS = ["parent", "agency", "child", "court"] as const;
 export type CaseSideKind = (typeof CASE_SIDE_KINDS)[number];
@@ -268,7 +270,7 @@ export async function listCases(
 
 export async function createCase(
   db: Db,
-  input: { userId: string; body: unknown },
+  input: { userId: string; userEmail?: string; body: unknown },
 ): Promise<ServiceResult<CaseMembership>> {
   if (!isRecord(input.body)) {
     return failure("validation", "A case needs a title, a side and a role.");
@@ -307,7 +309,22 @@ export async function createCase(
       invalid: "That role cannot sit on that kind of side.",
     });
   }
-  return requireMembership(db, input.userId, created.data as string);
+  const seat = await requireMembership(db, input.userId, created.data as string);
+  if (seat.ok) {
+    await auditCaseAction(db, {
+      userId: input.userId,
+      userEmail: input.userEmail,
+      action: "case.created",
+      title: seat.data.title,
+      detail: {
+        case_id: seat.data.case_id,
+        side_id: seat.data.side_id,
+        side_kind: seat.data.side_kind,
+        role: seat.data.role,
+      },
+    });
+  }
+  return seat;
 }
 
 function validateSideAndRole(
@@ -390,7 +407,7 @@ export async function getCase(
  */
 export async function inviteToCase(
   db: Db,
-  input: { userId: string; caseId: string; body: unknown },
+  input: { userId: string; userEmail?: string; caseId: string; body: unknown },
 ): Promise<ServiceResult<{ id: string }>> {
   if (!isRecord(input.body)) {
     return failure("validation", "An invitation needs an email and a role.");
@@ -452,6 +469,20 @@ export async function inviteToCase(
       invalid: "That role cannot sit on that side, or the side is not part of this case.",
     });
   }
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: "case.invite.created",
+    title: seat.data.title,
+    detail: {
+      case_id: input.caseId,
+      invitation_id: data as string,
+      side_id: sideId,
+      side_kind: newKind,
+      new_side: newKind !== null,
+      role: input.body.role,
+    },
+  });
   return ok({ id: data as string });
 }
 
@@ -545,12 +576,29 @@ export async function acceptCaseInvitation(
       state: "The invitation has expired or was already answered.",
     });
   }
-  return requireMembership(db, input.userId, data as string);
+  const seat = await requireMembership(db, input.userId, data as string);
+  if (seat.ok) {
+    await auditCaseAction(db, {
+      userId: input.userId,
+      userEmail: input.userEmail,
+      action: "case.invite.accepted",
+      title: seat.data.title,
+      detail: {
+        case_id: seat.data.case_id,
+        invitation_id: input.invitationId,
+        member_id: seat.data.member_id,
+        side_id: seat.data.side_id,
+        side_kind: seat.data.side_kind,
+        role: seat.data.role,
+      },
+    });
+  }
+  return seat;
 }
 
 export async function declineCaseInvitation(
   db: Db,
-  input: { userEmail: string | undefined; invitationId: string },
+  input: { userId: string; userEmail: string | undefined; invitationId: string },
 ): Promise<ServiceResult<{ id: string }>> {
   const email = (input.userEmail ?? "").toLowerCase();
   if (!email || !isUuid(input.invitationId)) {
@@ -562,18 +610,35 @@ export async function declineCaseInvitation(
     .eq("id", input.invitationId)
     .eq("email", email)
     .eq("status", "pending")
-    .select("id");
+    .select("id, case_id, side_id, role");
   if (error) return internalFailure(error);
-  if (((data ?? []) as unknown[]).length === 0) {
+  const declined = ((data ?? []) as Array<{
+    case_id: string;
+    side_id: string;
+    role: string;
+  }>)[0];
+  if (!declined) {
     return failure("not_found", INVITATION_NOT_FOUND);
   }
+  // The decliner is not on the case, so the row carries no case title.
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: email,
+    action: "case.invite.declined",
+    detail: {
+      case_id: declined.case_id,
+      invitation_id: input.invitationId,
+      side_id: declined.side_id,
+      role: declined.role,
+    },
+  });
   return ok({ id: input.invitationId });
 }
 
 /** An admin cancels a pending invitation to their own side, or one they sent. */
 export async function cancelCaseInvitation(
   db: Db,
-  input: { userId: string; caseId: string; invitationId: string },
+  input: { userId: string; userEmail?: string; caseId: string; invitationId: string },
 ): Promise<ServiceResult<{ id: string }>> {
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
@@ -613,13 +678,24 @@ export async function cancelCaseInvitation(
   if (((data ?? []) as unknown[]).length === 0) {
     return failure("conflict", "The invitation was already answered.");
   }
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: "case.invite.cancelled",
+    title: seat.data.title,
+    detail: {
+      case_id: input.caseId,
+      invitation_id: input.invitationId,
+      side_id: invitation.side_id,
+    },
+  });
   return ok({ id: input.invitationId });
 }
 
 /** Remove a member of the caller's own side, or leave. Never another side's. */
 export async function removeCaseMember(
   db: Db,
-  input: { userId: string; caseId: string; memberId: string },
+  input: { userId: string; userEmail?: string; caseId: string; memberId: string },
 ): Promise<ServiceResult<{ id: string }>> {
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
@@ -640,6 +716,19 @@ export async function removeCaseMember(
       invalid: "A side with other members must keep an admin. Make someone else an admin first.",
     });
   }
+  const left = input.memberId === seat.data.member_id;
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: left ? "case.member.left" : "case.member.removed",
+    title: seat.data.title,
+    detail: {
+      case_id: input.caseId,
+      member_id: input.memberId,
+      // A member can only be removed from the remover's own side.
+      side_id: seat.data.side_id,
+    },
+  });
   return ok({ id: input.memberId });
 }
 
@@ -701,7 +790,7 @@ function validateText(value: unknown, required: boolean): ServiceResult<string |
  */
 export async function addCaseEntry(
   db: Db,
-  input: { userId: string; caseId: string; body: unknown },
+  input: { userId: string; userEmail?: string; caseId: string; body: unknown },
 ): Promise<ServiceResult<{ id: string }>> {
   if (!isRecord(input.body)) {
     return failure("validation", "An entry needs a visibility, a kind and text.");
@@ -758,13 +847,27 @@ export async function addCaseEntry(
         "An entry can only supersede a live entry of your own side with the same visibility.",
     });
   }
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: "case.entry.added",
+    title: seat.data.title,
+    detail: {
+      case_id: input.caseId,
+      entry_id: data as string,
+      side_id: seat.data.side_id,
+      visibility: input.body.visibility,
+      kind: input.body.kind,
+      supersedes_id: supersedesId,
+    },
+  });
   return ok({ id: data as string });
 }
 
 /** Withdraw an entry of the caller's own side. It stays on the record, marked. */
 export async function withdrawCaseEntry(
   db: Db,
-  input: { userId: string; caseId: string; entryId: string },
+  input: { userId: string; userEmail?: string; caseId: string; entryId: string },
 ): Promise<ServiceResult<{ id: string }>> {
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
@@ -784,13 +887,26 @@ export async function withdrawCaseEntry(
       state: "The entry is already withdrawn.",
     });
   }
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: "case.entry.withdrawn",
+    title: seat.data.title,
+    detail: { case_id: input.caseId, entry_id: input.entryId, side_id: seat.data.side_id },
+  });
   return ok({ id: input.entryId });
 }
 
 /** Confirm, dispute or comment on a shared entry, as the caller's side. */
 export async function respondToCaseEntry(
   db: Db,
-  input: { userId: string; caseId: string; entryId: string; body: unknown },
+  input: {
+    userId: string;
+    userEmail?: string;
+    caseId: string;
+    entryId: string;
+    body: unknown;
+  },
 ): Promise<ServiceResult<{ id: string }>> {
   if (!isRecord(input.body) || !isOneOf(CASE_RESPONSES, input.body.response)) {
     return failure("validation", `response must be one of: ${CASE_RESPONSES.join(", ")}.`);
@@ -816,5 +932,18 @@ export async function respondToCaseEntry(
       invalid: "A side cannot confirm or dispute its own entry.",
     });
   }
+  await auditCaseAction(db, {
+    userId: input.userId,
+    userEmail: input.userEmail,
+    action: "case.entry.responded",
+    title: seat.data.title,
+    detail: {
+      case_id: input.caseId,
+      entry_id: input.entryId,
+      response_id: data as string,
+      side_id: seat.data.side_id,
+      response: input.body.response,
+    },
+  });
   return ok({ id: data as string });
 }

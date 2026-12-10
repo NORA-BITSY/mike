@@ -5,9 +5,12 @@ other: a parent, an agency, a child's advocate, a court. They need one record
 they can all see, and each needs somewhere the others cannot see. This page
 is the reference for how the `cases` module holds that line.
 
-Status: **phase 0**. Backend only. Membership, invitations and the two-sided
-record exist; documents, the required-document manifest, flags and scoring
-come in later phases and attach to the same model.
+Status: **phase 0**. Membership, invitations and the two-sided record exist
+in the backend, every change is in the audit log, and the web app has a basic
+`/cases` page to open a case, answer invitations, see its sides and invite
+people. Entries have no screen yet. Documents, the required-document
+manifest, flags and scoring come in later phases and attach to the same
+model.
 
 ## Why not a project
 
@@ -88,6 +91,38 @@ All routes need a signed-in user.
 | `POST /cases/:caseId/entries/:entryId/withdraw` | Withdraw one of the caller's side's entries. It stays, marked |
 | `POST /cases/:caseId/entries/:entryId/responses` | `response` (`confirm`, `dispute`, `comment`) and `text` |
 
+## Audit
+
+Every successful change writes one row to `audit_events` in the acting
+user's own history (`backend/src/modules/cases/cases.audit.ts`), with
+`surface = 'case'`:
+
+| Action | When |
+|---|---|
+| `case.created` | A case is opened |
+| `case.invite.created`, `.accepted`, `.declined`, `.cancelled` | An invitation changes |
+| `case.member.removed`, `case.member.left` | Someone is taken off a side, or leaves |
+| `case.entry.added`, `.withdrawn`, `.responded` | The record changes |
+
+A row's `title` is the case title (none for a decline: the decliner is not
+on the case) and its `detail` holds only ids and enumerated values: case,
+side, member, invitation, entry, response, role, side kind, visibility,
+entry kind, response kind. It never holds the text of an entry or response,
+or an invitee's address. Rows carry no `org_id` or `project_id`, so they
+appear in the person's My activity and never in an organization's audit
+log. A refused action writes nothing, and a failed audit write never fails
+the action.
+
+## Web app
+
+`/cases` (`frontend/src/app/components/cases/CasesOverview.tsx`) lists the
+caller's cases and open invitations and opens a new case.
+`/cases/:caseId` (`CaseWorkspace.tsx`) shows the sides, who is on each by
+role, the caller's side's pending invitations, and, for a side admin, a form
+to invite to their own side, an empty side or a new one. No email is sent:
+an invitee finds the invitation under Cases once signed in with that
+confirmed address.
+
 ## Testing
 
 - `backend/src/__tests__/sql/nora-cases.isolation.sql` is the behavioural
@@ -99,14 +134,20 @@ All routes need a signed-in user.
   psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-cases.isolation.sql
   ```
 
-  It prints `nora-cases.isolation: ok` when every expectation holds. It is
-  not yet wired into `.github/workflows/schema-drift.yml`.
+  It prints `nora-cases.isolation: ok` when every expectation holds. It runs
+  in `.github/workflows/schema-drift.yml` after the fresh-install check.
+- `backend/src/__tests__/integration/cases.supabase.test.ts` drives the
+  service through PostgREST with a parent and a caseworker on a real stack
+  (`npm run test:stack --prefix backend`): each sees the record their side
+  may see, and every change leaves an audit row without entry text.
 - `backend/src/__tests__/noraCases.migration.test.ts` checks, without a
   database, that `schema.sql` carries the migration verbatim and that every
   table and function is closed to client roles.
 - `backend/src/modules/cases/__tests__/cases.service.test.ts` covers the
-  service: validation, the gate, error mapping, and that the role table in
-  TypeScript matches the SQL rule.
+  service: validation, the gate, error mapping, the audit rows, and that the
+  role table in TypeScript matches the SQL rule.
+- `frontend/src/app/components/cases/*.test.tsx` cover the two pages, and
+  `caseLabels.test.ts` keeps the form's role table equal to the backend's.
 
 ## Known limits
 
@@ -124,8 +165,6 @@ All routes need a signed-in user.
 4. **Deleting a case deletes its record.** There is no route for it; the
    cascade exists for account and data-retention workflows that are not
    designed yet. A legal record probably wants an export-then-seal step first.
-5. **Not in the audit log.** Entries, responses, invitations and removals
-   carry their own actor and time columns, but nothing is written to
-   `audit_events` yet.
+5. **Invitations send no email.** The invitee must sign in and open Cases.
 6. **One admin rule only.** A side with other members must keep an admin; a
    sole member may leave and strand the side's private entries.
