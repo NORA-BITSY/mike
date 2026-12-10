@@ -333,6 +333,7 @@ export function CaseDocuments({
                                                         doc.textless_page_count ? `${doc.textless_page_count} without text` : null,
                                                         doc.has_searchable_copy ? "Searchable copy" : null,
                                                         doc.source === "dropbox" ? "From Dropbox" : "Uploaded",
+                                                        caseNumberFlag(doc),
                                                         doc.withdrawn_at ? "Withdrawn" : null,
                                                     ]
                                                         .filter(Boolean)
@@ -377,6 +378,25 @@ export function CaseDocuments({
     );
 }
 
+/** A short flag for the list, only when the check found a problem. */
+function caseNumberFlag(doc: CaseDocument): string | null {
+    const check = doc.case_number_check;
+    if (check?.status === "not_found") return "Case number not found";
+    if (check?.status === "corrected") return "Case number misread by OCR";
+    return null;
+}
+
+function caseNumberDetail(doc: CaseDocument): string {
+    const check = doc.case_number_check;
+    if (!check) return "Not checked";
+    const pass = check.engine === "paddleocr" ? " (on a second OCR reading)" : "";
+    if (check.status === "matched") return `Found as printed${pass}`;
+    if (check.status === "corrected") {
+        return `Read as ${check.found ?? "a near match"}, which looks like an OCR misreading of the case number${pass}`;
+    }
+    return "Not found in the document's text";
+}
+
 function SourceInspector({
     doc,
     sideLabel,
@@ -401,6 +421,7 @@ function SourceInspector({
         ["Visible to", doc.visibility === "shared" ? "Every side on the case" : "This side only"],
         ["Source", doc.source === "dropbox" ? `Dropbox (${doc.source_ref ?? "file id not kept"})` : "Upload"],
         ["Added", formatDate(doc.created_at) ?? doc.created_at],
+        ["Case number", caseNumberDetail(doc)],
         ["SHA-256", doc.content_sha256],
     ];
     if (doc.filed_on) rows.splice(4, 0, ["Dated", formatDate(doc.filed_on) ?? doc.filed_on]);

@@ -136,6 +136,32 @@ reads the searchable copy. Without `ocrmypdf` installed, or with
 needs OCR. The backend image installs `ocrmypdf` and `tesseract-ocr-eng`.
 `PDF_OCR_LANGUAGES` and `PDF_OCR_TIMEOUT_MS` tune it.
 
+**Case-number check.** OCRmyPDF was chosen over PaddleOCR and Docling in a
+bake-off on 30 documents of the 2024JC000051 docket: it matched PaddleOCR on
+plain text at a quarter of the CPU time, but missed the case number on 5 of
+22 scans (typically reading `2024JC000051` as `20243C000051`) where
+PaddleOCR missed 1. So every filing queues a `case.document_check` job
+(`backend/src/modules/cases/cases.checks.ts`). It reads the searchable
+copy's text and records, in `nora_case_document_checks`, whether the case's
+own number appears as printed (`matched`), only with look-alike characters
+in place (`corrected`, with what was read; `backend/src/lib/caseNumber.ts`
+lists the look-alikes), or not at all (`not_found`). The text and the file
+are not changed. A case without a number is not checked. The list shows a
+flag for `corrected` and `not_found`; the source details say what was read.
+Readers see a check only beside a document `nora_case_document_checks_for`
+already shows them.
+
+When the text layer does not show the number as printed and
+`PDF_OCR_SECOND_PASS=paddleocr`, the job reads the first pages
+(`PDF_OCR_SECOND_PASS_PAGES`, default 2) again with PaddleOCR through
+`backend/scripts/ocr_second_pass.py` and keeps that reading when it does
+better (`engine = 'paddleocr'`). PaddleOCR is not in the backend image: the
+operator installs `paddleocr` 3.x and `pypdfium2` into a Python and sets
+`PDF_OCR_SECOND_PASS_PYTHON`. It takes about 20 seconds a page on CPU, which
+is why it reads only the first pages and only after a failed check. Docling
+is not used for OCR; it is a candidate for layout and tables in the
+splitter and extraction work.
+
 **Dropbox.** `backend/src/lib/integrations/dropbox.ts` is a read-only,
 per-user connection (OAuth code flow with PKCE and an offline refresh token,
 tokens encrypted in `user_dropbox_connections`). The operator sets
@@ -211,9 +237,11 @@ confirmed address.
   same kind of proof for documents (filing, reading by side, fixed bytes,
   withdrawal, duplicates, removed members, client roles), run the same way
   and in the same workflow. `noraCaseDocuments.migration.test.ts`,
-  `cases.documents.test.ts`, `lib/ocr.test.ts` and
+  `cases.documents.test.ts`, `cases.checks.test.ts`, `lib/ocr.test.ts`,
+  `lib/ocrSecondPass.test.ts`, `lib/caseNumber.test.ts` and
   `lib/integrations/__tests__/dropbox.test.ts` cover the rest without a
-  database.
+  database. The documents proof also covers who reads which case-number
+  check.
 - `frontend/src/app/components/cases/*.test.tsx` cover the two pages, and
   `caseLabels.test.ts` keeps the form's role table equal to the backend's.
 
