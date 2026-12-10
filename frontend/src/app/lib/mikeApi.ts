@@ -4893,3 +4893,162 @@ export async function declineCaseInvitation(invitationId: string): Promise<void>
         { method: "POST" },
     );
 }
+
+// ---------------------------------------------------------------------------
+// Case documents (docs/cases.md, "Documents"). What a side may see is decided
+// by the server; the client shows what it is sent.
+// ---------------------------------------------------------------------------
+
+export type CaseDocumentVisibility = "shared" | "side";
+
+export interface CaseDocument {
+    id: string;
+    case_id: string;
+    side_id: string;
+    document_id: string;
+    added_by: string | null;
+    visibility: CaseDocumentVisibility;
+    title: string;
+    filed_on: string | null;
+    source: "upload" | "dropbox";
+    source_ref: string | null;
+    content_sha256: string;
+    withdrawn_at: string | null;
+    withdrawn_by: string | null;
+    created_at: string;
+    version_id: string | null;
+    filename: string | null;
+    file_type: string | null;
+    size_bytes: number | null;
+    page_count: number | null;
+    textless_page_count: number | null;
+    has_searchable_copy: boolean;
+}
+
+export interface CaseImportStatus {
+    id: string;
+    file_id: string;
+    status: "pending" | "running" | "done" | "failed";
+    outcome: string | null;
+    error: string | null;
+    created_at: string;
+    finished_at: string | null;
+}
+
+export async function listCaseDocuments(caseId: string): Promise<CaseDocument[]> {
+    const result = await apiRequest<{ documents: CaseDocument[] }>(
+        "cases.documents",
+        casePath(caseId, "/documents"),
+    );
+    return result.documents;
+}
+
+export async function fileCaseDocument(
+    caseId: string,
+    input: {
+        document_id: string;
+        visibility: CaseDocumentVisibility;
+        title?: string;
+        filed_on?: string | null;
+    },
+): Promise<{ id: string }> {
+    return apiRequest<{ id: string }>("cases.documents", casePath(caseId, "/documents"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function withdrawCaseDocument(caseId: string, caseDocumentId: string): Promise<void> {
+    await apiRequest(
+        "cases.documents",
+        casePath(caseId, `/documents/${encodeURIComponent(caseDocumentId)}/withdraw`),
+        { method: "POST" },
+    );
+}
+
+export async function getCaseDocumentFile(
+    caseId: string,
+    caseDocumentId: string,
+    rendition: "original" | "searchable" = "original",
+): Promise<{ blob: Blob; filename: string | null }> {
+    return apiBlobRequest(
+        "cases.documents",
+        casePath(
+            caseId,
+            `/documents/${encodeURIComponent(caseDocumentId)}/file${rendition === "searchable" ? "?rendition=searchable" : ""}`,
+        ),
+    );
+}
+
+export async function startCaseDropboxImport(
+    caseId: string,
+    input: { file_ids: string[]; visibility: CaseDocumentVisibility; filed_on?: string | null },
+): Promise<{ queued: number }> {
+    return apiRequest<{ queued: number }>(
+        "cases.documents",
+        casePath(caseId, "/documents/dropbox-import"),
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(input),
+        },
+    );
+}
+
+export async function listCaseImports(caseId: string): Promise<CaseImportStatus[]> {
+    const result = await apiRequest<{ imports: CaseImportStatus[] }>(
+        "cases.documents",
+        casePath(caseId, "/imports"),
+    );
+    return result.imports;
+}
+
+// Dropbox connection (read-only), used to import files into a case.
+
+export interface DropboxStatus {
+    configured: boolean;
+    connected: boolean;
+    connectedAt: string | null;
+    redirectUri: string | null;
+}
+
+export interface DropboxEntry {
+    kind: "file" | "folder";
+    id: string;
+    name: string;
+    path: string;
+    size: number | null;
+    contentHash: string | null;
+    modifiedAt: string | null;
+}
+
+export async function getDropboxStatus(): Promise<DropboxStatus> {
+    return apiRequest<DropboxStatus>("dropbox", "/user/integrations/dropbox");
+}
+
+export async function startDropboxOAuth(): Promise<{ authorizationUrl: string }> {
+    return apiRequest<{ authorizationUrl: string }>(
+        "dropbox",
+        "/user/integrations/dropbox/oauth/start",
+        { method: "POST" },
+    );
+}
+
+export async function disconnectDropbox(): Promise<void> {
+    await apiRequest("dropbox", "/user/integrations/dropbox", { method: "DELETE" });
+}
+
+export async function listDropboxFolder(input: {
+    path?: string;
+    cursor?: string;
+}): Promise<{ entries: DropboxEntry[]; cursor: string; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    if (input.path) params.set("path", input.path);
+    if (input.cursor) params.set("cursor", input.cursor);
+    const query = params.toString();
+    return apiRequest(
+        "dropbox",
+        `/user/integrations/dropbox/folder${query ? `?${query}` : ""}`,
+    );
+}

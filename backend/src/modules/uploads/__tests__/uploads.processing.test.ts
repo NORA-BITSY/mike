@@ -31,7 +31,26 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn((_error: unknown, _context?: unknown) => null),
   setOperation: vi.fn(),
   markStage: vi.fn(),
+  ocrConfig: vi.fn(() => ({ enabled: false, binary: null, languages: "eng", timeoutMs: 1 })),
+  ocrPdf: vi.fn(),
+  countPagesWithoutText: vi.fn<(buf: ArrayBuffer) => Promise<number | null> | undefined>(() => undefined),
 }));
+
+vi.mock("../../../lib/ocr", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../lib/ocr")>()),
+  ocrConfig: mocks.ocrConfig,
+  ocrPdf: mocks.ocrPdf,
+}));
+
+vi.mock("../../../lib/pdfText", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../lib/pdfText")>();
+  return {
+    ...actual,
+    // undefined from the mock means "use the real count".
+    countPagesWithoutText: (buf: ArrayBuffer) =>
+      mocks.countPagesWithoutText(buf) ?? actual.countPagesWithoutText(buf),
+  };
+});
 
 vi.mock("../../../lib/observability/sentry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/observability/sentry")>()),
@@ -1280,6 +1299,58 @@ describe("upload processing", () => {
         page_count: null,
       }),
     }));
+  });
+
+  it("stores an OCR copy as the rendition of a scanned PDF and keeps the upload as the file", async () => {
+    const ocrDir = await mkdtemp(join(tmpdir(), "ocr-out-"));
+    const ocrOut = join(ocrDir, "source.ocr.pdf");
+    await (await import("node:fs/promises")).writeFile(ocrOut, pdfBytes);
+    mocks.ocrConfig.mockReturnValue({ enabled: true, binary: "/usr/bin/ocrmypdf", languages: "eng", timeoutMs: 1000 });
+    mocks.ocrPdf.mockResolvedValue(ocrOut);
+    mocks.countPagesWithoutText.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+    try {
+      const db = fakeDb({ documents: [{ data: { id: baseFile.resource_id } }] });
+      await processUploadFile(db as never, baseSession, baseFile);
+      const version = (db.rpc as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call) => call[0] === "create_document_version",
+      )?.[1].p_version as Record<string, unknown>;
+      expect(version.storage_path).toContain(baseFile.resource_id);
+      expect(version.pdf_storage_path).toMatch(/^converted-pdfs\//);
+      expect(version.pdf_storage_path).not.toBe(version.storage_path);
+      // The hash is still the uploaded bytes'; the count is what is left after OCR.
+      expect(version.content_sha256).toBe(createHash("sha256").update(pdfBytes).digest("hex"));
+      expect(version.textless_page_count).toBe(0);
+      expect(mocks.uploadFileFromPath).toHaveBeenCalledWith(version.pdf_storage_path, ocrOut, "application/pdf");
+    } finally {
+      mocks.ocrConfig.mockReturnValue({ enabled: false, binary: null, languages: "eng", timeoutMs: 1 });
+      mocks.countPagesWithoutText.mockReset();
+      mocks.countPagesWithoutText.mockImplementation(() => undefined);
+      await rm(ocrDir, { recursive: true, force: true });
+    }
+  });
+
+  it("files a scanned PDF without a copy when OCR fails, and says so as a warning", async () => {
+    mocks.ocrConfig.mockReturnValue({ enabled: true, binary: "/usr/bin/ocrmypdf", languages: "eng", timeoutMs: 1000 });
+    const { OcrError } = await import("../../../lib/ocr");
+    mocks.ocrPdf.mockRejectedValue(new OcrError("ocr.failed", "boom"));
+    mocks.countPagesWithoutText.mockResolvedValueOnce(2);
+    try {
+      const db = fakeDb({ documents: [{ data: { id: baseFile.resource_id } }] });
+      await processUploadFile(db as never, baseSession, baseFile);
+      const version = (db.rpc as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call) => call[0] === "create_document_version",
+      )?.[1].p_version as Record<string, unknown>;
+      expect(version.pdf_storage_path).toBe(version.storage_path);
+      expect(version.textless_page_count).toBe(2);
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ level: "warning", fingerprint: ["upload-ocr-failed", "ocr.failed"] }),
+      );
+    } finally {
+      mocks.ocrConfig.mockReturnValue({ enabled: false, binary: null, languages: "eng", timeoutMs: 1 });
+      mocks.countPagesWithoutText.mockReset();
+      mocks.countPagesWithoutText.mockImplementation(() => undefined);
+    }
   });
 
   it("keeps a PDF source as its own rendition when generation is disabled", async () => {
