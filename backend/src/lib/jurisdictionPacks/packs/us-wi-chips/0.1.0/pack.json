@@ -61,19 +61,19 @@
       "id": "unfinished",
       "title": "Unfinished",
       "implemented": true,
-      "description": "A parsed document has not been confirmed by a person within the pack's confirmation window."
+      "description": "A classified document has not been confirmed by another side within the pack's confirmation window, or a requirement shows a later stage done while an earlier one is open."
     },
     {
       "id": "pending",
       "title": "Pending",
       "implemented": true,
-      "description": "A request has had no response for longer than the pack's pending window."
+      "description": "A request, or a proposed order, requirement or stage claim, has had no response from another side for longer than the pack's pending window."
     },
     {
       "id": "clock",
       "title": "Clock",
       "implemented": true,
-      "description": "A statutory or order-based deadline is within 30 days or has passed and is not satisfied."
+      "description": "A statutory, order-based or requirement deadline is within the warning window or has passed and is not satisfied."
     },
     {
       "id": "unverified_authority",
@@ -84,14 +84,14 @@
     {
       "id": "contradictory",
       "title": "Contradictory",
-      "implemented": false,
-      "description": "Two confirmed facts conflict. Needs confirmed facts from extraction (phase 5)."
+      "implemented": true,
+      "description": "Sides state different values for the same fact or document type, or a stage claim or requirement term is disputed."
     },
     {
       "id": "unclear",
       "title": "Unclear",
-      "implemented": false,
-      "description": "A condition has no measurable standard, timeframe or verifier. Needs parsed order conditions (phase 2)."
+      "implemented": true,
+      "description": "A live requirement has no measurable standard, due date or verifier, or its clause changed in a later order."
     },
     {
       "id": "infeasible",
@@ -2130,5 +2130,354 @@
         }
       }
     }
-  ]
+  ],
+  "facts": [
+    {
+      "id": "isIndianChild",
+      "type": "boolean",
+      "title": "The child is an Indian child (ICWA applies)",
+      "stage": "removal"
+    },
+    {
+      "id": "removedBeforeDisposition",
+      "type": "boolean",
+      "title": "The child was removed before disposition",
+      "stage": "removal"
+    },
+    {
+      "id": "custodyDecisionAt",
+      "type": "date",
+      "title": "Date of the decision to hold the child in custody",
+      "stage": "removal"
+    },
+    {
+      "id": "heldInSecureCustody",
+      "type": "boolean",
+      "title": "The child is held in secure custody",
+      "stage": "removal"
+    },
+    {
+      "id": "removedFromHome",
+      "type": "boolean",
+      "title": "The child has been removed from the home",
+      "stage": "removal"
+    },
+    {
+      "id": "removedOn",
+      "type": "date",
+      "title": "Date the child was first removed from the home",
+      "stage": "removal"
+    },
+    {
+      "id": "returnedHome",
+      "type": "boolean",
+      "title": "The child has returned home",
+      "stage": "removal"
+    },
+    {
+      "id": "petitionFiled",
+      "type": "boolean",
+      "title": "A CHIPS petition has been filed",
+      "stage": "petition"
+    },
+    {
+      "id": "petitionFiledOn",
+      "type": "date",
+      "title": "Date the CHIPS petition was filed",
+      "stage": "petition"
+    },
+    {
+      "id": "parentCounselRequested",
+      "type": "boolean",
+      "title": "A parent has asked for counsel",
+      "stage": "petition"
+    },
+    {
+      "id": "pleaHearingHeld",
+      "type": "boolean",
+      "title": "The plea hearing has been held",
+      "stage": "plea"
+    },
+    {
+      "id": "dispositionEntered",
+      "type": "boolean",
+      "title": "A dispositional order has been entered",
+      "stage": "disposition",
+      "derivedFrom": "an entered or agreed dispositional order"
+    },
+    {
+      "id": "dispositionalOrderOn",
+      "type": "date",
+      "title": "Date the dispositional order was signed",
+      "stage": "disposition",
+      "derivedFrom": "the signed date of that order"
+    },
+    {
+      "id": "outOfHomePlacement",
+      "type": "boolean",
+      "title": "The child is placed outside the home",
+      "stage": "disposition"
+    },
+    {
+      "id": "visitationDenied",
+      "type": "boolean",
+      "title": "Visitation has been denied",
+      "stage": "disposition"
+    },
+    {
+      "id": "orderRequiresChildSupport",
+      "type": "boolean",
+      "title": "An order requires a parent to contribute support",
+      "stage": "disposition"
+    },
+    {
+      "id": "childBirthDate",
+      "type": "date",
+      "title": "The child's date of birth",
+      "stage": "disposition"
+    },
+    {
+      "id": "dispositionalOrderExtended",
+      "type": "boolean",
+      "title": "The dispositional order has been extended",
+      "stage": "change"
+    },
+    {
+      "id": "permanencyReviewDates",
+      "type": "dates",
+      "title": "Dates of completed permanency plan reviews",
+      "stage": "review"
+    },
+    {
+      "id": "permanencyHearingDates",
+      "type": "dates",
+      "title": "Dates of completed permanency hearings",
+      "stage": "review"
+    },
+    {
+      "id": "nextPermanencyHearingOn",
+      "type": "date",
+      "title": "Date of the next permanency hearing",
+      "stage": "review"
+    },
+    {
+      "id": "nextPermanencyHearingRequestFiled",
+      "type": "boolean",
+      "title": "The request for the next permanency hearing is filed",
+      "stage": "review"
+    },
+    {
+      "id": "revisionRequested",
+      "type": "boolean",
+      "title": "A party has asked to revise the dispositional order",
+      "stage": "change"
+    },
+    {
+      "id": "revisionGranted",
+      "type": "boolean",
+      "title": "A revision of the dispositional order was granted",
+      "stage": "change"
+    },
+    {
+      "id": "extensionRequested",
+      "type": "boolean",
+      "title": "A party has asked to extend the dispositional order",
+      "stage": "change"
+    },
+    {
+      "id": "tprPetitionFiled",
+      "type": "boolean",
+      "title": "A TPR petition has been filed",
+      "stage": "termination"
+    },
+    {
+      "id": "tprPleaHearingHeld",
+      "type": "boolean",
+      "title": "The TPR plea hearing has been held",
+      "stage": "termination"
+    },
+    {
+      "id": "tprOrderEntered",
+      "type": "boolean",
+      "title": "A TPR order has been entered",
+      "stage": "termination"
+    },
+    {
+      "id": "tprOrderEnteredOn",
+      "type": "date",
+      "title": "Date the TPR order was entered",
+      "stage": "termination"
+    },
+    {
+      "id": "tprAppealFiled",
+      "type": "boolean",
+      "title": "A TPR order is being appealed",
+      "stage": "appeal"
+    },
+    {
+      "id": "appealFiled",
+      "type": "boolean",
+      "title": "An appeal has been filed",
+      "stage": "appeal"
+    },
+    {
+      "id": "feeWaiverRequested",
+      "type": "boolean",
+      "title": "The appeal asks for a fee waiver",
+      "stage": "appeal"
+    },
+    {
+      "id": "caseClosed",
+      "type": "boolean",
+      "title": "The case is closed",
+      "stage": "any",
+      "derivedFrom": "the case status"
+    }
+  ],
+  "collections": {
+    "orderedServices": {
+      "title": "Ordered services",
+      "fields": [
+        {
+          "id": "started",
+          "type": "boolean",
+          "title": "The service has started"
+        }
+      ],
+      "fromRequirements": {
+        "category": "service",
+        "fields": {
+          "started": "attempted"
+        }
+      }
+    },
+    "orderedAssessments": {
+      "title": "Ordered assessments",
+      "fields": [
+        {
+          "id": "completed",
+          "type": "boolean",
+          "title": "The assessment is complete"
+        }
+      ],
+      "fromRequirements": {
+        "category": "assessment",
+        "fields": {
+          "completed": "completed"
+        }
+      }
+    },
+    "tests": {
+      "title": "Ordered tests",
+      "fields": [
+        {
+          "id": "collected",
+          "type": "boolean",
+          "title": "A sample was collected"
+        }
+      ],
+      "fromRequirements": {
+        "category": "testing",
+        "fields": {
+          "collected": "attempted"
+        }
+      }
+    },
+    "permanencyHearings": {
+      "title": "Permanency hearings",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Hearing date"
+        },
+        {
+          "id": "held",
+          "type": "boolean",
+          "title": "The hearing was held"
+        }
+      ]
+    },
+    "placementChanges": {
+      "title": "Placement changes",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Date of the change"
+        },
+        {
+          "id": "kind",
+          "type": "enum",
+          "title": "Direction of the change",
+          "values": [
+            "out_to_out",
+            "in_to_out",
+            "out_to_in",
+            "in_to_in"
+          ]
+        },
+        {
+          "id": "emergency",
+          "type": "boolean",
+          "title": "An emergency change"
+        },
+        {
+          "id": "outOfState",
+          "type": "boolean",
+          "title": "The new placement is out of state"
+        }
+      ]
+    },
+    "releaseProviders": {
+      "title": "Providers needing a release",
+      "fields": [
+        {
+          "id": "provider",
+          "type": "text",
+          "title": "Provider name"
+        }
+      ]
+    },
+    "suspensions": {
+      "title": "Visitation suspensions",
+      "fields": [
+        {
+          "id": "startedOn",
+          "type": "date",
+          "title": "Date the suspension started"
+        },
+        {
+          "id": "days",
+          "type": "number",
+          "title": "Length in days"
+        },
+        {
+          "id": "orderRequiresExplanation",
+          "type": "boolean",
+          "title": "The order requires a written explanation"
+        }
+      ]
+    },
+    "hearings": {
+      "title": "Hearings",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Hearing date"
+        }
+      ]
+    },
+    "addressChanges": {
+      "title": "Changes of address",
+      "fields": [
+        {
+          "id": "on",
+          "type": "date",
+          "title": "Date of the move"
+        }
+      ]
+    }
+  }
 }

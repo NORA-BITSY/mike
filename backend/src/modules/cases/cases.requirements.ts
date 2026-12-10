@@ -89,7 +89,7 @@ export const REQUIREMENT_CATEGORIES = [
 export type RequirementCategory = (typeof REQUIREMENT_CATEGORIES)[number];
 
 const VISIBILITIES = ["shared", "side"] as const;
-type Visibility = (typeof VISIBILITIES)[number];
+export type Visibility = (typeof VISIBILITIES)[number];
 
 export const MAX_CLAUSES = 500;
 export const MAX_CLAUSE_TEXT = 20_000;
@@ -142,7 +142,7 @@ type TermsRow = { id: string; requirement_id: string; entry_id: string; created_
 
 type ClaimRow = BoardClaim & { case_id: string; created_at: string };
 
-type EntryRow = BoardEntry & {
+export type EntryRow = BoardEntry & {
   case_id: string;
   author_user_id: string | null;
   kind: string;
@@ -150,7 +150,7 @@ type EntryRow = BoardEntry & {
   withdrawn_by: string | null;
 };
 
-type ResponseRow = BoardResponse & {
+export type ResponseRow = BoardResponse & {
   id: string;
   case_id: string;
   author_user_id: string | null;
@@ -261,7 +261,7 @@ export type CaseBoard = {
   requirements: CaseRequirement[];
 };
 
-type Evidence = {
+export type Evidence = {
   case_document_id: string;
   page?: number;
   start?: number;
@@ -273,11 +273,11 @@ type Evidence = {
 // Validation
 // ---------------------------------------------------------------------------
 
-type Check<T> = { ok: true; value: T } | { ok: false; message: string };
+export type Check<T> = { ok: true; value: T } | { ok: false; message: string };
 const good = <T>(value: T): Check<T> => ({ ok: true, value });
 const bad = <T>(message: string): Check<T> => ({ ok: false, message });
 
-function optionalDate(value: unknown, name: string): Check<string | null> {
+export function optionalDate(value: unknown, name: string): Check<string | null> {
   if (value === undefined || value === null || value === "") return good(null);
   if (
     typeof value !== "string" ||
@@ -289,26 +289,26 @@ function optionalDate(value: unknown, name: string): Check<string | null> {
   return good(value);
 }
 
-function optionalUuid(value: unknown, name: string): Check<string | null> {
+export function optionalUuid(value: unknown, name: string): Check<string | null> {
   if (value === undefined || value === null || value === "") return good(null);
   if (typeof value !== "string" || !isUuid(value)) return bad(`${name} must be an id.`);
   return good(value.toLowerCase());
 }
 
-function optionalText(value: unknown, name: string, max: number): Check<string | null> {
+export function optionalText(value: unknown, name: string, max: number): Check<string | null> {
   if (value === undefined || value === null) return good(null);
   const text = trimmed(value);
   if (text === null || text.length > max) return bad(`${name} must be text of at most ${max} characters.`);
   return good(text.length ? text : null);
 }
 
-function requiredText(value: unknown, name: string, max: number): Check<string> {
+export function requiredText(value: unknown, name: string, max: number): Check<string> {
   const text = trimmed(value);
   if (!text || text.length > max) return bad(`${name} must be 1 to ${max} characters.`);
   return good(text);
 }
 
-function visibilityOf(value: unknown): Check<Visibility> {
+export function visibilityOf(value: unknown): Check<Visibility> {
   return isOneOf(VISIBILITIES, value)
     ? good(value)
     : bad(`visibility must be one of: ${VISIBILITIES.join(", ")}.`);
@@ -409,7 +409,7 @@ function termsBody(terms: RequirementTerms): Record<string, unknown> {
   return { text: terms.action, ...terms };
 }
 
-function evidenceOf(value: unknown): Check<Evidence[]> {
+export function evidenceOf(value: unknown): Check<Evidence[]> {
   if (value === undefined || value === null) return good([]);
   if (!Array.isArray(value) || value.length > MAX_EVIDENCE) {
     return bad(`evidence must be a list of at most ${MAX_EVIDENCE} items.`);
@@ -711,6 +711,38 @@ export async function getCaseBoard(
     sides: loaded.data.sides,
     orders,
     requirements: assembleRequirements(loaded.data, orders),
+  });
+}
+
+/**
+ * The board together with the raw record it was derived from, for phase 3
+ * (cases.manifest.ts), which derives facts, document types and flags from
+ * the same reader-scoped reads instead of repeating them.
+ */
+export async function loadCaseRecord(
+  db: Db,
+  input: { userId: string; caseId: string },
+): Promise<
+  ServiceResult<{
+    board: CaseBoard;
+    ctx: DerivationContext;
+    entries: EntryRow[];
+    responses: ResponseRow[];
+  }>
+> {
+  const loaded = await load(db, input.userId, input.caseId, "board");
+  if (!loaded.ok) return loaded;
+  const orders = assembleOrders(loaded.data);
+  return ok({
+    board: {
+      case: loaded.data.seat,
+      sides: loaded.data.sides,
+      orders,
+      requirements: assembleRequirements(loaded.data, orders),
+    },
+    ctx: loaded.data.ctx,
+    entries: [...loaded.data.entries.values()],
+    responses: [...loaded.data.responses.values()].flat(),
   });
 }
 

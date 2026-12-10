@@ -28,6 +28,8 @@ import type {
   FlagSeverity,
   LoadedPack,
   Role,
+  RequirementCheck,
+  ConflictCheck,
   Verification,
   VerificationStatus,
 } from "./types";
@@ -70,7 +72,9 @@ type Check =
   | { kind: "document"; doc: ApplicableDocument; type: DocumentType; daysUnconfirmed: number | null }
   | { kind: "clock"; clock: ClockStatus; def: ClockDefinition }
   | { kind: "request"; id: string; title: string; owner: Role; sentOn: string; daysOpen: number; responded: boolean }
-  | { kind: "authority"; entryKind: "document" | "clock"; id: string; title: string; owner: Role; verification: VerificationStatus; unchecked: string[] };
+  | { kind: "authority"; entryKind: "document" | "clock"; id: string; title: string; owner: Role; verification: VerificationStatus; unchecked: string[] }
+  | { kind: "requirement"; requirement: RequirementCheck; daysRemaining: number | null }
+  | { kind: "conflict"; conflict: ConflictCheck };
 
 const VERIFICATION_RANK: Record<VerificationStatus, number> = { verified: 0, partial: 1, unverified: 2 };
 
@@ -238,6 +242,15 @@ function buildChecks(loaded: LoadedPack, input: CaseInput, documents: Applicable
     });
   }
 
+  for (const requirement of input.requirements ?? []) {
+    checks.push({
+      kind: "requirement",
+      requirement,
+      daysRemaining: requirement.dueOn ? daysBetween(input.asOf, requirement.dueOn) : null,
+    });
+  }
+  for (const conflict of input.conflicts ?? []) checks.push({ kind: "conflict", conflict });
+
   // One authority check per pack entry the case actually relies on.
   const seenDocs = new Set<string>();
   for (const doc of documents) {
@@ -275,8 +288,27 @@ function checkContext(check: Check): Record<string, unknown> {
       return { responded: check.responded, daysOpen: check.daysOpen };
     case "authority":
       return { verification: check.verification };
+    case "requirement":
+      return {
+        missingTermCount: check.requirement.missingTerms.length,
+        clauseChanged: check.requirement.clauseChanged,
+        hasDue: check.daysRemaining !== null,
+        daysRemaining: check.daysRemaining ?? 0,
+        done: check.requirement.done,
+        gapCount: check.requirement.gaps.length,
+        disputedCount: check.requirement.disputedStages.length,
+      };
+    case "conflict":
+      return { subject: check.conflict.subject };
   }
 }
+
+const REQUIREMENT_TITLES: Record<string, string> = {
+  unclear: "Unclear",
+  clock: "",
+  unfinished: "Out of order",
+  contradictory: "Disputed",
+};
 
 function describe(check: Check, type: string): Omit<Flag, "type" | "severity" | "ruleId" | "clearedBy" | "state" | "key"> {
   switch (check.kind) {
@@ -309,6 +341,37 @@ function describe(check: Check, type: string): Omit<Flag, "type" | "severity" | 
         owner: check.owner,
         title: `Pack entry not verified: ${check.title}`,
         evidence: { verification: check.verification, unchecked: check.unchecked },
+      };
+    case "requirement": {
+      const r = check.requirement;
+      const prefix =
+        type === "clock"
+          ? check.daysRemaining !== null && check.daysRemaining < 0
+            ? "Overdue"
+            : "Due soon"
+          : (REQUIREMENT_TITLES[type] ?? type);
+      return {
+        target: { kind: "requirement", id: r.id, instanceKey: null },
+        // Unclear terms are the order's to fix; a gap or a dispute is
+        // everyone's; a deadline belongs to whoever must act.
+        owner: type === "unclear" ? "court" : type === "clock" ? r.owner : "any",
+        title: `${prefix}: ${r.title}`,
+        evidence: {
+          missingTerms: r.missingTerms,
+          clauseChanged: r.clauseChanged,
+          dueOn: r.dueOn,
+          daysRemaining: check.daysRemaining,
+          gaps: r.gaps,
+          disputedStages: r.disputedStages,
+        },
+      };
+    }
+    case "conflict":
+      return {
+        target: { kind: check.conflict.subject === "fact" ? "fact" : "document", id: check.conflict.id, instanceKey: null },
+        owner: "any",
+        title: `Sides disagree: ${check.conflict.title}`,
+        evidence: { values: check.conflict.values, entryIds: check.conflict.entryIds },
       };
   }
 }

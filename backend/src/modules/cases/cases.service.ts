@@ -65,6 +65,17 @@ export {
 export { handleCaseDocumentCheck } from "./cases.checks";
 
 export {
+  FLAG_RESOLUTION_STATES,
+  classifyCaseDocument,
+  getCaseManifest,
+  recordCaseFact,
+  recordCaseRequest,
+  resolveCaseFlag,
+  type CaseManifest,
+  type ManifestDocument,
+} from "./cases.manifest";
+
+export {
   CLAIM_STAGES,
   CLAIM_VALUES,
   STAGES,

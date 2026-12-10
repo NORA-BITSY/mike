@@ -106,6 +106,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "case.requirement.recorded": "Case requirement recorded",
   "case.requirement.revised": "Case requirement terms revised",
   "case.stage.claimed": "Requirement stage claimed",
+  "case.fact.recorded": "Case fact stated",
+  "case.document.typed": "Case document type stated",
+  "case.flag.resolved": "Case flag resolved",
+  "case.request.recorded": "Case request recorded",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {

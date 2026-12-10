@@ -87,6 +87,32 @@ export interface FlagTypeDefinition {
   description: string;
 }
 
+export type FactType = "boolean" | "date" | "dates" | "number" | "enum" | "text";
+
+export interface FactDefinition {
+  id: string;
+  type: FactType;
+  title: string;
+  stage: string;
+  /** Allowed values for an enum fact. */
+  values?: string[];
+  /** Set when the case workspace can derive the fact from the record. */
+  derivedFrom?: string;
+}
+
+export type CollectionField = Omit<FactDefinition, "stage" | "derivedFrom">;
+
+export interface CollectionDefinition {
+  title: string;
+  fields: CollectionField[];
+  /**
+   * Items the case workspace draws from its requirements: one item per live
+   * requirement of this category, with each field true once the named stage
+   * is settled (confirmed, verified or not applicable).
+   */
+  fromRequirements?: { category: string; fields: Record<string, string> };
+}
+
 export interface JurisdictionPack {
   id: string;
   version: string;
@@ -98,6 +124,10 @@ export interface JurisdictionPack {
   stages: string[];
   /** Scope name -> collection name in CaseInput.collections ("case" maps to null). */
   scopes: Record<string, string | null>;
+  /** Every fact the manifest and clocks read, with its type. */
+  facts: FactDefinition[];
+  /** Collection name -> its item fields, for every collection a scope names. */
+  collections: Record<string, CollectionDefinition>;
   flagTypes: FlagTypeDefinition[];
   documents: DocumentType[];
   clocks: ClockDefinition[];
@@ -143,6 +173,38 @@ export interface FlagResolution {
   reason: string;
 }
 
+/** A requirement from the case's record, reduced to what the flag rules read. */
+export interface RequirementCheck {
+  id: string;
+  title: string;
+  /** Who must do it; "any" when the order names a child or no one. */
+  owner: Role;
+  /** Terms the requirement lacks: "standard", "due", "verifier". */
+  missingTerms: string[];
+  /** The clause it rests on changed in a later operative order version. */
+  clauseChanged: boolean;
+  /** ISO date it is due, when the terms give one that can be computed. */
+  dueOn: string | null;
+  /** The completed (or verified) stage is settled. */
+  done: boolean;
+  /** Stages left open before a settled later stage. */
+  gaps: string[];
+  /** Stages with a live dispute or disagreeing claims. */
+  disputedStages: string[];
+}
+
+/** Two sides say different things about the same fact or document. */
+export interface ConflictCheck {
+  /** "fact" or "document". */
+  subject: string;
+  /** Stable id: fact name (with item) or case document id. */
+  id: string;
+  title: string;
+  values: Array<{ value: unknown; sideIds: string[] }>;
+  /** Entry ids of the statements in conflict. */
+  entryIds: string[];
+}
+
 export interface CaseInput {
   /** ISO date the evaluation is made for. */
   asOf: string;
@@ -151,6 +213,8 @@ export interface CaseInput {
   collections?: Record<string, CaseItem[] | undefined>;
   documents: CaseDocument[];
   requests?: CaseRequest[];
+  requirements?: RequirementCheck[];
+  conflicts?: ConflictCheck[];
   resolutions?: FlagResolution[];
 }
 
@@ -187,7 +251,11 @@ export interface Flag {
   severity: FlagSeverity;
   /** "<pack id>@<version>/flags/<rule>" */
   ruleId: string;
-  target: { kind: "document" | "clock" | "request" | "authority"; id: string; instanceKey: string | null };
+  target: {
+    kind: "document" | "clock" | "request" | "authority" | "requirement" | "fact";
+    id: string;
+    instanceKey: string | null;
+  };
   owner: Role;
   title: string;
   clearedBy: string;

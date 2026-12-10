@@ -30,6 +30,11 @@
 //   POST   /cases/:caseId/requirements                 record a requirement
 //   POST   /cases/:caseId/requirements/:requirementId/terms    revise the terms (own side only)
 //   POST   /cases/:caseId/requirements/:requirementId/claims   claim a stage
+//   GET    /cases/:caseId/manifest                     documents due, clocks and flags (?as_of=YYYY-MM-DD)
+//   POST   /cases/:caseId/facts                        state a fact the jurisdiction pack reads
+//   POST   /cases/:caseId/documents/:caseDocumentId/type   say which document type a filing is
+//   POST   /cases/:caseId/flag-resolutions             say why a flag does not apply, or is resolved
+//   POST   /cases/:caseId/requests                     record a request made to another side
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -44,7 +49,12 @@ import {
   acceptCaseInvitation,
   addCaseEntry,
   addCaseStageClaim,
+  classifyCaseDocument,
   getCaseBoard,
+  getCaseManifest,
+  recordCaseFact,
+  recordCaseRequest,
+  resolveCaseFlag,
   listCaseOrders,
   recordCaseOrder,
   recordCaseRequirement,
@@ -456,6 +466,83 @@ casesRouter.post(
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       requirementId: req.params.requirementId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Phase 3: manifest and flags (docs/phase3-manifest-flags.md) -----------
+
+casesRouter.get(
+  "/:caseId/manifest",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseManifest(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/facts",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseFact(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/documents/:caseDocumentId/type",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await classifyCaseDocument(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/flag-resolutions",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await resolveCaseFlag(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requests",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseRequest(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateCase, getPack } from "../index";
-import type { CaseInput, EvaluationResult, Flag } from "../types";
+import type { CaseInput, EvaluationResult, Flag, RequirementCheck } from "../types";
 
 const pack = getPack("us-wi-chips")!;
 
@@ -236,5 +236,72 @@ describe("evaluateCase: unfinished, pending, authority and resolutions", () => {
     const b = await evaluateCase(pack, input);
     expect(a.flags).toEqual(b.flags);
     expect(new Set(a.flags.map((f) => f.key)).size).toBe(a.flags.length);
+  });
+});
+
+describe("evaluateCase: requirements and conflicts from the case record", () => {
+  const requirement = (over: Partial<RequirementCheck> = {}): RequirementCheck => ({
+    id: "req-1",
+    title: "Complete an AODA assessment",
+    owner: "parent",
+    missingTerms: [],
+    clauseChanged: false,
+    dueOn: null,
+    done: false,
+    gaps: [],
+    disputedStages: [],
+    ...over,
+  });
+
+  it("raises nothing for a clear requirement with no due date", async () => {
+    const result = await evaluateCase(pack, caseInput({ requirements: [requirement()] }));
+    expect(result.flags.filter((f) => f.target.kind === "requirement")).toEqual([]);
+  });
+
+  it("calls a requirement unclear when it lacks a standard, due date or verifier, and owns it to the court", async () => {
+    const result = await evaluateCase(pack, caseInput({ requirements: [requirement({ missingTerms: ["standard", "verifier"] })] }));
+    expect(flag(result, "unclear:requirement:req-1")).toMatchObject({
+      severity: "medium",
+      owner: "court",
+      title: "Unclear: Complete an AODA assessment",
+      evidence: { missingTerms: ["standard", "verifier"] },
+      ruleId: "us-wi-chips@0.1.0/flags/f009",
+    });
+    const changed = await evaluateCase(pack, caseInput({ requirements: [requirement({ clauseChanged: true })] }));
+    expect(flag(changed, "unclear:requirement:req-1")).toBeDefined();
+  });
+
+  it("puts a requirement's own due date on the clock until it is done", async () => {
+    const overdue = await evaluateCase(pack, caseInput({ requirements: [requirement({ dueOn: "2026-12-01" })] }));
+    expect(flag(overdue, "clock:requirement:req-1")).toMatchObject({ severity: "high", owner: "parent", title: "Overdue: Complete an AODA assessment" });
+    const soon = await evaluateCase(pack, caseInput({ requirements: [requirement({ dueOn: "2026-12-20" })] }));
+    expect(flag(soon, "clock:requirement:req-1")).toMatchObject({ severity: "medium", title: "Due soon: Complete an AODA assessment" });
+    const far = await evaluateCase(pack, caseInput({ requirements: [requirement({ dueOn: "2027-06-01" })] }));
+    expect(flag(far, "clock:requirement:req-1")).toBeUndefined();
+    const done = await evaluateCase(pack, caseInput({ requirements: [requirement({ dueOn: "2026-12-01", done: true })] }));
+    expect(flag(done, "clock:requirement:req-1")).toBeUndefined();
+  });
+
+  it("flags out-of-order stages as unfinished and disputed stages as contradictory", async () => {
+    const result = await evaluateCase(pack, caseInput({
+      requirements: [requirement({ gaps: ["enabled"], disputedStages: ["communicated"] })],
+    }));
+    expect(flag(result, "unfinished:requirement:req-1")).toMatchObject({ severity: "low", owner: "any", title: "Out of order: Complete an AODA assessment" });
+    expect(flag(result, "contradictory:requirement:req-1")).toMatchObject({ severity: "medium", evidence: { disputedStages: ["communicated"] } });
+  });
+
+  it("flags every conflict between sides as contradictory and high", async () => {
+    const result = await evaluateCase(pack, caseInput({
+      conflicts: [
+        { subject: "fact", id: "removedOn", title: "Date the child was first removed from the home", values: [{ value: "2024-03-01", sideIds: ["a"] }, { value: "2024-03-04", sideIds: ["b"] }], entryIds: ["e1", "e2"] },
+        { subject: "document", id: "doc-9", title: 'what "Order" is', values: [{ value: "tpc_order", sideIds: ["a"] }], entryIds: ["e3"] },
+      ],
+    }));
+    expect(flag(result, "contradictory:fact:removedOn")).toMatchObject({
+      severity: "high",
+      title: "Sides disagree: Date the child was first removed from the home",
+      evidence: { entryIds: ["e1", "e2"] },
+    });
+    expect(flag(result, "contradictory:document:doc-9")).toBeDefined();
   });
 });

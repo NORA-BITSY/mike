@@ -5286,6 +5286,194 @@ export async function listCaseImports(caseId: string): Promise<CaseImportStatus[
     return result.imports;
 }
 
+// Phase 3: the manifest and flags of a case (docs/phase3-manifest-flags.md).
+// Everything here is derived on the server from the record; the client only
+// shows it and writes the four statements that feed it.
+
+export type CaseFactType = "boolean" | "date" | "dates" | "number" | "enum" | "text";
+export type CaseFlagSeverity = "high" | "medium" | "low";
+export type CaseFlagRole = "parent" | "agency" | "attorney" | "court" | "any";
+
+export interface CaseManifestStatement {
+    entry_id: string;
+    side_id: string;
+    visibility: CaseVisibility;
+    created_at: string;
+    stances: Record<string, "confirm" | "dispute">;
+}
+
+export interface CaseFactStatement extends CaseManifestStatement {
+    value: unknown;
+    detail: string | null;
+}
+
+export interface CaseResolvedFact {
+    key: string;
+    fact: string;
+    collection: string | null;
+    item_key: string | null;
+    value: unknown;
+    source: "stated" | "derived" | null;
+    statements: CaseFactStatement[];
+    drafts: CaseFactStatement[];
+    conflict: boolean;
+}
+
+export interface CaseFactDefinition {
+    id: string;
+    type: CaseFactType;
+    title: string;
+    stage?: string;
+    values?: string[];
+    derivedFrom?: string;
+}
+
+export interface CaseManifestFlag {
+    key: string;
+    type: string;
+    severity: CaseFlagSeverity;
+    ruleId: string;
+    target: { kind: string; id: string; instanceKey: string | null };
+    owner: CaseFlagRole;
+    title: string;
+    clearedBy: string;
+    evidence: Record<string, unknown>;
+    state: "open" | "not_applicable" | "resolved";
+    resolutionReason?: string;
+    resolution_entry_ids: string[];
+}
+
+export interface CaseManifestDocument {
+    documentTypeId: string;
+    instanceKey: string | null;
+    level: "required" | "conditional" | "optional";
+    title: string;
+    stage: string;
+    expectedForms: string[];
+    present: boolean;
+    confirmed: boolean;
+    ruleId: string;
+    case_document_ids: string[];
+}
+
+export interface CaseClassification extends CaseManifestStatement {
+    case_document_id: string;
+    document_type_id: string;
+    instance_key: string;
+    confirmed: boolean;
+}
+
+export interface CaseFlagResolution extends CaseManifestStatement {
+    flag_key: string;
+    state: "not_applicable" | "resolved";
+    reason: string;
+    applied: boolean;
+}
+
+export interface CaseRequestView extends CaseManifestStatement {
+    title: string;
+    sent_on: string;
+    to_side_id: string | null;
+    responded_on: string | null;
+    source: "request" | "order_version" | "requirement" | "stage_claim";
+}
+
+export interface CaseManifest {
+    case: CaseMembership;
+    pack: { id: string; version: string; status: string; title: string } | null;
+    as_of: string;
+    facts: Array<CaseFactDefinition & { resolved: CaseResolvedFact | null; derived_value: unknown }>;
+    collections: Array<{
+        name: string;
+        title: string;
+        fields: CaseFactDefinition[];
+        from_requirements: string | null;
+        items: Array<{ key: string; title: string | null; fields: Record<string, unknown> }>;
+    }>;
+    item_facts: CaseResolvedFact[];
+    document_types: Array<{
+        id: string;
+        title: string;
+        stage: string;
+        level: string;
+        forms: string[];
+        collection: string | null;
+    }>;
+    documents: CaseManifestDocument[];
+    classifications: CaseClassification[];
+    classification_drafts: CaseClassification[];
+    clocks: Array<{
+        clockId: string;
+        instanceKey: string | null;
+        title: string;
+        dueOn: string;
+        daysRemaining: number;
+        satisfied: boolean;
+    }>;
+    flags: CaseManifestFlag[];
+    resolutions: CaseFlagResolution[];
+    resolution_drafts: CaseFlagResolution[];
+    requests: CaseRequestView[];
+}
+
+export async function getCaseManifest(caseId: string, asOf?: string): Promise<CaseManifest> {
+    const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+    return apiRequest<CaseManifest>("cases.manifest", casePath(caseId, `/manifest${query}`));
+}
+
+export async function recordCaseFact(
+    caseId: string,
+    input: {
+        visibility: CaseVisibility;
+        fact: string;
+        value: unknown;
+        collection?: string;
+        item_key?: string;
+        detail?: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/facts"), input);
+}
+
+export async function classifyCaseDocument(
+    caseId: string,
+    caseDocumentId: string,
+    input: {
+        visibility: CaseVisibility;
+        document_type_id: string;
+        instance_key?: string;
+        detail?: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ document_type_row_id: string; entry_id: string }> {
+    return postJson(
+        "cases.manifest",
+        casePath(caseId, `/documents/${encodeURIComponent(caseDocumentId)}/type`),
+        input,
+    );
+}
+
+export async function resolveCaseFlag(
+    caseId: string,
+    input: {
+        visibility: CaseVisibility;
+        flag_key: string;
+        state: "not_applicable" | "resolved";
+        reason: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/flag-resolutions"), input);
+}
+
+export async function recordCaseRequest(
+    caseId: string,
+    input: { visibility: CaseVisibility; title: string; sent_on?: string; to_side_id?: string; detail?: string },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/requests"), input);
+}
+
 // Dropbox connection (read-only), used to import files into a case.
 
 export interface DropboxStatus {
