@@ -7,8 +7,8 @@ evaluator in `backend/src/lib/jurisdictionPacks/` is the same for every
 state.
 
 Status: `us-wi-chips@0.1.0` is a **draft**. Nothing in it is marked fully
-verified yet (see "Verification" below). It is not wired to an API route or
-to the cases tables; the cases module will call it in phase 3.
+verified yet (see "Verification" below). The cases module runs it for every
+case in Wisconsin: see `docs/phase3-manifest-flags.md`.
 
 ## Layout
 
@@ -60,8 +60,16 @@ behind a missing document, the owner role, and evidence. A resolution of
 `not_applicable` or `resolved` is applied by key only when it gives a reason.
 
 Implemented flag types: missing, unfinished, pending, clock, unverified
-authority. Declared but not implemented, because they need confirmed facts or
-parsed order conditions from later phases: contradictory, unclear, infeasible.
+authority, contradictory (sides disagree on a fact or document type, or a
+stage is disputed) and unclear (a requirement lacks a standard, due date or
+verifier). Requirement and conflict checks come from the case record
+(`requirements` and `conflicts` in the case input). Declared but not
+implemented: infeasible.
+
+`pack.json` also declares every fact the rules read (`facts`, with a type)
+and the item fields of each collection (`collections`); the cases module
+validates statements against them, and a test fails if a rule reads anything
+undeclared.
 
 ## Verification
 

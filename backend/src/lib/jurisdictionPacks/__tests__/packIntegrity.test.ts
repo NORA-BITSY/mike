@@ -88,6 +88,50 @@ describe.each(listPacks())("jurisdiction pack $id@$version", ({ id, version }) =
     }
   });
 
+  it("declares every fact and item field the manifest and clocks read", () => {
+    const facts = new Set(pack.facts.map((f) => f.id));
+    expect(facts.size).toBe(pack.facts.length);
+    for (const rule of tableRules(loaded.manifestDecision)) {
+      for (const [, name] of (rule.when ?? "").matchAll(/facts\.(\w+)/g)) expect(facts, rule._id).toContain(name);
+      const scope = unquote(rule.scope);
+      const collection = pack.scopes[scope];
+      if (!collection) continue;
+      const fields = new Set(pack.collections[collection]?.fields.map((f) => f.id));
+      for (const [, name] of (rule.when ?? "").matchAll(/item\.(\w+)/g)) expect(fields, rule._id).toContain(name);
+    }
+    for (const clock of pack.clocks) {
+      const names = [
+        ...clock.appliesWhen,
+        ...clock.due.candidates.flatMap((c) => [c.anchor, c.onlyWhen ?? ""]),
+        clock.satisfiedBy?.fact ?? "",
+        clock.recurring?.anchor ?? "",
+        clock.recurring?.completedListFact ?? "",
+      ]
+        .map((n) => n.replace(/^!/, ""))
+        .filter(Boolean);
+      for (const name of names) {
+        if (name.startsWith("item.")) {
+          const collection = pack.scopes[clock.scope ?? ""];
+          expect(pack.collections[collection ?? ""]?.fields.map((f) => f.id), clock.id).toContain(name.slice(5));
+        } else {
+          expect(facts, clock.id).toContain(name);
+        }
+      }
+    }
+  });
+
+  it("describes every collection a scope names, and each field once", () => {
+    for (const collection of Object.values(pack.scopes)) {
+      if (collection === null) continue;
+      const def = pack.collections[collection];
+      expect(def, collection).toBeDefined();
+      expect(new Set(def.fields.map((f) => f.id)).size).toBe(def.fields.length);
+      for (const field of Object.keys(def.fromRequirements?.fields ?? {})) {
+        expect(def.fields.map((f) => f.id)).toContain(field);
+      }
+    }
+  });
+
   it("records a dated verification for every entry, with an official source unless unverified", () => {
     for (const [label, v] of allVerifications(loaded)) {
       expect(["verified", "partial", "unverified"], label).toContain(v.status);

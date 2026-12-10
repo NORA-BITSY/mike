@@ -36,3 +36,26 @@ export function getPack(id: string, version?: string): LoadedPack | null {
   if (version) return candidates.find(({ pack }) => pack.version === version) ?? null;
   return candidates.sort((a, b) => compareVersions(b.pack.version, a.pack.version))[0] ?? null;
 }
+
+/**
+ * The pack that applies to a case's jurisdiction code ("us-wi",
+ * "us-wi-pierce", or a pack id such as "us-wi-chips"): the pack with that id,
+ * else the highest version of the one pack for the same country and state.
+ * Null when no pack, or more than one, fits: the case then has no manifest,
+ * and says so, rather than borrowing another state's rules.
+ */
+export function packForJurisdiction(jurisdiction: string): LoadedPack | null {
+  const code = jurisdiction.trim().toLowerCase();
+  const exact = getPack(code);
+  if (exact) return exact;
+  const [country, state] = code.split("-");
+  if (!country || !state) return null;
+  const ids = new Set(
+    BUNDLED.filter(
+      ({ pack }) =>
+        pack.jurisdiction.country.toLowerCase() === country &&
+        pack.jurisdiction.state.toLowerCase() === state,
+    ).map(({ pack }) => pack.id),
+  );
+  return ids.size === 1 ? getPack([...ids][0]) : null;
+}

@@ -36,6 +36,10 @@ export const CASE_AUDIT_ACTIONS = [
   "case.requirement.recorded",
   "case.requirement.revised",
   "case.stage.claimed",
+  "case.fact.recorded",
+  "case.document.typed",
+  "case.flag.resolved",
+  "case.request.recorded",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
@@ -62,6 +66,11 @@ export type CaseAuditDetail = {
   requirement_id?: string | null;
   stage?: string | null;
   claim?: string | null;
+  /** A fact name from the case's jurisdiction pack. */
+  fact?: string | null;
+  /** A document type id from the case's jurisdiction pack. */
+  document_type_id?: string | null;
+  state?: string | null;
 };
 
 export async function auditCaseAction(
