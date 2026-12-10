@@ -17,25 +17,41 @@
 //   POST   /cases/:caseId/entries                      add an entry under the caller's side
 //   POST   /cases/:caseId/entries/:entryId/withdraw
 //   POST   /cases/:caseId/entries/:entryId/responses   confirm, dispute or comment
+//   GET    /cases/:caseId/documents                    documents, as the caller's side sees them
+//   POST   /cases/:caseId/documents                    file one of the caller's uploads
+//   GET    /cases/:caseId/documents/:caseDocumentId/file   ?rendition=searchable for the OCR copy
+//   POST   /cases/:caseId/documents/:caseDocumentId/withdraw
+//   POST   /cases/:caseId/documents/dropbox-import     queue Dropbox files for import
+//   GET    /cases/:caseId/imports                      the caller's imports into the case
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { createServerSupabase } from "../../lib/supabase";
 import { sendServiceFailure } from "../../lib/serviceResult";
+import { sendInternalError } from "../../lib/httpError";
+import { pipeToResponse } from "../../lib/pipeToResponse";
+import { buildContentDisposition, createFileReadStream, headFile } from "../../lib/storage";
+import { contentTypeForDocumentType } from "../../lib/documentTypes";
 import {
   acceptCaseInvitation,
   addCaseEntry,
   cancelCaseInvitation,
   createCase,
   declineCaseInvitation,
+  fileCaseDocument,
   getCase,
+  getCaseDocumentFile,
   inviteToCase,
+  listCaseDocuments,
   listCaseEntries,
+  listCaseImports,
   listCases,
   listMyCaseInvitations,
   removeCaseMember,
   respondToCaseEntry,
+  startCaseDropboxImport,
+  withdrawCaseDocument,
   withdrawCaseEntry,
 } from "./cases.service";
 
@@ -222,6 +238,108 @@ casesRouter.post(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/documents",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseDocuments(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/documents",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await fileCaseDocument(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// Registered before "/:caseId/documents/:caseDocumentId/..." for clarity;
+// the extra path segment already keeps the two apart.
+casesRouter.post(
+  "/:caseId/documents/dropbox-import",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await startCaseDropboxImport(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(202).json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/imports",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseImports(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/documents/:caseDocumentId/withdraw",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await withdrawCaseDocument(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(204).send();
+  }),
+);
+
+// Streams the file through the API, like /single-documents/:id/file: no
+// signed URL leaves the server, so access is checked on every read.
+casesRouter.get(
+  "/:caseId/documents/:caseDocumentId/file",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseDocumentFile(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+      rendition: req.query.rendition === "searchable" ? "searchable" : "original",
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    const metadata = await headFile(result.data.storagePath);
+    if (!metadata) return void res.status(404).json({ detail: "Document bytes not available" });
+    res.setHeader("Content-Type", contentTypeForDocumentType(result.data.fileType));
+    res.setHeader("Content-Length", metadata.size);
+    res.setHeader("Content-Disposition", buildContentDisposition("inline", result.data.filename));
+    res.setHeader("Cache-Control", "private, no-store");
+    const source = createFileReadStream(result.data.storagePath);
+    try {
+      await pipeToResponse(source, res);
+    } catch (error) {
+      source.destroy();
+      if (!res.headersSent && !res.destroyed) return void sendInternalError(res, error);
+    }
   }),
 );
 

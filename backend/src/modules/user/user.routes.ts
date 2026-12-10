@@ -22,6 +22,15 @@ import {
     updateGoogleDriveSettings,
 } from "../../lib/integrations/googleDrive";
 import { GoogleDriveUserError } from "../../lib/integrations/googleDriveHttp";
+import {
+    completeDropboxOAuth,
+    disconnectDropbox,
+    dropboxAccessToken,
+    DropboxError,
+    getDropboxStatus,
+    listDropboxFolder,
+    startDropboxOAuth,
+} from "../../lib/integrations/dropbox";
 import { ConnectorSetupError } from "../../lib/mcp/errors";
 
 import crypto from "crypto";
@@ -917,7 +926,7 @@ userRouter.post(
 // Google may return to a separate API origin that cannot receive the web
 // session cookie. Relay only OAuth parameters to our fixed frontend gateway;
 // completion there requires the same authenticated Mike user who started it.
-for (const provider of ["google-drive", "gmail", "google-calendar"]) {
+for (const provider of ["google-drive", "gmail", "google-calendar", "dropbox"]) {
     userRouter.get(`/integrations/${provider}/oauth/callback`, (req, res) => {
         const finish = new URL(
             frontendUrl(`/api/user/integrations/${provider}/oauth/finish`),
@@ -984,6 +993,142 @@ userRouter.get(
                         nonce,
                     ),
                 );
+        }
+    },
+);
+
+// ---------------------------------------------------------------------------
+// Native Dropbox connection (read-only), used to import files into a case.
+// One connection per user; see src/lib/integrations/dropbox.ts.
+// ---------------------------------------------------------------------------
+
+function dropboxRedirectUri(req: Request): string {
+    return `${backendPublicUrl(req)}/user/integrations/dropbox/oauth/callback`;
+}
+
+// GET /user/integrations/dropbox
+userRouter.get("/integrations/dropbox", requireAuth, async (req, res) => {
+    setOperation("dropbox.status");
+    try {
+        let redirectUri: string | null = null;
+        try {
+            redirectUri = dropboxRedirectUri(req);
+        } catch {
+            redirectUri = null;
+        }
+        res.json({
+            ...(await getDropboxStatus(createServerSupabase(), res.locals.userId as string)),
+            redirectUri,
+        });
+    } catch (err) {
+        sendInternalError(res, withKind(err, "db.query_failed", "Dropbox status could not be loaded"));
+    }
+});
+
+// POST /user/integrations/dropbox/oauth/start
+userRouter.post(
+    "/integrations/dropbox/oauth/start",
+    requireAuth,
+    requireMfaIfEnrolled,
+    async (req, res) => {
+        setOperation("dropbox.oauth");
+        try {
+            res.json(
+                await startDropboxOAuth(
+                    createServerSupabase(),
+                    res.locals.userId as string,
+                    dropboxRedirectUri(req),
+                ),
+            );
+        } catch (err) {
+            if (err instanceof ConnectorSetupError)
+                return void res.status(400).json({ code: err.code, detail: err.message });
+            reportError(withKind(err, "dropbox.auth_failed", "Dropbox authorization could not be started"), {
+                level: "warning",
+                tags: { component: "http" },
+            });
+            res.status(400).json({ detail: "Dropbox authorization could not be started." });
+        }
+    },
+);
+
+// GET /user/integrations/dropbox/oauth/finish (relayed from the callback)
+userRouter.get(
+    "/integrations/dropbox/oauth/finish",
+    requireAuth,
+    requireMfaIfEnrolled,
+    async (req, res) => {
+        setOperation("dropbox.oauth");
+        const nonce = crypto.randomBytes(16).toString("base64");
+        const state = typeof req.query.state === "string" ? req.query.state : "";
+        const code = typeof req.query.code === "string" ? req.query.code : "";
+        const denied = typeof req.query.error === "string";
+        try {
+            if (denied || !state || !code) throw new DropboxError("dropbox.auth_failed", "Dropbox sign-in was not completed.");
+            await completeDropboxOAuth(createServerSupabase(), res.locals.userId as string, state, code);
+            res.set(mcpOAuthPopupHeaders(nonce))
+                .type("html")
+                .send(mcpOAuthPopupHtml({ success: true, connectorId: "dropbox" }, nonce));
+        } catch (err) {
+            if (!(err instanceof DropboxError)) {
+                reportError(withKind(err, "dropbox.auth_failed", "Dropbox authorization could not be completed"), {
+                    level: "warning",
+                    tags: { component: "http" },
+                });
+            }
+            res.status(400)
+                .set(mcpOAuthPopupHeaders(nonce))
+                .type("html")
+                .send(
+                    mcpOAuthPopupHtml(
+                        {
+                            success: false,
+                            detail: "Dropbox authorization could not be completed. Return to NORA One and try again.",
+                        },
+                        nonce,
+                    ),
+                );
+        }
+    },
+);
+
+// GET /user/integrations/dropbox/folder?path=&cursor= — one page of a
+// folder's direct children, for choosing files to import.
+userRouter.get("/integrations/dropbox/folder", requireAuth, async (req, res) => {
+    setOperation("dropbox.list");
+    const path = typeof req.query.path === "string" ? req.query.path : "";
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
+    if (path.length > 1024 || (cursor && cursor.length > 4096))
+        return void res.status(400).json({ detail: "That folder cannot be listed." });
+    try {
+        const db = createServerSupabase();
+        const token = await dropboxAccessToken(db, res.locals.userId as string);
+        res.json(await listDropboxFolder(token, { path, cursor }));
+    } catch (err) {
+        if (err instanceof DropboxError) {
+            const status = err.kind === "dropbox.not_connected" ? 409
+                : err.kind === "dropbox.not_found" ? 404
+                : err.kind === "dropbox.rate_limited" ? 429
+                : err.kind === "dropbox.auth_failed" ? 409
+                : 502;
+            return void res.status(status).json({ code: err.kind.replace(".", "_"), detail: err.userMessage });
+        }
+        sendInternalError(res, withKind(err, "dropbox.request_failed", "Dropbox folder could not be listed"));
+    }
+});
+
+// DELETE /user/integrations/dropbox
+userRouter.delete(
+    "/integrations/dropbox",
+    requireAuth,
+    requireMfaIfEnrolled,
+    async (_req, res) => {
+        setOperation("dropbox.disconnect");
+        try {
+            await disconnectDropbox(createServerSupabase(), res.locals.userId as string);
+            res.status(204).end();
+        } catch (err) {
+            sendInternalError(res, withKind(err, "db.query_failed", "Dropbox could not be disconnected"));
         }
     },
 );

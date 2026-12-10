@@ -90,6 +90,89 @@ All routes need a signed-in user.
 | `POST /cases/:caseId/entries` | Add an entry: `visibility`, `kind`, `text`, optional `occurred_on`, optional `supersedes_id` |
 | `POST /cases/:caseId/entries/:entryId/withdraw` | Withdraw one of the caller's side's entries. It stays, marked |
 | `POST /cases/:caseId/entries/:entryId/responses` | `response` (`confirm`, `dispute`, `comment`) and `text` |
+| `GET /cases/:caseId/documents` | The case's documents as the caller's side may see them, with file facts (pages, pages without text, hash, source) |
+| `POST /cases/:caseId/documents` | File one of the caller's uploaded documents: `document_id`, `visibility`, optional `title`, optional `filed_on` |
+| `GET /cases/:caseId/documents/:id/file` | Stream the file as filed; `?rendition=searchable` serves the OCR copy when there is one |
+| `POST /cases/:caseId/documents/:id/withdraw` | Withdraw one of the caller's side's filings. It stays, marked |
+| `POST /cases/:caseId/documents/dropbox-import` | Queue Dropbox files by id (`file_ids`, `visibility`, optional `filed_on`); one job per file |
+| `GET /cases/:caseId/imports` | The caller's own imports into the case, with a static code for each failure |
+
+The Dropbox connection itself is per user, under
+`/user/integrations/dropbox` (status, `oauth/start`, the callback relay,
+`folder?path=&cursor=` to browse, `DELETE` to disconnect).
+
+## Documents (phase 1)
+
+`backend/migrations/20261210_01_nora_case_documents.sql`. A case document is
+filed by one side and is `shared` (every side) or `side` (the filing side
+only), the same rule as an entry, and is read only through
+`nora_case_documents_for(case, reader)`.
+
+The file is an ordinary `documents` row, so upload validation, the PDF
+rendition, OCR and the text index all apply. Filing hands it to the case:
+`nora_file_case_document` takes a ready document the caller uploaded (not
+in a project or workflow), clears its owner, organization and folders, and
+sets `library_kind = 'case_file'`. No generic document route grants access
+to such a row, so the case is the only way to it, and it no longer appears
+in anyone's library. Triggers then hold the line for every writer:
+
+- a filing is written by a current member of its side, for a case-owned
+  document, and is append-only except a one-time withdrawal;
+- a case-owned document cannot be given back to a person, a project or a
+  library, and once filed cannot change version or be deleted while the case
+  exists;
+- the filed version's bytes (`storage_path`, `content_sha256`, type) cannot
+  change and the version cannot be deleted. A searchable rendition may still
+  be added, because it is derived from the bytes and does not replace them;
+- a side files the same bytes once (unique on case, side and SHA-256 among
+  live filings). Two sides may file the same bytes.
+
+**OCR.** When a PDF has pages without a text layer, the upload worker runs
+OCRmyPDF (`backend/src/lib/ocr.ts`, `--skip-text`, so only those pages are
+recognised) and stores the result as the version's PDF rendition. The
+uploaded bytes stay the file of record and keep their hash; the text index
+reads the searchable copy. Without `ocrmypdf` installed, or with
+`PDF_OCR=off`, uploads behave as before and the page count flags what still
+needs OCR. The backend image installs `ocrmypdf` and `tesseract-ocr-eng`.
+`PDF_OCR_LANGUAGES` and `PDF_OCR_TIMEOUT_MS` tune it.
+
+**Case-number check.** OCRmyPDF was chosen over PaddleOCR and Docling in a
+bake-off on 30 documents of the 2024JC000051 docket: it matched PaddleOCR on
+plain text at a quarter of the CPU time, but missed the case number on 5 of
+22 scans (typically reading `2024JC000051` as `20243C000051`) where
+PaddleOCR missed 1. So every filing queues a `case.document_check` job
+(`backend/src/modules/cases/cases.checks.ts`). It reads the searchable
+copy's text and records, in `nora_case_document_checks`, whether the case's
+own number appears as printed (`matched`), only with look-alike characters
+in place (`corrected`, with what was read; `backend/src/lib/caseNumber.ts`
+lists the look-alikes), or not at all (`not_found`). The text and the file
+are not changed. A case without a number is not checked. The list shows a
+flag for `corrected` and `not_found`; the source details say what was read.
+Readers see a check only beside a document `nora_case_document_checks_for`
+already shows them.
+
+When the text layer does not show the number as printed and
+`PDF_OCR_SECOND_PASS=paddleocr`, the job reads the first pages
+(`PDF_OCR_SECOND_PASS_PAGES`, default 2) again with PaddleOCR through
+`backend/scripts/ocr_second_pass.py` and keeps that reading when it does
+better (`engine = 'paddleocr'`). PaddleOCR is not in the backend image: the
+operator installs `paddleocr` 3.x and `pypdfium2` into a Python and sets
+`PDF_OCR_SECOND_PASS_PYTHON`. It takes about 20 seconds a page on CPU, which
+is why it reads only the first pages and only after a failed check. Docling
+is not used for OCR; it is a candidate for layout and tables in the
+splitter and extraction work.
+
+**Dropbox.** `backend/src/lib/integrations/dropbox.ts` is a read-only,
+per-user connection (OAuth code flow with PKCE and an offline refresh token,
+tokens encrypted in `user_dropbox_connections`). The operator sets
+`DROPBOX_APP_KEY` and `DROPBOX_APP_SECRET` and registers the redirect URI
+that `GET /user/integrations/dropbox` reports; the worker needs
+`api.dropboxapi.com` and `content.dropboxapi.com`. An import names files by
+Dropbox id only. Each file is one `case.dropbox_import` job that re-checks
+membership, downloads the PDF, verifies it against Dropbox's content hash,
+skips bytes the side already filed, OCRs it like an upload, and files it
+with `source = 'dropbox'` and the file id as `source_ref`. Phase 1 imports
+PDFs only.
 
 ## Audit
 
@@ -103,6 +186,7 @@ user's own history (`backend/src/modules/cases/cases.audit.ts`), with
 | `case.invite.created`, `.accepted`, `.declined`, `.cancelled` | An invitation changes |
 | `case.member.removed`, `case.member.left` | Someone is taken off a side, or leaves |
 | `case.entry.added`, `.withdrawn`, `.responded` | The record changes |
+| `case.document.filed`, `.withdrawn`, `.import_started` | A document is filed (upload or Dropbox), withdrawn, or an import is queued |
 
 A row's `title` is the case title (none for a decline: the decliner is not
 on the case) and its `detail` holds only ids and enumerated values: case,
@@ -119,7 +203,10 @@ the action.
 caller's cases and open invitations and opens a new case.
 `/cases/:caseId` (`CaseWorkspace.tsx`) shows the sides, who is on each by
 role, the caller's side's pending invitations, and, for a side admin, a form
-to invite to their own side, an empty side or a new one. No email is sent:
+to invite to their own side, an empty side or a new one, and the case's
+documents (`CaseDocuments.tsx`): a list with a source inspector (file, pages,
+pages without text, who filed it, who can see it, source, SHA-256), upload,
+and a Dropbox picker. New documents default to the caller's side only. No email is sent:
 an invitee finds the invitation under Cases once signed in with that
 confirmed address.
 
@@ -146,6 +233,15 @@ confirmed address.
 - `backend/src/modules/cases/__tests__/cases.service.test.ts` covers the
   service: validation, the gate, error mapping, the audit rows, and that the
   role table in TypeScript matches the SQL rule.
+- `backend/src/__tests__/sql/nora-case-documents.isolation.sql` is the
+  same kind of proof for documents (filing, reading by side, fixed bytes,
+  withdrawal, duplicates, removed members, client roles), run the same way
+  and in the same workflow. `noraCaseDocuments.migration.test.ts`,
+  `cases.documents.test.ts`, `cases.checks.test.ts`, `lib/ocr.test.ts`,
+  `lib/ocrSecondPass.test.ts`, `lib/caseNumber.test.ts` and
+  `lib/integrations/__tests__/dropbox.test.ts` cover the rest without a
+  database. The documents proof also covers who reads which case-number
+  check.
 - `frontend/src/app/components/cases/*.test.tsx` cover the two pages, and
   `caseLabels.test.ts` keeps the form's role table equal to the backend's.
 
@@ -158,10 +254,12 @@ confirmed address.
 2. **Member lists carry user ids, not names or addresses.** Showing who is on
    another side needs a decision about how much of a profile opposing parties
    see.
-3. **No documents yet.** Entries carry text and a date. Attaching project
-   documents to a case, with the same shared-or-side visibility, is phase 1.
-   A project's own chats and files are visible to everyone on the project, so
-   a case must not simply be given a shared project.
+3. **Documents are PDFs and filed whole.** Uploads accept what the upload
+   pipeline accepts; Dropbox imports take PDFs only. Splitting a combined
+   scan into its documents, and linking entries to documents, come later.
+   A deleted case leaves its document rows and files behind (there is no
+   delete route yet), and a refused import may leave its stored bytes for
+   the orphan sweep.
 4. **Deleting a case deletes its record.** There is no route for it; the
    cascade exists for account and data-retention workflows that are not
    designed yet. A legal record probably wants an export-then-seal step first.

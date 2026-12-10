@@ -180,6 +180,9 @@ jobs:
       - name: Case sides stay apart (NORA cases isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-cases.isolation.sql
 
+      - name: Case documents keep to their side (NORA case documents isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-documents.isolation.sql
+
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs
 
