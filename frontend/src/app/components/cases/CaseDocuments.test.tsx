@@ -69,6 +69,7 @@ function doc(over: Partial<CaseDocument> = {}): CaseDocument {
         page_count: 12,
         textless_page_count: 2,
         has_searchable_copy: true,
+        case_number_check: null,
         ...over,
     };
 }
@@ -100,6 +101,38 @@ describe("CaseDocuments", () => {
         expect(within(inspector).getByRole("button", { name: "Open searchable copy" })).toBeInTheDocument();
         // Another side's filing cannot be withdrawn from here.
         expect(within(inspector).queryByRole("button", { name: "Withdraw" })).toBeNull();
+    });
+
+    it("flags a document whose case number OCR misread, and says what it read", async () => {
+        mocks.listCaseDocuments.mockResolvedValue([
+            doc({
+                case_number_check: {
+                    status: "corrected",
+                    found: "20243C000051",
+                    engine: "text_layer",
+                    checked_at: "2026-12-10T01:00:00Z",
+                },
+            }),
+            doc({
+                id: "cd-2",
+                title: "Petition",
+                case_number_check: {
+                    status: "matched",
+                    found: null,
+                    engine: "paddleocr",
+                    checked_at: "2026-12-10T01:00:00Z",
+                },
+            }),
+        ]);
+        render(<CaseDocuments caseId="case-1" seat={seat} sides={sides} />);
+        const misread = await screen.findByRole("button", { name: /Court report/ });
+        expect(misread).toHaveTextContent("Case number misread by OCR");
+        // A document whose number was found carries no flag.
+        expect(screen.getByRole("button", { name: /Petition/ })).not.toHaveTextContent("Case number");
+        await userEvent.click(misread);
+        expect(
+            within(screen.getByLabelText("Source details")).getByText(/Read as 20243C000051/),
+        ).toBeInTheDocument();
     });
 
     it("offers withdrawal on the caller's own side's filing", async () => {

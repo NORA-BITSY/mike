@@ -11,6 +11,8 @@
 //   * files through nora_file_case_document, which takes the document out of
 //     its uploader's library and hands it to the case;
 //   * imports from the caller's Dropbox, one durable job per file.
+//   * queues a check of each new filing for the case's own number
+//     (cases.checks.ts), and lists the result beside the document.
 //
 // Two ways in, one rule. An upload goes through the ordinary upload pipeline
 // into the person's library (which validates it, OCRs scanned pages and
@@ -65,6 +67,8 @@ export const MAX_DROPBOX_IMPORT_FILES = 500;
 /** Same ceiling as an upload session file. */
 export const MAX_CASE_FILE_BYTES = 100 * 1024 * 1024;
 export const DROPBOX_IMPORT_JOB = "case.dropbox_import";
+/** Runs after every filing: see cases.checks.ts. */
+export const CASE_DOCUMENT_CHECK_JOB = "case.document_check";
 
 const DOCUMENT_NOT_FOUND = "Document not found";
 
@@ -91,23 +95,88 @@ export type CaseDocument = {
   textless_page_count: number | null;
   /** A searchable (OCR) copy exists beside the file as filed. */
   has_searchable_copy: boolean;
+  /** Whether the case's number was found in the file; null until checked. */
+  case_number_check: CaseNumberCheckView | null;
 };
 
-type CaseDocumentRow = Omit<CaseDocument, "has_searchable_copy"> & {
+export type CaseNumberCheckView = {
+  status: "matched" | "corrected" | "not_found";
+  /** The misreading that was taken for the case number, for "corrected". */
+  found: string | null;
+  engine: "text_layer" | "paddleocr";
+  checked_at: string;
+};
+
+type CaseDocumentCheckRow = {
+  case_document_id: string;
+  case_number_status: CaseNumberCheckView["status"];
+  case_number_found: string | null;
+  engine: CaseNumberCheckView["engine"];
+  checked_at: string;
+};
+
+export type CaseDocumentRow = Omit<CaseDocument, "has_searchable_copy" | "case_number_check"> & {
   storage_path: string | null;
   pdf_storage_path: string | null;
 };
 
-function toCaseDocument(row: CaseDocumentRow): CaseDocument {
+function toCaseDocument(
+  row: CaseDocumentRow,
+  check: CaseDocumentCheckRow | undefined,
+): CaseDocument {
   const { storage_path, pdf_storage_path, ...rest } = row;
   return {
     ...rest,
     has_searchable_copy:
       !!pdf_storage_path && !!storage_path && pdf_storage_path !== storage_path,
+    case_number_check: check
+      ? {
+          status: check.case_number_status,
+          found: check.case_number_found,
+          engine: check.engine,
+          checked_at: check.checked_at,
+        }
+      : null,
   };
 }
 
-async function readCaseDocuments(
+/** The checks beside the documents the reader may see, and no others. */
+async function readCaseDocumentChecks(
+  db: Db,
+  caseId: string,
+  userId: string,
+): Promise<ServiceResult<CaseDocumentCheckRow[]>> {
+  const { data, error } = await db.rpc("nora_case_document_checks_for", {
+    p_case_id: caseId,
+    p_user_id: userId,
+  });
+  if (error) return internalFailure(error);
+  return ok((data ?? []) as CaseDocumentCheckRow[]);
+}
+
+/**
+ * Queue the case-number check for a new filing. A filing stands without it,
+ * so a failure to queue is logged, not returned.
+ */
+async function queueCaseDocumentCheck(
+  db: Db,
+  input: { caseId: string; userId: string; caseDocumentId: string },
+): Promise<void> {
+  try {
+    await enqueueDbJob(db, {
+      kind: CASE_DOCUMENT_CHECK_JOB,
+      payload: input,
+      dedupeKey: `case-check:${input.caseDocumentId}`,
+      maxAttempts: 3,
+    });
+  } catch (error) {
+    console.error("[case-documents] could not queue the case-number check", {
+      kind: (error as { kind?: string }).kind ?? "enqueue.failed",
+    });
+  }
+}
+
+export async function readCaseDocuments(
   db: Db,
   caseId: string,
   userId: string,
@@ -128,7 +197,13 @@ export async function listCaseDocuments(
   if (!seat.ok) return seat;
   const rows = await readCaseDocuments(db, input.caseId, input.userId);
   if (!rows.ok) return rows;
-  return ok({ case: seat.data, documents: rows.data.map(toCaseDocument) });
+  const checks = await readCaseDocumentChecks(db, input.caseId, input.userId);
+  if (!checks.ok) return checks;
+  const byDocument = new Map(checks.data.map((check) => [check.case_document_id, check]));
+  return ok({
+    case: seat.data,
+    documents: rows.data.map((row) => toCaseDocument(row, byDocument.get(row.id))),
+  });
 }
 
 type FilingFields = {
@@ -249,6 +324,11 @@ export async function fileCaseDocument(
       visibility: fields.data.visibility,
       source: "upload",
     },
+  });
+  await queueCaseDocumentCheck(db, {
+    caseId: input.caseId,
+    userId: input.userId,
+    caseDocumentId: data as string,
   });
   return ok({ id: data as string });
 }
@@ -706,6 +786,11 @@ export async function handleCaseDropboxImport(
         visibility,
         source: "dropbox",
       },
+    });
+    await queueCaseDocumentCheck(db, {
+      caseId,
+      userId,
+      caseDocumentId: caseDocumentId as string,
     });
     return { outcome: "filed", case_document_id: caseDocumentId as string };
   } finally {

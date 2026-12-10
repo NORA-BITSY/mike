@@ -95,11 +95,14 @@ describe("reading a case's documents", () => {
     const fake = scriptedDb([
       { rpc: "nora_case_memberships", data: [seat()] },
       { rpc: "nora_case_documents_for", data: [row()] },
+      { rpc: "nora_case_document_checks_for", data: [] },
     ]);
     const result = await listCaseDocuments(fake.db, { userId: USER, caseId: CASE });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(fake.calls[1].args).toEqual({ p_case_id: CASE, p_user_id: USER });
+    expect(fake.calls[2].args).toEqual({ p_case_id: CASE, p_user_id: USER });
+    expect(result.data.documents[0].case_number_check).toBeNull();
     // Storage keys stay on the server.
     expect(result.data.documents[0]).not.toHaveProperty("storage_path");
     expect(result.data.documents[0]).not.toHaveProperty("pdf_storage_path");
@@ -111,9 +114,36 @@ describe("reading a case's documents", () => {
     const fake = scriptedDb([
       { rpc: "nora_case_memberships", data: [seat()] },
       { rpc: "nora_case_documents_for", data: [row({ pdf_storage_path: "converted-pdfs/x.pdf" })] },
+      { rpc: "nora_case_document_checks_for", data: [] },
     ]);
     const result = await listCaseDocuments(fake.db, { userId: USER, caseId: CASE });
     expect(result.ok && result.data.documents[0].has_searchable_copy).toBe(true);
+  });
+
+  it("lists each document's case-number check beside it", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_case_documents_for", data: [row()] },
+      {
+        rpc: "nora_case_document_checks_for",
+        data: [
+          {
+            case_document_id: FILED,
+            case_number_status: "corrected",
+            case_number_found: "20243C000051",
+            engine: "text_layer",
+            checked_at: "2026-12-10T01:00:00Z",
+          },
+        ],
+      },
+    ]);
+    const result = await listCaseDocuments(fake.db, { userId: USER, caseId: CASE });
+    expect(result.ok && result.data.documents[0].case_number_check).toEqual({
+      status: "corrected",
+      found: "20243C000051",
+      engine: "text_layer",
+      checked_at: "2026-12-10T01:00:00Z",
+    });
   });
 
   it("answers not found for a case the caller is not on", async () => {
@@ -208,6 +238,13 @@ describe("filing an upload", () => {
     const audit = mocks.recordAudit.mock.calls[0][1];
     expect(audit.action).toBe("case.document.filed");
     expect(JSON.stringify(audit.detail)).not.toContain("Father's notes");
+    // The case-number check is queued for the new filing, once.
+    expect(mocks.enqueueDbJob).toHaveBeenCalledWith(fake.db, {
+      kind: "case.document_check",
+      payload: { caseId: CASE, userId: USER, caseDocumentId: FILED },
+      dedupeKey: `case-check:${FILED}`,
+      maxAttempts: 3,
+    });
     fake.done();
   });
 

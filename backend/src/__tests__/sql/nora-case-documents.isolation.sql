@@ -153,6 +153,24 @@ select pg_temp.expect(
    where title = 'Petition'),
   'the read path carries the file facts a grid needs');
 
+-- 3b. A case-number check is read beside its document, never past it. ------
+insert into public.nora_case_document_checks (case_document_id, case_number_status, case_number_found, engine)
+values
+  ((select v from t where k = 'f_petition'), 'matched', null, 'text_layer'),
+  ((select v from t where k = 'f_notes'), 'corrected', '20243C000051', 'paddleocr');
+select pg_temp.expect(
+  (select count(*) = 2
+   from public.nora_case_document_checks_for((select v from t where k = 'case'), '00000000-0000-4000-8000-0000000000f1')),
+  'the filing side reads the checks on its own and shared documents');
+select pg_temp.expect(
+  (select array_agg(case_document_id) = array[(select v from t where k = 'f_petition')]
+   from public.nora_case_document_checks_for((select v from t where k = 'case'), '00000000-0000-4000-8000-0000000000a1')),
+  'the other side reads the check on the shared document only');
+select pg_temp.expect(
+  (select count(*) = 0
+   from public.nora_case_document_checks_for((select v from t where k = 'case'), '00000000-0000-4000-8000-0000000000c1')),
+  'an outsider reads no checks');
+
 -- 4. The filed bytes are fixed. ----------------------------------------------
 select pg_temp.expect_error(format(
   $q$update public.document_versions set storage_path = 'elsewhere' where document_id = %L$q$,
@@ -252,6 +270,13 @@ select pg_temp.expect_error(format(
   $q$select * from public.nora_case_documents_for(%L, '00000000-0000-4000-8000-0000000000f1')$q$,
   :'case_id'),
   '42501', 'a browser session cannot call the read path');
+select pg_temp.expect_error(
+  $q$select * from public.nora_case_document_checks$q$,
+  '42501', 'a browser session cannot read the checks');
+select pg_temp.expect_error(format(
+  $q$select * from public.nora_case_document_checks_for(%L, '00000000-0000-4000-8000-0000000000f1')$q$,
+  :'case_id'),
+  '42501', 'a browser session cannot call the checks reader');
 reset role;
 
 select 'nora-case-documents.isolation: ok';
