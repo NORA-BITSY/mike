@@ -1,11 +1,10 @@
 # Phase 2: orders, requirements and the six stages
 
-Status: **design for review, nothing built.** This page proposes the schema,
-rules, API and migration for phase 2 of the NORA shared case workspace. It
-builds on the phase 0 `cases` module described in [`cases.md`](cases.md) and
-changes none of its rules. Open questions for the product owner are at the
-end; the design takes a default for each so that work can start, and says
-which default it took.
+Status: **built 2026-12-10** on branch `feat/nora-case-requirements`
+(migration `20261210_03_nora_case_requirements.sql`). The product owner asked
+for the recommended answer to every open question; the decisions are listed
+at the end. Where the build differs from the design below, the section
+"As built" says how and why, and wins.
 
 ## What phase 2 has to prove
 
@@ -346,7 +345,88 @@ facade, as `docs/backend-architecture.md` asks.
 - Audit-log rows. Phase 0 also does not write `audit_events`; both should be
   added together (open question 7).
 
-## Open questions for the product owner
+## As built (2026-12-10)
+
+The design held. These are the places where building it changed a detail:
+
+1. **The 'required' stage has no claims.** It is the standing of the
+   requirement's current terms: entered or agreed reads as confirmed,
+   contested as disputed, proposed as claimed. A second "required: met"
+   claim would have been a confirmation of a confirmation. Claims exist for
+   the other five stages only.
+2. **No mutable pointer to the current terms.** A link table,
+   `nora_case_requirement_terms`, records every terms entry of a
+   requirement; the current terms are the linked entry that nothing
+   supersedes. Every phase 2 table is now write-once with no exception.
+3. **The generic entry route cannot fake phase 2 rows.** A deferred
+   constraint trigger checks at commit that an `order_version` or
+   `stage_claim` entry has its structure row, and that an entry superseding
+   a requirement's terms is itself linked as terms. A before-insert trigger
+   keeps supersession within a kind and refuses to supersede an order
+   version at all: a wrong version is withdrawn and recorded again.
+4. **Derivation is in TypeScript, in one pure module.** `cases.board.ts`
+   computes standing, the operative version, clause continuity, stage state
+   and progress from rows the reader-scoped SQL functions return. Nothing is
+   stored, as designed; putting the arithmetic in a pure module made it
+   testable case by case (`cases.board.test.ts`). Who sees what is still
+   decided only in SQL.
+5. **Requirement status follows the clause, not the version.** A
+   requirement stays in force when its clause is carried unchanged or
+   changed into the operative version (`clause_changed` marks the latter),
+   becomes `removed_by_order` when the operative version drops the clause,
+   and is `pending_order` while its order has no operative version or its
+   clause sits on a revision that is not in force.
+6. **Every foreign key cascades.** Deleting a case has to remove versions,
+   clauses, requirements and the entries they point at in whatever order
+   Postgres chooses. The write-once guards refuse every delete while the
+   case exists, so a cascade can only start from a deleted case.
+7. **Audit rows are written.** Phase 0 hardening added `audit_events` rows
+   for case actions; phase 2 adds `case.order.recorded`,
+   `case.order.revised`, `case.requirement.recorded`,
+   `case.requirement.revised` and `case.stage.claimed`, with identifiers and
+   enumerated values only.
+8. **Routes.** As outlined, except that requirements are read through
+   `GET /cases/:caseId/board` only; there is no separate list route.
+9. **UI.** The case page has an "Orders and requirements" section: orders
+   with each version's standing and clause diff, a table of requirements by
+   stage, a detail panel with the terms and every claim, confirm and dispute
+   on another side's statements, and forms to record an order (pasted
+   conditions are split into numbered clauses), add a requirement from a
+   clause, and claim a stage. New statements default to "My side only".
+
+## Decisions (2026-12-10)
+
+The product owner asked for the recommended answer to each question. All
+are built as stated and can be revisited.
+
+1. **An order is in force without a court member only by agreement.** Court
+   side wrote or confirmed it: entered. No court side has members and every
+   other side has confirmed it with no live dispute: agreed. A filed copy of
+   the signed order is shown as evidence but does not by itself make a
+   version operative, because what the order *says* is the thing sides may
+   dispute.
+2. **Stages need not happen in order.** Out-of-order progress is recorded
+   and reported as `gaps`; phase 3 turns gaps into flags.
+3. **Requirements outside an order are allowed** with basis `case_plan`,
+   `statute`, `agreement` or `other`, and count the same on the board.
+   Scoring (phase 6) can weigh them separately by basis.
+4. **Silence is never consent.** An unanswered claim stays `claimed`;
+   phase 3 will raise a "pending response" flag after a set number of days.
+5. **Recurring requirements are occurrences** of one requirement (a date or
+   period key on each claim), each with its own five claimed stages. Phase 4
+   may add visit and test records that roll up into these claims.
+6. **Agency duties use the same six stages.** For a duty the order places on
+   the agency, `communicated` usually reads "the order itself told them".
+7. **Audit log: yes,** for every phase 2 write (see "As built", item 7).
+8. **Private drafts are visible to the drafting side only,** as for every
+   private entry. An attorney-only area narrower than the client's side
+   needs a new visibility value and is left for the privilege review the
+   blueprint already calls for before shared use.
+
+## Open questions (resolved)
+
+The questions below are kept as they were asked; the answers are in
+"Decisions" above.
 
 Each has a default the design already takes.
 
