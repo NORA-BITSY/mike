@@ -191,19 +191,16 @@ contract between them:
 | 3 | `change` actions as confirmation cards (facts, responses, proposals, document type, order status events, orders, requirements, stage claims, requests, receipts, flags, track entries, withdraw) | 3 to 4 days | phase 2 |
 | 4 | `send` actions (upload, Dropbox import, docket load, report sign-off, exports, invitations) with audience on the card and typed confirmation for sign-off and export; a red-team set on a made-up two-side case checking no cross-side leakage | 3 days | phase 3 |
 
-## Decisions for Pat
+## Decisions (Pat took the recommended choice on all five, 2026-12-11)
 
-1. **Who sees a case conversation.** Recommended: only the person who had
-   it. Alternative: everyone on their side.
-2. **Daily limits.** Recommended: 40 turns per person and $5 a day for the
-   whole deployment during the alpha.
-3. **Default model for the assistant.** Recommended: NORA Quick, with NORA
-   Drafting only for drafts.
-4. **Signing and exporting through the assistant.** Recommended: allowed,
-   but only with a typed confirmation. Alternative: the assistant only opens
-   the right screen with the form filled in.
-5. **Keeping conversations.** Recommended: until the person leaves the case
-   or deletes it, with a "clear" button. Alternative: 30 days.
+1. **Who sees a case conversation:** only the person who had it.
+2. **Daily limits:** 40 turns per person and $5 a day for the whole
+   deployment during the alpha.
+3. **Default model:** NORA Quick; NORA Drafting only for drafts.
+4. **Signing and exporting through the assistant:** allowed, but only with
+   a typed confirmation.
+5. **Keeping conversations:** until the person leaves the case or clears
+   them, with a "clear" button.
 
 ## Turning phase 1 on
 
