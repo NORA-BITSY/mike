@@ -55,8 +55,10 @@ vi.mock("@/app/hooks/useModelRouterSelections", () => ({
     useModelRouterSelections: () => ({}),
 }));
 vi.mock("@/app/hooks/useOllamaModels", () => ({ useOllamaModels: () => [] }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("@/app/contexts/UserProfileContext", () => ({

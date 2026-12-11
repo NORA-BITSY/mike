@@ -552,7 +552,9 @@ export type NoModelsReason =
   | "providers-disabled"
   | "org-api-keys"
   | "org-router-models"
-  | "org-providers-disabled";
+  | "org-providers-disabled"
+  // NORA manages the models and none of them can run right now.
+  | "managed-unavailable";
 
 /**
  * Why the model list is empty, so the warning can point at the fix:
@@ -602,6 +604,8 @@ export function noModelsReason(
 }
 
 export const NO_MODELS_MESSAGES: Record<NoModelsReason, string> = {
+  "managed-unavailable":
+    "NORA's models are not available right now. Please try again in a few minutes, or contact support if this continues.",
   "router-models":
     "Your router is connected, but it has no saved models. Open your provider in API Keys and add a model under Model Selections.",
   "providers-disabled":

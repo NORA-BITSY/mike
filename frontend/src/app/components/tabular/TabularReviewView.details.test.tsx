@@ -56,8 +56,10 @@ vi.mock("@/app/contexts/UserProfileContext", () => ({
 vi.mock("@/app/contexts/SidebarContext", () => ({
     useSidebar: () => ({ setSidebarOpen: vi.fn() }),
 }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 vi.mock("../assistant/ModelToggle", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../assistant/ModelToggle")>()),

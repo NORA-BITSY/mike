@@ -19,6 +19,7 @@ import {
 import {
     listOllamaModels,
     listConfiguredModels,
+    managedModelsEnabled,
     listOpenCodeGoModels,
     listOpenRouterModels,
     listVercelModels,
@@ -100,7 +101,7 @@ modelsRouter.get("/ollama", requireAuth, asyncRoute(async (_req, res) => {
 modelsRouter.get("/configured", requireAuth, asyncRoute(async (_req, res) => {
     const userId = res.locals.userId as string;
     const models = await listConfiguredModels(createServerSupabase(), userId);
-    res.json({ models });
+    res.json({ models, managed: managedModelsEnabled() });
 }));
 
 // GET /models/openrouter

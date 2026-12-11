@@ -92,8 +92,10 @@ vi.mock("@/app/contexts/WorkspaceContext", async () => ({
 vi.mock("@/app/hooks/useOllamaModels", () => ({
     useOllamaModels: () => [],
 }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("next/navigation", () => ({

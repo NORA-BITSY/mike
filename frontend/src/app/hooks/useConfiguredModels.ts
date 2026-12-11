@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import {
-    getConfiguredModels,
+    getConfiguredCatalog,
     type ConfiguredModelOption,
 } from "@/app/lib/mikeApi";
+import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 // Deployment configuration is shared by every picker. Keep one request and
 // notify all mounted consumers when it resolves, just like Ollama discovery.
 let cache: ConfiguredModelOption[] | null = null;
+/** Whether the last loaded catalog said NORA manages the models. */
+let managedCache = false;
 /** When `cache` was filled; a mount older than the freshness window revalidates. */
 let loadedAt = 0;
 let inflight: Promise<ConfiguredModelOption[]> | null = null;
@@ -30,10 +33,11 @@ function load(force = false): Promise<ConfiguredModelOption[]> {
     if (cache) return Promise.resolve(cache);
     if (!inflight) {
         const requestGeneration = generation;
-        const request: Promise<ConfiguredModelOption[]> = getConfiguredModels()
-            .then((models) => {
+        const request: Promise<ConfiguredModelOption[]> = getConfiguredCatalog()
+            .then(({ models, managed }) => {
                 if (requestGeneration !== generation) return models;
                 cache = models;
+                managedCache = managed;
                 loadedAt = Date.now();
                 listeners.forEach((listener) => listener());
                 return models;
@@ -87,4 +91,14 @@ export function useConfiguredModels(): ConfiguredModelOption[] {
     }, []);
 
     return models;
+}
+
+/**
+ * Whether NORA manages this deployment's models: people pick among NORA's
+ * functional models and are never asked for provider keys. True when the
+ * backend says so, or when the build sets NEXT_PUBLIC_MANAGED_ROUTING.
+ */
+export function useManagedModels(): boolean {
+    useConfiguredModels();
+    return isManagedRoutingEnabled() || managedCache;
 }

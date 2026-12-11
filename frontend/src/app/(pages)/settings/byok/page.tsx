@@ -8,6 +8,7 @@ import {
     providerKeysHref,
     useWorkspaceSettingsScope,
 } from "@/app/hooks/useWorkspaceSettingsScope";
+import { useManagedModels } from "@/app/hooks/useConfiguredModels";
 import { WorkspaceScopePending } from "@/app/components/settings/WorkspaceScopePending";
 
 /**
@@ -18,6 +19,7 @@ import { WorkspaceScopePending } from "@/app/components/settings/WorkspaceScopeP
  */
 export default function ByokPage() {
     const scope = useWorkspaceSettingsScope();
+    const managed = useManagedModels();
     const router = useRouter();
     const organizationHref =
         scope.kind === "organization" ? providerKeysHref(scope) : null;
@@ -26,6 +28,13 @@ export default function ByokPage() {
         if (organizationHref) router.replace(organizationHref);
     }, [organizationHref, router]);
 
+    if (managed)
+        return (
+            <p className="text-sm text-muted-foreground">
+                NORA provides its models for you, so there are no API keys to
+                add. Choose a NORA model in the chat model picker.
+            </p>
+        );
     if (scope.kind === "personal") return <PersonalProviderKeys />;
     if (scope.kind === "managed")
         return (

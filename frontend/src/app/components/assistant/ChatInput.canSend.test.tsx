@@ -23,8 +23,10 @@ vi.mock("@/app/lib/mikeApi", () => ({
 vi.mock("@/app/contexts/UserProfileContext", () => ({
     useUserProfile: vi.fn(),
 }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("@/app/lib/modelAvailability", () => ({

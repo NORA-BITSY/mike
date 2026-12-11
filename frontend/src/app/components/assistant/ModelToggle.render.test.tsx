@@ -19,8 +19,10 @@ const { configuredModels, workspace } = vi.hoisted(() => ({
 vi.mock("@/app/hooks/useOllamaModels", () => ({
     useOllamaModels: () => [],
 }));
+let managedModelsMode = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => configuredModels,
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("@/app/contexts/WorkspaceContext", () => ({
@@ -273,6 +275,35 @@ describe("ModelToggle availability states", () => {
             screen.getByRole("button", { name: "Choose model" }),
         );
         expect(screen.getByText("Configured")).toBeInTheDocument();
+    });
+
+    it("offers only NORA's models, and starts on the first, when NORA manages them", async () => {
+        managedModelsMode = true;
+        try {
+            configuredModels.push({
+                id: "nora-drafting",
+                label: "NORA Drafting",
+                group: "NORA",
+                location: "cloud",
+                source: "Configured",
+            });
+            const onChange = vi.fn();
+            render(
+                <ModelToggle
+                    value=""
+                    onChange={onChange}
+                    apiKeys={keys({ claude: true })}
+                />,
+            );
+            expect(onChange).toHaveBeenCalledWith("nora-drafting");
+            await userEvent.click(
+                screen.getByRole("button", { name: "Choose model" }),
+            );
+            expect(screen.getByText("NORA Drafting")).toBeInTheDocument();
+            expect(screen.queryByText(/Opus|Sonnet|GPT/)).not.toBeInTheDocument();
+        } finally {
+            managedModelsMode = false;
+        }
     });
 
     it("renders a neutral disabled trigger while keys are loading", () => {

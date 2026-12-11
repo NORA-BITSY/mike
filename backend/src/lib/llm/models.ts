@@ -1,4 +1,5 @@
 import { getConfiguredModel } from "./registry";
+import { isManagedModel, primaryMember } from "./managed";
 import { REASONING_LEVELS, type Provider, type ReasoningLevel } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -52,6 +53,8 @@ const ALWAYS_REASONING_LEVELS: readonly ReasoningLevel[] =
 export function reasoningLevelsForModel(
     model: string,
 ): readonly ReasoningLevel[] {
+    const member = primaryMember(model);
+    if (member) return reasoningLevelsForModel(member);
     const catalogId = model.startsWith("bedrock/")
         ? // Bedrock names Claude "anthropic.claude-…", optionally behind a
           // cross-region inference-profile prefix ("us.", "us-gov.") or at
@@ -181,6 +184,9 @@ export function disownsReplayedToolRecord(model: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function providerForModel(model: string): Provider {
+    // A NORA managed model runs on its first runnable chain member.
+    const member = primaryMember(model);
+    if (member) return providerForModel(member);
     // Deployment-declared models win over the prefix rules so an operator can
     // name a self-hosted endpoint whatever they like.
     const configured = getConfiguredModel(model);
@@ -332,6 +338,7 @@ export function resolveModel(
     id: string | null | undefined,
     fallback: string,
 ): string {
+    if (id && isManagedModel(id)) return id;
     const canonical =
         id && getConfiguredModel(id)
             ? id

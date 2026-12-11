@@ -1190,7 +1190,10 @@ export interface OllamaModelOption {
 export interface ConfiguredModelOption {
     id: string;
     label: string;
-    group: "Configured";
+    /** "NORA" for NORA's managed models, "Configured" for declared endpoints. */
+    group: "Configured" | "NORA";
+    /** NORA managed models only: what the model is for. */
+    description?: string;
     location: "cloud" | "local";
     source: "Configured";
 }
@@ -1214,10 +1217,22 @@ export async function getOllamaModels(): Promise<OllamaModelOption[]> {
 }
 
 export async function getConfiguredModels(): Promise<ConfiguredModelOption[]> {
-    const { models } = await apiRequest<{ models: ConfiguredModelOption[] }>(
-        "settings.keys", "/models/configured",
-    );
-    return models;
+    return (await getConfiguredCatalog()).models;
+}
+
+/**
+ * The deployment's models, and whether NORA manages them (`managed`): then
+ * people choose only among NORA's models and never enter provider keys.
+ */
+export async function getConfiguredCatalog(): Promise<{
+    models: ConfiguredModelOption[];
+    managed: boolean;
+}> {
+    const { models, managed } = await apiRequest<{
+        models: ConfiguredModelOption[];
+        managed?: boolean;
+    }>("settings.keys", "/models/configured");
+    return { models, managed: managed === true };
 }
 
 /**
