@@ -267,16 +267,23 @@ services:
   # on here in compose, never in code, and without Redis configured the
   # backend falls back to its Postgres-backed queue automatically.
   # AOF persistence is on so queued jobs survive a Redis restart.
+  # The server is Valkey (BSD-3-Clause), the Linux Foundation fork of Redis
+  # 7.2: Redis 7.4 and later are RSALv2/SSPL (8.x adds AGPLv3), and
+  # `redis:7-alpine` now pulls 7.4+. Valkey speaks the same protocol, so
+  # BullMQ, ioredis and REDIS_URL are unchanged; the service keeps the name
+  # `redis` for that reason. Its data lives in a new volume because Valkey
+  # cannot load files written by Redis 7.4+; nothing is lost, since db_jobs
+  # in Postgres is the durable record and its poller redelivers.
   redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+    image: valkey/valkey:9-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
     ports:
       # Loopback only — debugging convenience, never internet-reachable.
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
-      - redis_data:/data
+      - valkey_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -491,7 +498,7 @@ volumes:
   db_data:
   storage_data:
   storage_cors:
-  redis_data:
+  valkey_data:
 
 secrets:
   SENTRY_AUTH_TOKEN:
