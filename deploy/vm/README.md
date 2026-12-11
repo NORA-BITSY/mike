@@ -36,7 +36,7 @@ cd /srv/nora/mike
 bash deploy/vm/backup.sh                       # 1. back up first
 docker tag nora-local/mike-backend:dev nora-local/mike-backend:rollback
 docker tag nora-local/mike-frontend:dev nora-local/mike-frontend:rollback
-git fetch && git merge --ff-only origin/<deployed branch>   # 2. update
+git fetch && git merge --ff-only origin/main   # 2. update
 docker compose build backend frontend          # 3. build (~9 min)
 docker compose up -d frontend                  # 4. start; db-init applies pending migrations
 bash deploy/vm/smoke-api.sh                    # 5. smoke

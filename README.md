@@ -36,7 +36,7 @@ for how branches and pull requests work here.
 - [Jurisdiction packs](docs/jurisdiction-packs.md) and the [pack editor](docs/jurisdiction-pack-editor.md)
 - [Deploying on the VM](deploy/vm/README.md)
 - [Marketing site](website/README.md)
-- [Branch cleanup and the merge into `main`](docs/nora-branch-cleanup.md)
+- [Branches: `main` and the cleanup](docs/nora-branch-cleanup.md)
 
 Real case files, backups and keys never go in this repository: tests and
 fixtures use made-up cases only.

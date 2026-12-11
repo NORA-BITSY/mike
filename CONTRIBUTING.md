@@ -22,9 +22,6 @@ This repository is NORA Foundation's one canonical monorepo (see the
 - Upstream Mike changes come in through a merge from
   `open-legal-products/mike`, in their own PR.
 
-Until the switch described in [docs/nora-branch-cleanup.md](docs/nora-branch-cleanup.md)
-happens, NORA work still targets the integration branch `feat/nora-case-parties`.
-
 ## Upstream Mike guidelines
 
 Thanks for helping improve Mike. Please keep contributions small, focused, and easy to review.

@@ -18,8 +18,9 @@ decisions taken or still open.
 - [Case types](nora-case-types.md)
 - [Case search](nora-case-search.md) and [case enrichment](nora-case-enrichment.md)
 - [Timeline and proof report](nora-case-timeline-proof.md)
+- [Court record status](nora-record-status.md), [records requests](nora-request-gaps.md) and [ingestion hygiene](nora-ingest-hygiene.md)
 - [Managed models](nora-managed-models.md) and [usage billing design](nora-usage-billing.md)
-- [Branch cleanup and the merge into main](nora-branch-cleanup.md)
+- [Branches: main and the cleanup](nora-branch-cleanup.md)
 - [Deploying on the VM](../deploy/vm/README.md) and the [marketing site](../website/README.md)
 
 These stay at the top of `docs/` because merged migrations point at them by
