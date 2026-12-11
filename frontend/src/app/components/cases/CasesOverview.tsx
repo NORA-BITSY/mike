@@ -325,7 +325,7 @@ export function NewCaseForm({
                         id="case-title"
                         value={title}
                         onChange={(event) => setTitle(event.target.value)}
-                        placeholder="In re A.B."
+                        placeholder="Smith v. Jones"
                         maxLength={200}
                         required
                     />
@@ -388,7 +388,7 @@ export function NewCaseForm({
                             id="case-side-label"
                             value={sideLabel}
                             onChange={(event) => setSideLabel(event.target.value)}
-                            placeholder="Father"
+                            placeholder="Tenant, plaintiff, parent…"
                             maxLength={80}
                             required
                         />

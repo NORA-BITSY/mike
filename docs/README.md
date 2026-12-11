@@ -1,5 +1,14 @@
 # Documentation
 
+## NORA One
+
+- [Product scope](nora-product-scope.md) — NORA One is a litigation
+  workbench for self-represented litigants in every practice area; CHIPS is
+  one use case. Read before designing or naming anything.
+- [Cases](cases.md) — the shared, two-sided case record at the core
+- [Case types](nora-case-types.md), [jurisdiction packs](jurisdiction-packs.md)
+  and [managed models](nora-managed-models.md)
+
 ## Run and deploy Mike
 
 - [Local development](local-development.md) — Docker Compose, local services,

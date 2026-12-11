@@ -43,7 +43,7 @@ A case has a **case type**, chosen when it is opened and never changed
 | `housing_eviction` | Housing or eviction | `us-wi-eviction` 0.1.0 (draft, unverified) |
 | `school_accommodations` | School accommodations | none yet |
 | `public_benefits` | Public benefits | none yet |
-| `general_civil` | Other civil matter | none (generic workspace only) |
+| `general_civil` | Civil matter (contract, injury, consumer, other) | none (generic workspace only) |
 
 The first candidates follow the sample matters of the earlier NORA Foundation
 v2 build (housing, Section 504 school accommodations, benefits).

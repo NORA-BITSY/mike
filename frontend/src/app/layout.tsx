@@ -6,9 +6,9 @@ import { Providers } from "@/app/components/providers";
 
 export const metadata: Metadata = {
     metadataBase: new URL("https://one.norafoundation.io"),
-    title: "NORA One — Legal AI Research Workbench",
+    title: "NORA One — Litigation workbench for self-represented litigants",
     description:
-        "Educational and self-help legal research, document analysis, and drafting workbench.",
+        "A self-help workbench for people representing themselves in any kind of case: organize evidence, understand the record, research the law and prepare filings.",
     icons: {
         icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     },
@@ -16,9 +16,9 @@ export const metadata: Metadata = {
         type: "website",
         url: "https://one.norafoundation.io",
         siteName: "NORA One",
-        title: "NORA One — Legal AI Research Workbench",
+        title: "NORA One — Litigation workbench for self-represented litigants",
         description:
-            "Educational and self-help legal research, document analysis, and drafting workbench.",
+            "A self-help workbench for people representing themselves in any kind of case: organize evidence, understand the record, research the law and prepare filings.",
         images: [
             {
                 url: "/opengraph-image",
@@ -30,9 +30,9 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: "summary_large_image",
-        title: "NORA One — Legal AI Research Workbench",
+        title: "NORA One — Litigation workbench for self-represented litigants",
         description:
-            "Educational and self-help legal research, document analysis, and drafting workbench.",
+            "A self-help workbench for people representing themselves in any kind of case: organize evidence, understand the record, research the law and prepare filings.",
         images: ["/opengraph-image"],
     },
 };

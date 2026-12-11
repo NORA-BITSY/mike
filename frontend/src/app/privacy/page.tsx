@@ -15,11 +15,11 @@ import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkben
 export const metadata: Metadata = {
     title: "Privacy policy — NORA One",
     description:
-        "How NORA One handles the people, case records and documents in a shared child-welfare case workspace.",
+        "How NORA One handles the people, case records and documents in its shared case workspace.",
     alternates: { canonical: "/privacy" },
 };
 
-const PRIVACY_LAST_UPDATED = "December 10, 2026";
+const PRIVACY_LAST_UPDATED = "December 11, 2026";
 
 const PRIVACY_EMAIL = "privacy@norafoundation.io";
 
@@ -74,9 +74,12 @@ export default function PrivacyPage() {
                     </header>
 
                     <p>
-                        NORA One is a shared workspace for child-welfare cases.
-                        Parents, agencies, attorneys, advocates and courts can
-                        work from one case record, and each of them also has a
+                        NORA One is a workspace for people handling a legal
+                        matter themselves, in any kind of case: a contract or
+                        consumer dispute, an eviction, a family or child-welfare
+                        case, a benefits appeal and others. The people in a case
+                        (parties, attorneys, advocates, agencies and courts) can
+                        work from one case record, and each side also has a
                         private space the others cannot see. This page explains,
                         in plain language, what NORA One keeps about you, who can
                         see it, and what you can do about it.
@@ -137,8 +140,8 @@ export default function PrivacyPage() {
                             </li>
                         </ul>
                         <p>
-                            Case records are often about children and families,
-                            so they can include sensitive information about people
+                            Case records are often about health, money, housing,
+                            children and families, so they can include sensitive information about people
                             who do not have an account. Please file only what the
                             case needs.
                         </p>
@@ -163,8 +166,10 @@ export default function PrivacyPage() {
                         </ul>
                         <p>
                             A person can be on only one side of a case. Two
-                            parents are two separate sides, so one parent&apos;s
-                            private material is not visible to the other. Once a
+                            parties can be two separate sides even when they are
+                            not opponents (two parents, or two tenants), so one
+                            side&apos;s private material is not visible to the
+                            other. Once a
                             side has members, only that side&apos;s own admins can
                             add people to it, and nobody is added to a case
                             without accepting an invitation sent to a confirmed

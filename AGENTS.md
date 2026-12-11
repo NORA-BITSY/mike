@@ -15,6 +15,15 @@ The repository requires Node.js 22.19 or newer and contains three applications:
 
 The root `e2e/` directory contains the web application's Playwright tests.
 
+## NORA One product scope
+
+NORA One is a general-purpose litigation workbench for self-represented
+litigants across all practice areas and jurisdictions. Do not brand, name,
+describe or constrain new work as CHIPS-, child-welfare- or family-specific:
+build on the universal case core and put case-type specifics in jurisdiction
+packs or practice-area modules. Users never supply model API keys; providers
+stay behind the managed model layer. See `docs/nora-product-scope.md`.
+
 ## UI and Design
 
 Read `docs/design-system.md` before making a non-trivial UI change. It is the
