@@ -50,6 +50,8 @@
 //   GET    /cases/:caseId/report                       the sealed shared-record report and its sign-offs (?as_of=)
 //   POST   /cases/:caseId/report/signoffs              sign the report as of a date, by its digest
 //   GET    /cases/:caseId/export                       download the report (?format=csv) or the sealed record (json)
+//   GET    /cases/:caseId/timeline                     dated statements, filings and orders, with the reader's drafts
+//   POST   /cases/:caseId/safety-check                 safety flags for a draft; nothing stored
 
 import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
@@ -61,6 +63,7 @@ import { pipeToResponse } from "../../lib/pipeToResponse";
 import { buildContentDisposition, createFileReadStream, headFile } from "../../lib/storage";
 import { contentTypeForDocumentType } from "../../lib/documentTypes";
 import { exportCaseRecord, getCaseReport, getCaseScores, signCaseReport } from "./cases.report";
+import { checkCaseSafety, getCaseTimeline } from "./cases.proof";
 import {
   acceptCaseInvitation,
   adoptCaseProposal,
@@ -791,6 +794,35 @@ casesRouter.get(
     res.setHeader("Content-Disposition", buildContentDisposition("attachment", result.data.filename));
     res.setHeader("Cache-Control", "no-store");
     res.send(result.data.body);
+  }),
+);
+
+// --- Phase D: timeline and safety flags (docs/nora-case-timeline-proof.md) ---
+
+casesRouter.get(
+  "/:caseId/timeline",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseTimeline(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/safety-check",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await checkCaseSafety(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
   }),
 );
 

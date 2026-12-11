@@ -10,7 +10,11 @@ import {
     signCaseReport,
     withdrawCaseEntry,
     MikeApiError,
+    type CaseCitation,
     type CaseExportFormat,
+    type CaseProofLine,
+    type CaseProofReason,
+    type CaseSafetyCategory,
     type CaseReport as CaseReportData,
     type CaseReportStageState,
     type CaseReportView,
@@ -92,6 +96,80 @@ function Table({ label: tableLabel, head, children }: { label: string; head: str
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
+export const PROOF_REASON_LABELS: Record<CaseProofReason, string> = {
+    no_document_cited: "No document cited",
+    no_page_cited: "No page given",
+    cited_document_not_available: "Cited document not shared or withdrawn",
+    page_beyond_document: "Page past the end of the document",
+    disputed: "Disputed by another side",
+};
+
+export const SAFETY_CATEGORY_LABELS: Record<CaseSafetyCategory, string> = {
+    threat_or_harassment: "May read as a threat",
+    no_contact_order: "Mentions a no-contact or protective order",
+    self_incrimination: "May describe the writer's own conduct",
+    unsupported_accusation: "Accusation with no page cited",
+    accusation_wording: "Accusing words",
+    legal_conclusion: "Legal conclusion",
+    overclaim_from_absence: "Says more than a missing record shows",
+    money_and_child_contact: "Links money with contact with a child",
+    confidential_detail: "May hold confidential details",
+};
+
+function citationText(c: CaseCitation): string {
+    const title = c.title ?? "A document this report cannot show";
+    return c.page === null ? title : `${title}, p. ${c.page}`;
+}
+
+function ProofTable({
+    label: tableLabel,
+    lines,
+    sideLabel,
+    supported,
+}: {
+    label: string;
+    lines: CaseProofLine[];
+    sideLabel: (id: string) => string;
+    supported: boolean;
+}) {
+    return (
+        <Table label={tableLabel} head={["Date", "Statement", "Side", supported ? "Pages" : "Why not yet", "Safety"]}>
+            {lines.map((line) => (
+                <tr key={line.entry_id}>
+                    <td className={cn(TD_CLASS, "whitespace-nowrap")}>{line.on ?? "No date"}</td>
+                    <td className={TD_CLASS}>{line.text}</td>
+                    <td className={TD_CLASS}>{sideLabel(line.side_id)}</td>
+                    <td className={TD_CLASS}>
+                        {supported
+                            ? line.citations.filter((c) => c.usable).map(citationText).join("; ")
+                            : line.reasons
+                                  .map((r) =>
+                                      r === "disputed" && line.disputed_by.length > 0
+                                          ? `Disputed by ${line.disputed_by.map(sideLabel).join(", ")}`
+                                          : PROOF_REASON_LABELS[r],
+                                  )
+                                  .join("; ")}
+                    </td>
+                    <td className={TD_CLASS}>
+                        {line.safety.length === 0 ? (
+                            "None"
+                        ) : (
+                            <ul className="space-y-1">
+                                {line.safety.map((flag) => (
+                                    <li key={flag.category} title={flag.note}>
+                                        {SAFETY_CATEGORY_LABELS[flag.category]}
+                                        {flag.severity === "medium" ? "" : ` (${flag.severity})`}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </td>
+                </tr>
+            ))}
+        </Table>
+    );
+}
+
 /** The report body: everything but the sign-off block and the controls. */
 export function ReportBody({ report }: { report: CaseReportData }) {
     const flags = [...report.flags].sort((a, b) =>
@@ -99,6 +177,8 @@ export function ReportBody({ report }: { report: CaseReportData }) {
     );
     const { visitation, permanency, barriers, assistance, communications } = report.tracks;
     const totals = Object.entries(visitation.totals);
+    const sideLabels = new Map(report.sides.map((side) => [side.id, side.label]));
+    const sideLabel = (id: string) => sideLabels.get(id) ?? "Another side";
     return (
         <>
             <Section id="report-sides" title="Sides">
@@ -312,6 +392,53 @@ export function ReportBody({ report }: { report: CaseReportData }) {
                         {communications.replied} replied.
                     </p>
                 </div>
+            </Section>
+
+            <Section id="report-timeline" title="Timeline" pageBreak>
+                <p className={MUTED_TEXT_CLASS}>{report.timeline.limit}</p>
+                {report.timeline.events.length === 0 ? (
+                    <Empty>No dated shared statements, filings or orders are on record.</Empty>
+                ) : (
+                    <Table label="Timeline" head={["Date", "What", "Side", "Pages cited"]}>
+                        {report.timeline.events.map((event) => (
+                            <tr key={event.key}>
+                                <td className={cn(TD_CLASS, "whitespace-nowrap")}>{event.on}</td>
+                                <td className={TD_CLASS}>
+                                    {event.source === "document" ? `Filed: ${event.title}` : event.title}
+                                </td>
+                                <td className={TD_CLASS}>{sideLabel(event.side_id)}</td>
+                                <td className={TD_CLASS}>
+                                    {event.citations.length === 0 ? "None" : event.citations.map(citationText).join("; ")}
+                                </td>
+                            </tr>
+                        ))}
+                    </Table>
+                )}
+                {report.timeline.undated.length > 0 ? (
+                    <p className={MUTED_TEXT_CLASS}>
+                        {report.timeline.undated.length === 1
+                            ? "1 shared statement has no date and is not on the timeline."
+                            : `${report.timeline.undated.length} shared statements have no date and are not on the timeline.`}
+                    </p>
+                ) : null}
+            </Section>
+
+            <Section id="report-supported" title="Supported by documents" pageBreak>
+                <p className={MUTED_TEXT_CLASS}>{report.proof.limits.supported}</p>
+                {report.proof.supported.length === 0 ? (
+                    <Empty>No shared statement cites a page of a shared document yet.</Empty>
+                ) : (
+                    <ProofTable label="Supported by documents" lines={report.proof.supported} sideLabel={sideLabel} supported />
+                )}
+            </Section>
+
+            <Section id="report-not-yet-proven" title="Not yet proven">
+                <p className={MUTED_TEXT_CLASS}>{report.proof.limits.not_yet_proven}</p>
+                {report.proof.not_yet_proven.length === 0 ? (
+                    <Empty>Every shared statement cites a page of a shared document and none is disputed.</Empty>
+                ) : (
+                    <ProofTable label="Not yet proven" lines={report.proof.not_yet_proven} sideLabel={sideLabel} supported={false} />
+                )}
             </Section>
 
             <Section id="report-scores" title="Scores" pageBreak>
