@@ -11,8 +11,8 @@ the same report, computed from the shared record, with the same digest for
 every side, and scores whose every count can be traced to the records behind
 it.
 
-The jurisdiction-pack editor, also listed for phase 6 in the blueprint, is not
-in this change.
+The jurisdiction-pack editor, also listed for phase 6 in the blueprint, came
+in a later change: see `docs/jurisdiction-pack-editor.md`.
 
 ## Design rules (unchanged)
 
@@ -120,7 +120,7 @@ each score.
 
 ## Not in phase 6
 
-- The jurisdiction-pack editor.
+- The jurisdiction-pack editor (built afterwards: `docs/jurisdiction-pack-editor.md`).
 - PDF rendering on the server; the report prints from the browser.
 - Redaction before export (Presidio is in the adopt-before-build register).
 - Scoring per occurrence of a recurring requirement.

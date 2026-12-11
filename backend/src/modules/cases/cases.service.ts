@@ -80,6 +80,7 @@ export {
 export {
   FLAG_RESOLUTION_STATES,
   classifyCaseDocument,
+  evaluateCaseWithDraftPack,
   getCaseManifest,
   recordCaseFact,
   recordCaseRequest,
