@@ -16874,6 +16874,660 @@ revoke all on function public.nora_case_memberships(uuid, uuid)
 grant execute on function public.nora_create_case(uuid, text, text, text, text, text, text, text) to service_role;
 grant execute on function public.nora_case_memberships(uuid, uuid) to service_role;
 
+-- ---------------------------------------------------------------------------
+-- NORA court record status (backend/migrations/20261211_08_nora_case_record_status.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA court record status. Design: docs/nora-record-status.md.
+--
+-- A filed case document says nothing, on its own, about what the court did
+-- with it. A proposed order is not an order; a declined proposed order shows
+-- only what was asked for and refused; an appeal does not stay anything.
+-- Each of those steps is now a statement a side makes about a case document:
+-- a `record_event` entry ("this order was entered on 2026-03-02"), with a
+-- write-once structure row naming the document, the event and its dates.
+--
+-- The document's status (proposed, declined, signed, entered, stayed,
+-- vacated, superseded) and whether it is operative are derived from the
+-- events the reader can see, in cases.recordStatus.ts, never stored. The
+-- rules apply to every case type: nothing here reads a jurisdiction pack.
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication', 'report_signoff',
+                    'record_event'));
+
+-- ---------------------------------------------------------------------------
+-- Table
+-- ---------------------------------------------------------------------------
+
+-- One side's statement that a court record step happened to a filed case
+-- document on a given day.
+create table if not exists public.nora_case_record_events (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null
+    references public.nora_cases(id) on delete cascade,
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  entry_id uuid not null
+    references public.nora_case_entries(id) on delete cascade,
+  -- list: record_event (cases.recordStatus.ts RECORD_EVENTS; noraCaseRecordStatus.migration.test.ts keeps them in step)
+  event text not null
+    constraint nora_case_record_events_event_check
+      check (event in ('filed', 'proposed', 'declined', 'signed', 'entered',
+                       'served', 'stayed', 'stay_lifted', 'vacated',
+                       'superseded', 'appealed', 'mandate_issued')),
+  occurred_on date not null,
+  -- Only an entered order may say when its terms take effect.
+  effective_on date,
+  -- The other document the step points at: the order that vacated or
+  -- replaced this one, the stay order, the notice of appeal, the mandate.
+  related_document_id uuid
+    references public.nora_case_documents(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint nora_case_record_events_entry_unique unique (entry_id),
+  constraint nora_case_record_events_effective_only_entered
+    check (effective_on is null or event = 'entered'),
+  constraint nora_case_record_events_not_self
+    check (related_document_id is distinct from case_document_id)
+);
+
+create index if not exists idx_nora_case_record_events_case
+  on public.nora_case_record_events(case_id, case_document_id, occurred_on, created_at, id);
+
+alter table public.nora_case_record_events enable row level security;
+revoke all on public.nora_case_record_events from public, anon, authenticated;
+grant all on public.nora_case_record_events to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Write-once, like every other structure row.
+drop trigger if exists nora_case_record_events_structure_guard on public.nora_case_record_events;
+create trigger nora_case_record_events_structure_guard
+  before update or delete on public.nora_case_record_events
+  for each row execute procedure public.nora_case_structure_guard();
+
+-- A record event row points at a live record_event entry of the same case,
+-- and names documents of that case.
+create or replace function public.nora_case_record_events_entry_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+begin
+  select * into v_entry from public.nora_case_entries where id = new.entry_id;
+  if not found or v_entry.case_id <> new.case_id or v_entry.kind <> 'record_event'
+     or v_entry.withdrawn_at is not null then
+    raise exception 'a record event needs a live record_event entry of the same case'
+      using errcode = '23514';
+  end if;
+  if not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.case_document_id and d.case_id = new.case_id
+  ) then
+    raise exception 'a record event names a document of the same case'
+      using errcode = '23514';
+  end if;
+  if new.related_document_id is not null and not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.related_document_id and d.case_id = new.case_id
+  ) then
+    raise exception 'a record event names a document of the same case'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_record_events_entry_guard on public.nora_case_record_events;
+create trigger nora_case_record_events_entry_guard
+  before insert on public.nora_case_record_events
+  for each row execute procedure public.nora_case_record_events_entry_guard();
+
+-- A record event is corrected only by a record event: neither side of a
+-- supersession may change kind.
+create or replace function public.nora_case_entries_record_event_kind_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior_kind text;
+begin
+  if new.supersedes_id is null then
+    return new;
+  end if;
+  select kind into v_prior_kind
+  from public.nora_case_entries where id = new.supersedes_id;
+  if (new.kind = 'record_event' or v_prior_kind = 'record_event')
+     and v_prior_kind is distinct from new.kind then
+    raise exception 'an entry is superseded by an entry of the same kind'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_record_event_kind_guard on public.nora_case_entries;
+create trigger nora_case_entries_record_event_kind_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_record_event_kind_guard();
+
+-- At commit: a record_event entry has its structure row. This is what stops
+-- the generic entry route from writing one.
+create or replace function public.nora_case_entries_record_event_link_check()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.kind <> 'record_event' then
+    return null;
+  end if;
+  if not exists (select 1 from public.nora_case_entries where id = new.id) then
+    return null;
+  end if;
+  if not exists (
+    select 1 from public.nora_case_record_events where entry_id = new.id
+  ) then
+    raise exception 'a record event entry is written with its event'
+      using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_record_event_link_check on public.nora_case_entries;
+create constraint trigger nora_case_entries_record_event_link_check
+  after insert on public.nora_case_entries
+  deferrable initially deferred
+  for each row execute procedure public.nora_case_entries_record_event_link_check();
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+-- Record that a court record step happened to a filed document. A shared
+-- statement needs shared documents; a correction supersedes the side's
+-- earlier statement about the same document.
+create or replace function public.nora_add_case_record_event(
+  p_case_document_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_event text,
+  p_occurred_on date,
+  p_effective_on date,
+  p_related_document_id uuid,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns table (record_event_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc public.nora_case_documents%rowtype;
+  v_prior public.nora_case_record_events%rowtype;
+  v_entry uuid;
+  v_row uuid;
+begin
+  select * into v_doc from public.nora_case_documents where id = p_case_document_id;
+  if not found then
+    raise exception 'no such document on this case' using errcode = '42501';
+  end if;
+  perform public.nora_case_check_document(v_doc.case_id, p_visibility,
+                                          p_case_document_id, p_user_id);
+  if v_doc.withdrawn_at is not null then
+    raise exception 'the document is withdrawn' using errcode = '55000';
+  end if;
+  if p_related_document_id is not null then
+    perform public.nora_case_check_document(v_doc.case_id, p_visibility,
+                                            p_related_document_id, p_user_id);
+  end if;
+  if p_supersedes_id is not null then
+    select r.* into v_prior from public.nora_case_record_events r
+    where r.entry_id = p_supersedes_id;
+    if not found or v_prior.case_document_id <> p_case_document_id then
+      raise exception 'a record event is corrected for the same document'
+        using errcode = '23514';
+    end if;
+  end if;
+  v_entry := public.nora_add_case_entry(
+    v_doc.case_id, p_user_id, p_visibility, 'record_event',
+    coalesce(p_body, '{}'::jsonb) || jsonb_strip_nulls(jsonb_build_object(
+      'case_document_id', p_case_document_id,
+      'event', p_event,
+      'occurred_on', p_occurred_on,
+      'effective_on', p_effective_on,
+      'related_document_id', p_related_document_id)),
+    p_supersedes_id);
+  insert into public.nora_case_record_events
+    (case_id, case_document_id, entry_id, event, occurred_on, effective_on,
+     related_document_id)
+  values (v_doc.case_id, p_case_document_id, v_entry, p_event, p_occurred_on,
+          p_effective_on, p_related_document_id)
+  returning id into v_row;
+  return query select v_row, v_entry;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Read path
+-- ---------------------------------------------------------------------------
+
+-- Record events whose entry the reader may see, about documents the reader
+-- may see, and pointing only at documents the reader may see. A removed
+-- member reads nothing.
+create or replace function public.nora_case_record_events_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_record_events
+language sql
+stable
+set search_path = public
+as $$
+  select r.* from public.nora_case_record_events r
+  join public.nora_case_entries e on e.id = r.entry_id
+  join public.nora_case_documents d on d.id = r.case_document_id
+  join public.nora_case_members m
+    on m.case_id = r.case_id and m.user_id = p_user_id and m.removed_at is null
+  left join public.nora_case_documents rd on rd.id = r.related_document_id
+  where r.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+    and (d.visibility = 'shared' or d.side_id = m.side_id)
+    and (rd.id is null or rd.visibility = 'shared' or rd.side_id = m.side_id)
+  order by r.case_document_id, r.occurred_on, r.created_at, r.id;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_record_events_entry_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_record_event_kind_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_record_event_link_check() from public, anon, authenticated;
+revoke all on function public.nora_add_case_record_event(uuid, uuid, text, text, date, date, uuid, jsonb, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_record_events_for(uuid, uuid) from public, anon, authenticated;
+
+grant execute on function public.nora_add_case_record_event(uuid, uuid, text, text, date, date, uuid, jsonb, uuid) to service_role;
+grant execute on function public.nora_case_record_events_for(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA records request gaps (backend/migrations/20261211_09_nora_case_request_gaps.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA shared case workspace: what a records request asked for against what
+-- came back. Design: docs/nora-request-gaps.md.
+--
+-- Phase 3 gave a side a way to record a request to another side ("we asked
+-- the department for the visit logs on ..."), and the manifest shows it as
+-- waiting until that side answers. It did not say what the request asked
+-- for, or what arrived. This migration adds both, as entries like every
+-- other statement on the record:
+--
+--   request           may now list `expected` items: what the request asked
+--                     for, one category each ("visit_logs", "case_notes").
+--                     A side adds or changes items by superseding its own
+--                     request, as before.
+--   request_receipt   "On 2026-02-03 we received, for request R: visit logs
+--                     (document D), case notes (no copy filed)". Any side
+--                     that can see the request may record one; the side
+--                     that answered can record what it sent, the side that
+--                     asked can record what it got. Another side disputes it
+--                     through the phase 0 responses.
+--
+-- The gap between the two is computed on every read
+-- (src/modules/cases/cases.requestGaps.ts) and stored nowhere. It always
+-- carries its limit: a category not seen in what came back does not show
+-- that the record never existed or was withheld.
+--
+-- Requirement fields (authority, control, implementation owner, funding,
+-- completion proof) ride in the requirement terms body that phase 2 already
+-- defines, so they need no change here.
+
+-- ---------------------------------------------------------------------------
+-- Entry kinds
+-- ---------------------------------------------------------------------------
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication', 'report_signoff',
+                    'record_event', 'request_receipt'));
+
+-- ---------------------------------------------------------------------------
+-- Shape and visibility guard (insert only: entries are never edited)
+-- ---------------------------------------------------------------------------
+
+-- Expected items on a request, and the whole of a receipt, are checked here
+-- so the generic entry route cannot write a malformed or leaking one. The
+-- service validates them in full before any query.
+create or replace function public.nora_case_entries_request_gap_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_item jsonb;
+  v_request public.nora_case_entries%rowtype;
+  v_prior public.nora_case_entries%rowtype;
+  v_doc public.nora_case_documents%rowtype;
+  v_doc_id text;
+begin
+  if new.kind = 'request' and new.body ? 'expected' then
+    if jsonb_typeof(new.body->'expected') <> 'array'
+       or jsonb_array_length(new.body->'expected') > 100 then
+      raise exception 'expected items are a list of at most 100'
+        using errcode = '23514';
+    end if;
+    for v_item in select value from jsonb_array_elements(new.body->'expected') loop
+      if jsonb_typeof(v_item) <> 'object'
+         or coalesce(v_item->>'category', '') !~ '^[a-z0-9_]{1,80}$'
+         or char_length(btrim(coalesce(v_item->>'label', ''))) not between 1 and 300 then
+        raise exception 'an expected item has a category and a label'
+          using errcode = '23514';
+      end if;
+    end loop;
+    if (select count(distinct value->>'category')
+        from jsonb_array_elements(new.body->'expected'))
+       <> jsonb_array_length(new.body->'expected') then
+      raise exception 'each expected category is listed once' using errcode = '23514';
+    end if;
+  end if;
+
+  if new.kind = 'request_receipt' then
+    if coalesce(new.body->>'request_entry_id', '') !~ '^[0-9a-f-]{36}$'
+       or coalesce(new.body->>'received_on', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or coalesce(new.body->>'completeness', '') not in ('said_complete', 'said_partial', 'not_said')
+       or jsonb_typeof(coalesce(new.body->'items', 'null'::jsonb)) <> 'array'
+       or jsonb_array_length(new.body->'items') > 200
+       or (new.body ? 'responder_statement'
+           and char_length(coalesce(new.body->>'responder_statement', '')) not between 1 and 2000) then
+      raise exception 'a receipt names its request, the day it came and what came'
+        using errcode = '23514';
+    end if;
+
+    select * into v_request
+    from public.nora_case_entries where id = (new.body->>'request_entry_id')::uuid;
+    if not found or v_request.case_id <> new.case_id or v_request.kind <> 'request' then
+      raise exception 'a receipt answers a request on the same case'
+        using errcode = '23514';
+    end if;
+    -- A private request belongs to its side: only that side may record what
+    -- came back for it, and only privately, or the receipt would show it.
+    if v_request.visibility <> 'shared'
+       and (v_request.side_id <> new.side_id or new.visibility = 'shared') then
+      raise exception 'a private request takes only its own side''s private receipts'
+        using errcode = '23514';
+    end if;
+
+    for v_item in select value from jsonb_array_elements(new.body->'items') loop
+      if jsonb_typeof(v_item) <> 'object'
+         or coalesce(v_item->>'category', '') !~ '^[a-z0-9_]{1,80}$'
+         or (v_item ? 'description'
+             and char_length(coalesce(v_item->>'description', '')) not between 1 and 2000) then
+        raise exception 'a received item has a category' using errcode = '23514';
+      end if;
+      v_doc_id := v_item->>'case_document_id';
+      if v_doc_id is not null then
+        if v_doc_id !~ '^[0-9a-f-]{36}$' then
+          raise exception 'a received item names a case document' using errcode = '23514';
+        end if;
+        select * into v_doc from public.nora_case_documents where id = v_doc_id::uuid;
+        if not found or v_doc.case_id <> new.case_id
+           or (v_doc.visibility <> 'shared' and v_doc.side_id <> new.side_id) then
+          raise exception 'no such document on this case' using errcode = '42501';
+        end if;
+        if new.visibility = 'shared' and v_doc.visibility <> 'shared' then
+          raise exception 'a shared receipt cannot cite a private document'
+            using errcode = '23514';
+        end if;
+      end if;
+    end loop;
+  end if;
+
+  if new.supersedes_id is not null then
+    select * into v_prior from public.nora_case_entries where id = new.supersedes_id;
+    if found and (v_prior.kind = 'request_receipt' or new.kind = 'request_receipt') then
+      if v_prior.kind is distinct from new.kind then
+        raise exception 'an entry is superseded by an entry of the same kind'
+          using errcode = '23514';
+      end if;
+      if v_prior.body->>'request_entry_id' is distinct from new.body->>'request_entry_id' then
+        raise exception 'a receipt is corrected by a receipt for the same request'
+          using errcode = '23514';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_request_gap_guard on public.nora_case_entries;
+create trigger nora_case_entries_request_gap_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_request_gap_guard();
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+-- Phase 3's statement writer, now also for receipts. Unchanged otherwise:
+-- a shared statement may cite only shared documents of the case. A receipt's
+-- item documents are checked by the guard above.
+create or replace function public.nora_add_case_statement(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_kind text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc text;
+begin
+  if p_kind not in ('case_fact', 'flag_resolution', 'request', 'request_receipt') then
+    raise exception 'not a statement kind' using errcode = '22023';
+  end if;
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  for v_doc in
+    select value->>'case_document_id'
+    from jsonb_array_elements(coalesce(p_body->'evidence', '[]'::jsonb))
+  loop
+    if v_doc is null or v_doc !~ '^[0-9a-f-]{36}$' then
+      raise exception 'evidence names a case document' using errcode = '22023';
+    end if;
+    perform public.nora_case_check_document(p_case_id, p_visibility,
+                                            v_doc::uuid, p_user_id);
+  end loop;
+  return public.nora_add_case_entry(p_case_id, p_user_id, p_visibility, p_kind,
+                                    p_body, p_supersedes_id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_entries_request_gap_guard() from public, anon, authenticated;
+revoke all on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) from public, anon, authenticated;
+grant execute on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) to service_role;
+
+-- NORA ingestion hygiene (backend/migrations/20261211_10_nora_case_ingest_hygiene.sql)
+-- NORA ingestion hygiene. Design: docs/nora-ingest-hygiene.md.
+--
+-- 1. Input hashes. Each derived row (a document's search index, its
+--    case-number check, each enrichment pass) records one hash of every
+--    input that decided it: the bytes, the settings that mattered and the
+--    version of the code (src/lib/ingest/inputHash.ts). A job compares the
+--    hash before doing any work, so re-running a stage, re-importing a
+--    docket or backfilling touches only rows whose inputs changed. Rows made
+--    before this migration have no hash and count as stale once.
+--
+-- 2. Page signatures. The search index job also stores a MinHash signature
+--    per page with text (src/lib/ingest/nearDuplicates.ts). Near-duplicate
+--    and attached-copy findings are computed when read, over the documents
+--    the reader may see, so they never reveal another side's private
+--    documents and never go stale.
+--
+-- 3. Dropbox sources. The Dropbox content hash of the bytes each document
+--    was imported from, kept beside the append-only filing record. An
+--    import of a file the side already holds, unchanged, is then answered
+--    without downloading it, and a dry run can say what an import would do.
+--
+-- All three are derived and service-role only; none changes the record.
+
+alter table public.nora_case_document_search_index
+  add column if not exists input_hash text;
+alter table public.nora_case_document_checks
+  add column if not exists input_hash text;
+alter table public.nora_case_document_enrichment_index
+  add column if not exists input_hash text;
+
+alter table public.nora_case_document_search_index
+  drop constraint if exists nora_case_document_search_index_input_hash;
+alter table public.nora_case_document_search_index
+  add constraint nora_case_document_search_index_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+alter table public.nora_case_document_checks
+  drop constraint if exists nora_case_document_checks_input_hash;
+alter table public.nora_case_document_checks
+  add constraint nora_case_document_checks_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+alter table public.nora_case_document_enrichment_index
+  drop constraint if exists nora_case_document_enrichment_index_input_hash;
+alter table public.nora_case_document_enrichment_index
+  add constraint nora_case_document_enrichment_index_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+
+-- ---------------------------------------------------------------------------
+-- Page signatures
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_case_document_signatures (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_id uuid not null,
+  content_sha256 text not null,
+  method text not null
+    constraint nora_case_document_signatures_method_length
+      check (char_length(method) between 1 and 80),
+  page_count integer not null default 0
+    constraint nora_case_document_signatures_page_count check (page_count >= 0),
+  -- [{"page": 1, "shingles": 120, "sig": [64 unsigned 32-bit integers]}, ...]
+  -- for the pages with enough text to compare.
+  pages jsonb not null default '[]'::jsonb
+    constraint nora_case_document_signatures_pages_array
+      check (jsonb_typeof(pages) = 'array'),
+  signed_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_document_signatures_case_idx
+  on public.nora_case_document_signatures (case_id);
+
+alter table public.nora_case_document_signatures enable row level security;
+revoke all on public.nora_case_document_signatures from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_signatures to service_role;
+
+-- The signatures of the live documents a reader may see: the same rule as
+-- the document list (nora_case_documents_for).
+create or replace function public.nora_case_document_signatures_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns table (
+  case_document_id uuid,
+  content_sha256 text,
+  method text,
+  page_count integer,
+  pages jsonb
+)
+language sql
+stable
+set search_path = public
+as $$
+  select s.case_document_id, d.content_sha256, s.method, s.page_count, s.pages
+  from public.nora_case_documents_for(p_case_id, p_user_id) d
+  join public.nora_case_document_signatures s
+    on s.case_document_id = d.id and s.content_sha256 = d.content_sha256
+  where d.withdrawn_at is null;
+$$;
+
+revoke all on function public.nora_case_document_signatures_for(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.nora_case_document_signatures_for(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Dropbox sources
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_case_document_sources (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_id uuid not null,
+  side_id uuid not null,
+  -- Dropbox's own content hash (SHA-256 over 4 MiB block digests), checked
+  -- against the bytes when they were downloaded.
+  dropbox_content_hash text not null
+    constraint nora_case_document_sources_hash_format
+      check (dropbox_content_hash ~ '^[0-9a-f]{64}$'),
+  recorded_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_document_sources_side_idx
+  on public.nora_case_document_sources (case_id, side_id, dropbox_content_hash);
+
+alter table public.nora_case_document_sources enable row level security;
+revoke all on public.nora_case_document_sources from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_sources to service_role;
+
+-- A source row belongs to its document's own case and side.
+create or replace function public.nora_case_document_sources_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.case_document_id
+      and d.case_id = new.case_id
+      and d.side_id = new.side_id
+      and d.source = 'dropbox'
+  ) then
+    raise exception 'a Dropbox source must match its Dropbox case document'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.nora_case_document_sources_guard() from public, anon, authenticated;
+
+drop trigger if exists nora_case_document_sources_guard on public.nora_case_document_sources;
+create trigger nora_case_document_sources_guard
+  before insert or update on public.nora_case_document_sources
+  for each row execute function public.nora_case_document_sources_guard();
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -17097,5 +17751,8 @@ insert into public.schema_migrations (filename) values
   ('20261211_01_nora_notice_acknowledgements.sql'),
   ('20261211_02_nora_case_search.sql'),
   ('20261211_03_nora_case_enrichment.sql'),
-  ('20261211_04_nora_case_types.sql')
+  ('20261211_04_nora_case_types.sql'),
+  ('20261211_08_nora_case_record_status.sql'),
+  ('20261211_09_nora_case_request_gaps.sql'),
+  ('20261211_10_nora_case_ingest_hygiene.sql')
 on conflict (filename) do nothing;

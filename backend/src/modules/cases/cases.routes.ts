@@ -23,6 +23,8 @@
 //   POST   /cases/:caseId/documents/:caseDocumentId/withdraw
 //   POST   /cases/:caseId/documents/dropbox-import     queue Dropbox files for import
 //   GET    /cases/:caseId/imports                      the caller's imports into the case
+//   POST   /cases/:caseId/imports/dropbox/dry-run      what an import would do (file_ids or folder); changes nothing
+//   GET    /cases/:caseId/duplicates                   possible copies among the documents the caller may see
 //   GET    /cases/:caseId/orders                       orders, versions, clauses, standing
 //   POST   /cases/:caseId/orders                       record an order with its first version
 //   POST   /cases/:caseId/orders/:orderId/versions     record a revision
@@ -34,7 +36,9 @@
 //   POST   /cases/:caseId/facts                        state a fact the jurisdiction pack reads
 //   POST   /cases/:caseId/documents/:caseDocumentId/type   say which document type a filing is
 //   POST   /cases/:caseId/flag-resolutions             say why a flag does not apply, or is resolved
-//   POST   /cases/:caseId/requests                     record a request made to another side
+//   POST   /cases/:caseId/requests                     record a request made to another side (with expected items)
+//   GET    /cases/:caseId/request-gaps                 the caller's side's requests: expected against received
+//   POST   /cases/:caseId/requests/:entryId/receipts   record what came back for a request
 //   GET    /cases/:caseId/tracks                       visitation, permanency, barriers, assistance, communications (?as_of=)
 //   POST   /cases/:caseId/tracks/:track                record a visit, visitation change, permanency goal,
 //                                                     barrier, offer of assistance, its outcome, or a communication
@@ -77,12 +81,16 @@ import {
   addCaseEntry,
   addCaseStageClaim,
   classifyCaseDocument,
+  addCaseRecordEvent,
+  getCaseRecordStatus,
   getCaseBoard,
   getCaseManifest,
   getCaseTracks,
   recordCaseTrackEntry,
   recordCaseFact,
   recordCaseRequest,
+  recordCaseRequestReceipt,
+  getCaseRequestGaps,
   resolveCaseFlag,
   listCaseOrders,
   recordCaseOrder,
@@ -99,6 +107,8 @@ import {
   listCaseDocuments,
   listCaseEntries,
   listCaseImports,
+  dryRunCaseDropboxImport,
+  getCaseDuplicates,
   listCases,
   listMyCaseInvitations,
   removeCaseMember,
@@ -339,6 +349,33 @@ casesRouter.post(
   }),
 );
 
+casesRouter.post(
+  "/:caseId/imports/dropbox/dry-run",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await dryRunCaseDropboxImport(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/duplicates",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseDuplicates(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
 casesRouter.get(
   "/:caseId/imports",
   requireAuth,
@@ -502,6 +539,53 @@ casesRouter.post(
   }),
 );
 
+// --- Court record status (docs/nora-record-status.md) ----------------------
+
+casesRouter.get(
+  "/:caseId/record-status",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRecordStatus(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/documents/:caseDocumentId/record-status",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRecordStatus(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/documents/:caseDocumentId/record-events",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await addCaseRecordEvent(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
 // --- Phase 3: manifest and flags (docs/phase3-manifest-flags.md) -----------
 
 casesRouter.get(
@@ -572,6 +656,37 @@ casesRouter.post(
       userId: res.locals.userId as string,
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Records requests: expected against received (docs/nora-request-gaps.md) -
+
+casesRouter.get(
+  "/:caseId/request-gaps",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRequestGaps(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requests/:entryId/receipts",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseRequestReceipt(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      requestEntryId: req.params.entryId,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);

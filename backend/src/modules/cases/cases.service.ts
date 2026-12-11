@@ -67,6 +67,13 @@ export {
 
 export { handleCaseDocumentCheck } from "./cases.checks";
 export {
+  MAX_DRY_RUN_FILES,
+  dryRunCaseDropboxImport,
+  getCaseDuplicates,
+  type CaseDuplicatesView,
+  type DropboxDryRunView,
+} from "./cases.ingest";
+export {
   CASE_TYPES,
   CASE_TYPE_DEFINITIONS,
   DEFAULT_CASE_TYPE,
@@ -108,6 +115,20 @@ export {
 } from "./cases.docket";
 
 export {
+  RECORD_EVENTS,
+  type DocumentRecordStatus,
+  type Operative,
+  type RecordEvent,
+  type RecordStatus,
+} from "./cases.recordStatus";
+
+export {
+  addCaseRecordEvent,
+  getCaseRecordStatus,
+  type CaseRecordStatus,
+} from "./cases.records";
+
+export {
   FLAG_RESOLUTION_STATES,
   classifyCaseDocument,
   evaluateCaseWithDraftPack,
@@ -118,6 +139,13 @@ export {
   type CaseManifest,
   type ManifestDocument,
 } from "./cases.manifest";
+export {
+  INFERENCE_LIMIT,
+  getCaseRequestGaps,
+  recordCaseRequestReceipt,
+  type RequestGap,
+  type RequestGapReport,
+} from "./cases.requestGaps";
 
 export {
   TRACK_ROUTES,

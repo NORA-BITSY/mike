@@ -7,12 +7,16 @@ const mocks = vi.hoisted(() => ({
   recordAudit: vi.fn(),
   enqueueDbJob: vi.fn(),
   dropboxAccessToken: vi.fn(),
+  getDropboxMetadata: vi.fn(),
+  downloadDropboxFile: vi.fn(),
 }));
 vi.mock("../../../lib/audit", () => ({ recordAudit: mocks.recordAudit }));
 vi.mock("../../../lib/dbq/enqueue", () => ({ enqueueDbJob: mocks.enqueueDbJob }));
 vi.mock("../../../lib/integrations/dropbox", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/integrations/dropbox")>()),
   dropboxAccessToken: mocks.dropboxAccessToken,
+  getDropboxMetadata: mocks.getDropboxMetadata,
+  downloadDropboxFile: mocks.downloadDropboxFile,
 }));
 
 import { DropboxError } from "../../../lib/integrations/dropbox";
@@ -88,6 +92,8 @@ beforeEach(() => {
   mocks.recordAudit.mockReset();
   mocks.enqueueDbJob.mockReset();
   mocks.dropboxAccessToken.mockReset();
+  mocks.getDropboxMetadata.mockReset();
+  mocks.downloadDropboxFile.mockReset();
 });
 
 describe("reading a case's documents", () => {
@@ -438,6 +444,61 @@ describe("the import job", () => {
         ["eq", "library_kind", "case_file"],
       ]),
     );
+  });
+});
+
+describe("re-importing an unchanged Dropbox file", () => {
+  const job = (payload: Record<string, unknown>) =>
+    ({ id: "job-2", kind: "case.dropbox_import", payload, attempts: 0, max_attempts: 4 }) as unknown as DbJob;
+  const DBX_HASH = "d".repeat(64);
+
+  it("answers from the kept Dropbox hash without downloading anything", async () => {
+    mocks.dropboxAccessToken.mockResolvedValue("token");
+    mocks.getDropboxMetadata.mockResolvedValue({
+      kind: "file",
+      id: "id:a",
+      name: "Order.pdf",
+      path: "/Case/Order.pdf",
+      size: 1000,
+      contentHash: DBX_HASH,
+      modifiedAt: null,
+    });
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_case_documents_for", data: [row({ source: "dropbox", source_ref: "id:a" })] },
+      { table: "documents", op: "delete" },
+      { table: "nora_case_document_sources", data: [{ case_document_id: FILED }] },
+    ]);
+    await expect(
+      handleCaseDropboxImport(fake.db, job({ caseId: CASE, userId: USER, fileId: "id:a", visibility: "shared", filedOn: null })),
+    ).resolves.toEqual({ outcome: "duplicate", case_document_id: FILED, downloaded: false });
+    fake.done();
+    expect(fake.calls[3].filters).toEqual(
+      expect.arrayContaining([
+        ["eq", "case_id", CASE],
+        ["eq", "side_id", SIDE],
+        ["eq", "dropbox_content_hash", DBX_HASH],
+      ]),
+    );
+    expect(mocks.downloadDropboxFile).not.toHaveBeenCalled();
+  });
+
+  it("downloads again when the kept copy was withdrawn", async () => {
+    mocks.dropboxAccessToken.mockResolvedValue("token");
+    mocks.getDropboxMetadata.mockResolvedValue({
+      kind: "file", id: "id:a", name: "Order.pdf", path: "/Order.pdf", size: 1000, contentHash: DBX_HASH, modifiedAt: null,
+    });
+    mocks.downloadDropboxFile.mockRejectedValue(new DropboxError("dropbox.not_found", "gone"));
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_case_documents_for", data: [row({ source: "dropbox", withdrawn_at: "2026-12-11T00:00:00Z" })] },
+      { table: "documents", op: "delete" },
+      { table: "nora_case_document_sources", data: [{ case_document_id: FILED }] },
+    ]);
+    await expect(
+      handleCaseDropboxImport(fake.db, job({ caseId: CASE, userId: USER, fileId: "id:a", visibility: "shared", filedOn: null })),
+    ).rejects.toMatchObject({ message: "dropbox_not_found" });
+    expect(mocks.downloadDropboxFile).toHaveBeenCalledTimes(1);
   });
 });
 

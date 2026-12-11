@@ -4,6 +4,7 @@ import { scriptedDb } from "../../../__tests__/helpers/scriptedDb";
 import type { DbJob } from "../../../lib/dbq/types";
 import { verifyCaseExportJsonl } from "../../../lib/enrichment/export";
 import { RULES_VERSION } from "../../../lib/enrichment/rules";
+import { enrichmentInputHash } from "../cases.enrichment";
 import { exportCaseCollection, getCaseEnrichment, handleCaseEnrich } from "../cases.service";
 
 // Who may see which finding, and what an export may hold, is decided in the
@@ -16,6 +17,7 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const CASE = "22222222-2222-4222-8222-222222222222";
 const FILED = "66666666-6666-4666-8666-666666666666";
 const SHA = "a".repeat(64);
+const PASSAGES = "b".repeat(64);
 const seat = { case_id: CASE, side_id: "s", status: "active", title: "In re A.B.", case_number: "2099JC000123" };
 const job = (payload: Record<string, unknown>) =>
   ({ id: "j", kind: "case.enrich", payload, attempts: 0, max_attempts: 3 }) as unknown as DbJob;
@@ -33,12 +35,16 @@ describe("handleCaseEnrich", () => {
     const fake = scriptedDb([
       { table: "nora_case_documents", data: { id: FILED, content_sha256: SHA, withdrawn_at: null } },
       { table: "nora_case_document_enrichment_index", data: [] },
+      { table: "nora_case_document_search_index", data: { input_hash: PASSAGES } },
       { table: "nora_case_document_passages", data: [{ id: 41, page_start: 1, passage_index: 0, body: BODY }] },
       { rpc: "nora_replace_case_document_enrichment", data: 4 },
+      { table: "nora_case_document_enrichment_index", op: "update" },
     ]);
     const out = await handleCaseEnrich(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toEqual({ outcome: "enriched", passages: 1, rules_kept: 4, rules_refused: 0 });
-    const args = fake.calls[3].args as { p_source: string; p_version: string; p_items: Array<Record<string, unknown>> };
+    expect(fake.calls[5].payload).toEqual({ input_hash: enrichmentInputHash("rules", SHA, PASSAGES, RULES_VERSION) });
+    fake.done();
+    const args = fake.calls[4].args as { p_source: string; p_version: string; p_items: Array<Record<string, unknown>> };
     expect(args.p_source).toBe("rules");
     expect(args.p_version).toBe(RULES_VERSION);
     for (const item of args.p_items) {
@@ -51,9 +57,29 @@ describe("handleCaseEnrich", () => {
   it("skips a document already enriched from the same bytes with the same rules", async () => {
     const fake = scriptedDb([
       { table: "nora_case_documents", data: { id: FILED, content_sha256: SHA, withdrawn_at: null } },
-      { table: "nora_case_document_enrichment_index", data: [{ source: "rules", content_sha256: SHA, version: RULES_VERSION }] },
+      {
+        table: "nora_case_document_enrichment_index",
+        data: [{ source: "rules", input_hash: enrichmentInputHash("rules", SHA, PASSAGES, RULES_VERSION) }],
+      },
+      { table: "nora_case_document_search_index", data: { input_hash: PASSAGES } },
     ]);
     expect(await handleCaseEnrich(fake.db, job({ caseId: CASE, caseDocumentId: FILED }))).toEqual({ outcome: "unchanged" });
+  });
+
+  it("enriches again when the passages were rebuilt from other inputs", async () => {
+    const fake = scriptedDb([
+      { table: "nora_case_documents", data: { id: FILED, content_sha256: SHA, withdrawn_at: null } },
+      {
+        table: "nora_case_document_enrichment_index",
+        data: [{ source: "rules", input_hash: enrichmentInputHash("rules", SHA, PASSAGES, RULES_VERSION) }],
+      },
+      { table: "nora_case_document_search_index", data: { input_hash: "c".repeat(64) } },
+      { table: "nora_case_document_passages", data: [] },
+      { rpc: "nora_replace_case_document_enrichment", data: 0 },
+      { table: "nora_case_document_enrichment_index", op: "update" },
+    ]);
+    expect(await handleCaseEnrich(fake.db, job({ caseId: CASE, caseDocumentId: FILED }))).toMatchObject({ outcome: "enriched" });
+    fake.done();
   });
 });
 

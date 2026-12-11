@@ -30,6 +30,7 @@ import {
 import { CaseDocketLoad } from "./CaseDocketLoad";
 import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
+import { CaseRequestGaps } from "./CaseRequestGaps";
 import { CaseRequirements } from "./CaseRequirements";
 import { CaseScores } from "./CaseScores";
 import { CaseSearch } from "./CaseSearch";
@@ -240,6 +241,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                             <CaseRequirements caseId={caseId} seat={seat} />
 
                             <CaseManifest caseId={caseId} seat={seat} sides={detail.sides} />
+
+                            <CaseRequestGaps caseId={caseId} seat={seat} sides={detail.sides} />
 
                             <CaseTracks caseId={caseId} seat={seat} sides={detail.sides} />
 

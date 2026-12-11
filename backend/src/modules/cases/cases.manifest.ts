@@ -38,6 +38,7 @@ import {
 } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
 import { caseTypeOf } from "./cases.caseTypes";
+import { expectedItemsOf } from "./cases.requestItems";
 import {
   buildCaseInput,
   derivedFacts,
@@ -425,7 +426,7 @@ export function factValueOf(def: Pick<FactDefinition, "id" | "type" | "values">,
   }
 }
 
-async function addStatement(
+export async function addStatement(
   db: Db,
   input: { userId: string; caseId: string; visibility: Visibility; kind: string; body: Record<string, unknown>; supersedesId: string | null },
   sentences: { conflict: string; invalid: string },
@@ -713,6 +714,10 @@ export async function recordCaseRequest(
   if (!detail.ok) return failure("validation", detail.message);
   const evidence = evidenceOf(body.evidence);
   if (!evidence.ok) return failure("validation", evidence.message);
+  const expected = expectedItemsOf(body.expected);
+  if (!expected.ok) return failure("validation", expected.message);
+  const supersedes = optionalUuid(body.supersedes_id, "supersedes_id");
+  if (!supersedes.ok) return failure("validation", supersedes.message);
 
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
@@ -732,10 +737,23 @@ export async function recordCaseRequest(
   if (sentOn.value) entryBody.sent_on = sentOn.value;
   if (toSide.value) entryBody.to_side_id = toSide.value;
   if (detail.value) entryBody.detail = detail.value;
+  if (expected.value.length) entryBody.expected = expected.value;
   const entry = await addStatement(
     db,
-    { userId: input.userId, caseId: input.caseId, visibility: visibility.value, kind: "request", body: entryBody, supersedesId: null },
-    { conflict: "That already exists.", invalid: "That request does not fit: a shared request can cite only shared documents." },
+    {
+      userId: input.userId,
+      caseId: input.caseId,
+      visibility: visibility.value,
+      kind: "request",
+      body: entryBody,
+      supersedesId: supersedes.value,
+    },
+    {
+      conflict: "That already exists.",
+      invalid:
+        "That request does not fit: a shared request can cite only shared documents, and a correction must be " +
+        "your own side's request with the same visibility.",
+    },
   );
   if (!entry.ok) return entry;
   await auditCaseAction(db, {
@@ -747,6 +765,7 @@ export async function recordCaseRequest(
       case_id: input.caseId,
       side_id: seat.data.side_id,
       entry_id: entry.data,
+      supersedes_id: supersedes.value,
       visibility: visibility.value,
       count: evidence.value.length,
     },
