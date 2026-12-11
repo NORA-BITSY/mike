@@ -3,7 +3,7 @@
 // returns what it found with the exact text it found it in.
 //
 // Deliberately narrow. People are found only beside a title or role
-// ("Judge Alma Pierce", "Attorney ..."); there is no general name
+// ("Judge Alma Reyes", "Attorney ..."); there is no general name
 // recogniser. Citations are Wisconsin public-domain cites and the common
 // reporters, not everything Eyecite would read. Key facts come only from
 // the model pass.

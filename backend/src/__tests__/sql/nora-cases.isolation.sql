@@ -59,7 +59,7 @@ set local role service_role;
 
 -- 1. Father opens the case and is admin of his own side. ---------------------
 insert into t values ('case', public.nora_create_case(
-  '00000000-0000-4000-8000-0000000000f1', 'In re G.N.W.', 'us-wi', '2024JC000051',
+  '00000000-0000-4000-8000-0000000000f1', 'In re J.D.', 'us-wi', '2099JC000451',
   'parent', 'Father', 'party'));
 
 select pg_temp.expect(

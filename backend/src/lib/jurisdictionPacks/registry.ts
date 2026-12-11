@@ -53,7 +53,7 @@ export function packCaseType(pack: JurisdictionPack): string {
 
 /**
  * The pack that applies to a case's jurisdiction code ("us-wi",
- * "us-wi-pierce", or a pack id such as "us-wi-chips") and case type: the
+ * "us-wi-dane", or a pack id such as "us-wi-chips") and case type: the
  * pack with that id, else the highest version of the one pack for the same
  * country and state. With a case type, only packs written for that case type
  * count (docs/nora-case-types.md), so a Wisconsin eviction case never gets

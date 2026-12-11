@@ -7,8 +7,8 @@ import { ruleCandidates } from "./rules";
 import { locateQuote, quoteHolds, verifyCandidates } from "./verify";
 
 const PAGE =
-  "STATE OF WISCONSIN CIRCUIT COURT PIERCE COUNTY. In the interest of R.T., a child. Case 2099JC000777. " +
-  "Dispositional order. Hearing held on March 3, 2025 before Judge Alma Pierce. Attorney Dana Ruiz appeared " +
+  "STATE OF WISCONSIN CIRCUIT COURT SAMPLE COUNTY. In the interest of R.T., a child. Case 2099JC000777. " +
+  "Dispositional order. Hearing held on March 3, 2025 before Judge Alma Reyes. Attorney Dana Ruiz appeared " +
   "for the father. See Wis. Stat. § 48.355(2) and s. 48.38; State v. Doe, 2019 WI 23, 385 Wis. 2d 1. " +
   "Next review 06/01/2025. Filed 13/45/2025.";
 
@@ -22,8 +22,8 @@ describe("rules", () => {
     expect(of("court")).toEqual(["Circuit Court"]);
     expect(of("statute")).toEqual(["Wis. Stat. § 48.355(2)", "Wis. Stat. § 48.38"]);
     expect(of("citation")).toEqual(["2019 WI 23", "385 Wis. 2d 1"]);
-    expect(of("person")).toEqual(["Alma Pierce", "Dana Ruiz"]);
-    expect(found.find((c) => c.kind === "person" && c.value === "Alma Pierce")?.detail).toEqual({ role: "judge" });
+    expect(of("person")).toEqual(["Alma Reyes", "Dana Ruiz"]);
+    expect(found.find((c) => c.kind === "person" && c.value === "Alma Reyes")?.detail).toEqual({ role: "judge" });
     expect(of("document_type")).toEqual(["order"]);
   });
 

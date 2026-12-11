@@ -46,7 +46,7 @@ describe("case types", () => {
 
 describe("pack selection by case type", () => {
   it("still gives a Wisconsin CHIPS case the CHIPS pack, however its jurisdiction is written", () => {
-    for (const code of ["us-wi", "us-wi-pierce", "us-wi-chips"]) {
+    for (const code of ["us-wi", "us-wi-dane", "us-wi-chips"]) {
       expect(packForJurisdiction(code, "chips")?.pack.id, code).toBe("us-wi-chips");
     }
   });
@@ -54,7 +54,7 @@ describe("pack selection by case type", () => {
   it("never gives another case type the CHIPS pack", () => {
     expect(packForJurisdiction("us-wi", "family")).toBeNull();
     expect(packForJurisdiction("us-wi-chips", "housing_eviction")).toBeNull();
-    expect(packForJurisdiction("us-wi-pierce", "housing_eviction")?.pack.id).toBe("us-wi-eviction");
+    expect(packForJurisdiction("us-wi-dane", "housing_eviction")?.pack.id).toBe("us-wi-eviction");
   });
 
   it("refuses to guess when a state has more than one pack and no case type is given", () => {

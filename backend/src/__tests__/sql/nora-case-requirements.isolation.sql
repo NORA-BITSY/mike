@@ -75,7 +75,7 @@ $$;
 
 -- 1. A case with three sides and no court. -----------------------------------
 insert into t values ('case', public.nora_create_case(
-  '00000000-0000-4000-8000-0000000000f1', 'In re G.N.W.', 'us-wi', '2024JC000051',
+  '00000000-0000-4000-8000-0000000000f1', 'In re J.D.', 'us-wi', '2099JC000451',
   'parent', 'Father', 'party'));
 select public.nora_accept_case_invitation(
   public.nora_invite_to_case(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000f1',

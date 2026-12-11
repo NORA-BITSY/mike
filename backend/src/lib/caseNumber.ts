@@ -1,8 +1,8 @@
 // Finding a case's own number in a document's OCR text.
 //
-// The OCR bake-off on the 2024JC000051 docket (docs/cases.md, "OCR") found
+// The OCR bake-off on a private CHIPS test docket (docs/cases.md, "OCR") found
 // that Tesseract reads plain text well but slips on case numbers in scans:
-// "2024JC000051" came out as "20243C000051". Those slips are a short list
+// "2099JC000451" came out as "20993C000451". Those slips are a short list
 // of look-alike characters, so a number that differs from the case's own
 // only by look-alikes is the case number misread, not another case.
 //
@@ -37,7 +37,7 @@ function areLookalikes(a: string, b: string): boolean {
 
 /**
  * Case numbers are printed with spaces, dashes or dots in them, or none
- * ("2024JC000051", "2024 JC 000051", "24-JC-51" is a different form and is
+ * ("2099JC000451", "2099 JC 000451", "99-JC-451" is a different form and is
  * not matched). Compare both sides with those taken out.
  */
 export function compactCaseNumber(value: string): string {

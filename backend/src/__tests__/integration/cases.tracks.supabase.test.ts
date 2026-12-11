@@ -93,7 +93,7 @@ maybeDescribe("case tracks against a real stack", () => {
         change: "suspended",
         effective_on: "2025-09-25",
         authority: "agency_decision",
-        reason: "Memo suspending visitation",
+        reason: "Visits paused pending review",
       });
       await track(parent, "visits", { visibility: "shared", on: "2025-10-20", status: "cancelled", cause: "provider" });
       const barrier = await track(parent, "barriers", {
