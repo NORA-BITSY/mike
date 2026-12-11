@@ -176,6 +176,30 @@ export async function queueCaseDocumentCheck(
   }
 }
 
+export const CASE_SEARCH_INDEX_JOB = "case.search_index";
+
+/**
+ * Queue the search index for a new filing (cases.search.ts). Like the
+ * case-number check, a filing stands without it: a failure is logged.
+ */
+export async function queueCaseSearchIndex(
+  db: Db,
+  input: { caseId: string; caseDocumentId: string },
+): Promise<void> {
+  try {
+    await enqueueDbJob(db, {
+      kind: CASE_SEARCH_INDEX_JOB,
+      payload: input,
+      dedupeKey: `case-search:${input.caseDocumentId}`,
+      maxAttempts: 3,
+    });
+  } catch (error) {
+    console.error("[case-documents] could not queue the search index", {
+      kind: (error as { kind?: string }).kind ?? "enqueue.failed",
+    });
+  }
+}
+
 export async function readCaseDocuments(
   db: Db,
   caseId: string,
@@ -330,6 +354,7 @@ export async function fileCaseDocument(
     userId: input.userId,
     caseDocumentId: data as string,
   });
+  await queueCaseSearchIndex(db, { caseId: input.caseId, caseDocumentId: data as string });
   return ok({ id: data as string });
 }
 
@@ -792,6 +817,7 @@ export async function handleCaseDropboxImport(
       userId,
       caseDocumentId: caseDocumentId as string,
     });
+    await queueCaseSearchIndex(db, { caseId, caseDocumentId: caseDocumentId as string });
     return { outcome: "filed", case_document_id: caseDocumentId as string };
   } finally {
     await rm(workDir, { recursive: true, force: true });

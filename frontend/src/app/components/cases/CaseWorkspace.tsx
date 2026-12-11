@@ -32,6 +32,7 @@ import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
 import { CaseRequirements } from "./CaseRequirements";
 import { CaseScores } from "./CaseScores";
+import { CaseSearch } from "./CaseSearch";
 import { CaseTracks } from "./CaseTracks";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
@@ -229,6 +230,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                                     </p>
                                 ) : null}
                             </section>
+
+                            <CaseSearch caseId={caseId} />
 
                             <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
 

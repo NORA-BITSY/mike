@@ -26,6 +26,20 @@ COPY docker/db-init/adopt-ledger.sh ./docker/db-init/adopt-ledger.sh
 # Compile, then drop the build and test tooling (TypeScript, Vitest, Stryker):
 # every entrypoint runs compiled dist/ with production dependencies only.
 RUN npm run build && npm prune --omit=dev && npm cache clean --force
+# Case search's optional embedding model runs on ONNX Runtime
+# (docs/nora-case-search.md). Keep only this platform's CPU runtime: the
+# package ships every OS and the CUDA/TensorRT providers (~500 MB).
+RUN ort=node_modules/onnxruntime-node/bin/napi-v6 \
+  && if [ -d "$ort" ]; then \
+       keep="linux/$(node -p process.arch)"; \
+       find "$ort" -mindepth 2 -maxdepth 2 -type d | while read -r d; do \
+         case "$d" in *"/$keep") ;; *) rm -rf "$d" ;; esac; done; \
+       rm -f "$ort"/linux/*/libonnxruntime_providers_cuda.so "$ort"/linux/*/libonnxruntime_providers_tensorrt.so; \
+     fi
+# Set NORA_EMBEDDING_MODEL_FETCH=on to bake the model's weights (~35 MB)
+# into /app/models at build time; otherwise mount them there.
+ARG NORA_EMBEDDING_MODEL_FETCH=off
+RUN if [ "$NORA_EMBEDDING_MODEL_FETCH" = "on" ]; then node scripts/fetch-embedding-model.mjs /app/models; fi
 
 # Copy the pruned tree into a fresh runtime so the install layer with dev
 # dependencies stays in the build stage.
