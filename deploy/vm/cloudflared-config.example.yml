@@ -1,0 +1,19 @@
+# TEMPLATE, not active. Cloudflare Tunnel for the NORA One invite-only alpha.
+# Outbound-only: no inbound ports are opened on the VM. Copy to
+# /etc/cloudflared/config.yml and fill in the tunnel id after
+# `cloudflared tunnel create nora-one`. The credentials JSON never goes in git.
+# tunnel: <TUNNEL_ID>
+# credentials-file: /etc/cloudflared/<TUNNEL_ID>.json
+ingress:
+  # Supabase auth + PostgREST through the dev gateway, same origin as the app (no CORS, one Access cookie)
+  - hostname: one.norafoundation.io
+    path: ^/(auth|rest)/v1/
+    service: http://127.0.0.1:54331
+  # Everything else: the Next.js frontend (it proxies /api to the backend server-side)
+  - hostname: one.norafoundation.io
+    service: http://127.0.0.1:3100
+  # Presigned document up/downloads (object storage). Access policy: Bypass (URLs are short-lived signed tokens)
+  - hostname: one-files.norafoundation.io
+    service: http://127.0.0.1:9100
+  # Not routed on purpose: Mailpit 8125, backend 3101, db 54332, storage console 9101.
+  - service: http_status:404

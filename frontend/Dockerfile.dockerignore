@@ -14,6 +14,9 @@ word-addin
 desktop
 docs
 e2e
+website
+brand
+deploy
 **/.env
 **/.env.*
 **/*.log

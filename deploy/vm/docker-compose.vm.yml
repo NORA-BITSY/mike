@@ -1,0 +1,16 @@
+# NORA Lightsail VM overrides for the root docker-compose.yml.
+# Binds every published port to loopback (the VM is reached through an SSH
+# tunnel or, later, a Cloudflare Tunnel) and drops the Mac-only gcloud mount.
+# Use it through COMPOSE_FILE in the root .env:
+#   COMPOSE_FILE=docker-compose.yml:deploy/vm/docker-compose.vm.yml
+services:
+  backend:
+    volumes: !reset []
+    ports: !override
+      - "127.0.0.1:${BACKEND_PORT:-3101}:3001"
+  frontend:
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-3100}:3000"
+  gateway:
+    ports: !override
+      - "127.0.0.1:${GATEWAY_PORT:-54331}:8000"
