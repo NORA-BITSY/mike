@@ -64,3 +64,20 @@ real one. With no stamps at all it is easier, so the private holdout stays the
 authority for that case. With stamps kept, the made-up docket misses a few
 boundaries where an attached copy of an earlier filing carries the next
 document's docket number.
+
+## Spike: doc-split-v1 as a local boundary model (2026-12-11, not adopted)
+
+`docsplit_spike.py` scored the open-weight page-stream splitter
+[doc-split-v1](https://huggingface.co/nutrientdocs/doc-split-v1) (Apache-2.0,
+ONNX, about 0.95 GB, CPU only, no network) alone and after the TS rules, with
+half the documents unstamped. tau was picked on the dev split and is reported
+on the test split. Speed: about 0.7 s a page on 4 CPU cores.
+
+| Set (test split) | Rules P / R | Model alone P / R | Rules + model P / R |
+| --- | --- | --- | --- |
+| Made-up docket (seed 7) | 0.971 / 0.931 | 0.594 / 0.630 | 0.922 / 0.935 |
+| Private real holdout | 0.929 / 0.938 | 0.515 / 0.748 | 0.833 / 0.952 |
+
+Neither variant meets the gate, and both lose precision for little recall.
+Rules + Sonnet 4.6 on Bedrock scored 0.946 / 1.00 on the same holdout. Not
+adopted; the script stays so the comparison can be rerun on a future model.
