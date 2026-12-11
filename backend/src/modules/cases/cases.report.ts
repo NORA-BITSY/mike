@@ -21,13 +21,16 @@ import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serv
 import type { Db } from "../../lib/supabase";
 import { auditCaseAction } from "./cases.audit";
 import type { StageState } from "./cases.board";
-import { readCaseDocuments } from "./cases.documents";
+import { readCaseDocuments, type CaseDocumentRow } from "./cases.documents";
 import { evaluateCaseRecord, flagsWithResolutions, type CaseEvaluation } from "./cases.manifest";
+import { buildProofReport, buildTimeline, PROOF_REASON_TEXT, toProofDocument, type CaseTimeline, type ProofDocument, type ProofReport } from "./cases.proof";
 import type { CaseBoard } from "./cases.requirements";
 import { scoreCase, type CaseScoring } from "./cases.scoring";
 import { CASE_NOT_FOUND, isRecord, mapRefusal, trimmed, type CaseSideKind } from "./cases.shared";
 
-export const REPORT_FORMAT = "nora-case-report-v1";
+// v2 (phase D) adds the timeline and the supported / not yet proven
+// sections, so a v1 sign-off names a digest no v2 report has.
+export const REPORT_FORMAT = "nora-case-report-v2";
 export const EXPORT_FORMAT = "nora-case-record-export-v1";
 const DIGEST_RE = /^[0-9a-f]{64}$/;
 
@@ -87,6 +90,10 @@ export type CaseReportBody = {
     communications: { total: number; awaiting_reply: number; replied: number };
   };
   scoring: CaseScoring | null;
+  /** Shared dated statements, filings and orders in date order (phase D). */
+  timeline: CaseTimeline;
+  /** Shared statements split by whether a shared document page supports them (phase D). */
+  proof: ProofReport;
 };
 
 export type CaseReport = CaseReportBody & { digest: ManifestDigest; signature: ManifestSignature | null };
@@ -147,8 +154,9 @@ function reportOrders(board: CaseBoard): CaseReportBody["orders"] {
   return out;
 }
 
-export function buildReportBody(evaluation: CaseEvaluation): CaseReportBody {
+export function buildReportBody(evaluation: CaseEvaluation, documents: ProofDocument[] = []): CaseReportBody {
   const { board, day, loaded, tracks, result } = evaluation;
+  const proofInput = { entries: evaluation.entries, ctx: evaluation.ctx, board, documents, sharedOnly: true };
   const seat = board.case;
   const flags = flagsWithResolutions(evaluation).map((f) => ({
     key: f.key,
@@ -250,6 +258,8 @@ export function buildReportBody(evaluation: CaseEvaluation): CaseReportBody {
       },
     },
     scoring: scoringOf(evaluation),
+    timeline: buildTimeline(proofInput),
+    proof: buildProofReport(proofInput),
   };
 }
 
@@ -297,6 +307,16 @@ export function reportCsv(report: CaseReport): string {
   for (const item of report.scoring?.items ?? []) {
     rows.push(["score", item.id, item.title, item.subject, percent(item.score), `${item.met} of ${item.counted}; disputed ${item.disputed}; pending ${item.pending}`]);
   }
+  for (const line of report.proof.supported) {
+    const pages = line.citations.filter((c) => c.usable).map((c) => `${c.title ?? c.case_document_id} p. ${c.page}`);
+    rows.push(["supported", line.entry_id, line.text, line.side_id, line.on ?? "undated", pages.join("; ")]);
+  }
+  for (const line of report.proof.not_yet_proven) {
+    rows.push(["not yet proven", line.entry_id, line.text, line.side_id, line.on ?? "undated", line.reasons.map((r) => PROOF_REASON_TEXT[r]).join(" ")]);
+  }
+  for (const event of report.timeline.events) {
+    rows.push(["timeline", event.key, event.title, event.side_id, event.on, `${event.kind}; ${event.date_from}`]);
+  }
   rows.push(["digest", report.digest.algorithm, report.digest.value, "", report.as_of, report.format]);
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
@@ -323,10 +343,13 @@ export async function getCaseScores(
 async function sealedReport(
   db: Db,
   input: { userId: string; caseId: string; asOf?: unknown },
-): Promise<ServiceResult<{ evaluation: CaseEvaluation; report: CaseReport }>> {
+): Promise<ServiceResult<{ evaluation: CaseEvaluation; report: CaseReport; documents: CaseDocumentRow[] }>> {
   const evaluation = await evaluateCaseRecord(db, input);
   if (!evaluation.ok) return evaluation;
-  return ok({ evaluation: evaluation.data, report: sealManifest(buildReportBody(evaluation.data)) });
+  const docs = await readCaseDocuments(db, input.caseId, input.userId);
+  if (!docs.ok) return docs;
+  const shared = docs.data.filter((d) => d.visibility === "shared").map(toProofDocument);
+  return ok({ evaluation: evaluation.data, report: sealManifest(buildReportBody(evaluation.data, shared)), documents: docs.data });
 }
 
 export async function getCaseReport(
@@ -416,7 +439,7 @@ export async function exportCaseRecord(
   if (format !== "json" && format !== "csv") return failure("validation", "format must be json or csv.");
   const sealed = await sealedReport(db, input);
   if (!sealed.ok) return sealed;
-  const { evaluation, report } = sealed.data;
+  const { evaluation, report, documents } = sealed.data;
   const seat = evaluation.board.case;
   const stem = `case-${(seat.case_number ?? seat.case_id).replace(/[^A-Za-z0-9-]+/g, "-")}-${report.as_of}`;
 
@@ -424,8 +447,6 @@ export async function exportCaseRecord(
   if (format === "csv") {
     out = { filename: `${stem}.csv`, contentType: "text/csv; charset=utf-8", body: reportCsv(report) };
   } else {
-    const docs = await readCaseDocuments(db, input.caseId, input.userId);
-    if (!docs.ok) return docs;
     const shared = evaluation.entries.filter((e) => e.visibility === "shared");
     const sharedIds = new Set(shared.map((e) => e.id));
     const bundle = sealManifest({
@@ -439,7 +460,7 @@ export async function exportCaseRecord(
         .filter((r) => sharedIds.has(r.entry_id))
         .map((r) => ({ id: r.id, entry_id: r.entry_id, side_id: r.side_id, response: r.response, created_at: r.created_at, text: typeof r.body?.text === "string" ? r.body.text : null }))
         .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1)),
-      documents: docs.data
+      documents: documents
         .filter((d) => d.visibility === "shared")
         .map((d) => ({ id: d.id, title: d.title, side_id: d.side_id, filed_on: d.filed_on, content_sha256: d.content_sha256, withdrawn_at: d.withdrawn_at }))
         .sort((a, b) => (a.id < b.id ? -1 : 1)),

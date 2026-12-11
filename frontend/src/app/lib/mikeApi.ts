@@ -5904,7 +5904,7 @@ export interface CaseReportFlag {
 }
 
 export interface CaseReport {
-    format: "nora-case-report-v1";
+    format: "nora-case-report-v2";
     as_of: string;
     case: { id: string; title: string; case_number: string | null; jurisdiction: string; status: string };
     pack: CaseReportPack;
@@ -5973,6 +5973,8 @@ export interface CaseReport {
         communications: { total: number; awaiting_reply: number; replied: number };
     };
     scoring: CaseScoring | null;
+    timeline: CaseTimeline;
+    proof: CaseProofReport;
     digest: { algorithm: "sha256"; value: string };
     signature: { algorithm: "ed25519"; key_id: string; public_key: string; value: string } | null;
 }
@@ -5994,6 +5996,96 @@ export interface CaseReportView {
     signoffs: CaseReportSignoff[];
     signed_side_ids: string[];
     reader: { side_id: string; side_kind: CaseSideKind; can_sign: boolean };
+}
+
+// Phase D: timeline, supported / not yet proven, safety flags
+// (docs/nora-case-timeline-proof.md).
+
+export interface CaseCitation {
+    case_document_id: string;
+    title: string | null;
+    page: number | null;
+    note: string | null;
+    usable: boolean;
+}
+
+export interface CaseTimelineEvent {
+    key: string;
+    on: string;
+    source: "entry" | "document" | "order";
+    kind: string;
+    title: string;
+    side_id: string;
+    visibility: "shared" | "side";
+    standing: string | null;
+    date_from: string;
+    entry_id: string | null;
+    case_document_id: string | null;
+    order_id: string | null;
+    citations: CaseCitation[];
+}
+
+export interface CaseTimeline {
+    events: CaseTimelineEvent[];
+    undated: Array<{ entry_id: string; kind: string; title: string; side_id: string; visibility: "shared" | "side" }>;
+    limit: string;
+}
+
+export type CaseSafetyCategory =
+    | "threat_or_harassment"
+    | "no_contact_order"
+    | "self_incrimination"
+    | "unsupported_accusation"
+    | "accusation_wording"
+    | "legal_conclusion"
+    | "overclaim_from_absence"
+    | "money_and_child_contact"
+    | "confidential_detail";
+
+export interface CaseSafetyFlag {
+    category: CaseSafetyCategory;
+    severity: "critical" | "high" | "medium";
+    matched: string[];
+    note: string;
+}
+
+export type CaseProofReason =
+    | "no_document_cited"
+    | "no_page_cited"
+    | "cited_document_not_available"
+    | "page_beyond_document"
+    | "disputed";
+
+export interface CaseProofLine {
+    entry_id: string;
+    kind: string;
+    text: string;
+    side_id: string;
+    on: string | null;
+    standing: string;
+    status: "supported" | "not_yet_proven";
+    reasons: CaseProofReason[];
+    disputed_by: string[];
+    citations: CaseCitation[];
+    safety: CaseSafetyFlag[];
+}
+
+export interface CaseProofReport {
+    supported: CaseProofLine[];
+    not_yet_proven: CaseProofLine[];
+    safety_counts: Partial<Record<CaseSafetyCategory, number>>;
+    limits: { supported: string; not_yet_proven: string };
+}
+
+export async function getCaseTimeline(caseId: string): Promise<{ case: { id: string; title: string }; timeline: CaseTimeline }> {
+    return apiRequest("cases.reports", casePath(caseId, "/timeline"));
+}
+
+export async function checkCaseSafety(
+    caseId: string,
+    input: { text: string; cited?: boolean },
+): Promise<{ flags: CaseSafetyFlag[]; clear: boolean }> {
+    return postJson("cases.reports", casePath(caseId, "/safety-check"), input);
 }
 
 export type CaseExportFormat = "json" | "csv";

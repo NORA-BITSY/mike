@@ -35,7 +35,7 @@ const DIGEST = "a".repeat(64);
 function view(over: Partial<CaseReportView> = {}): CaseReportView {
     return {
         report: {
-            format: "nora-case-report-v1",
+            format: "nora-case-report-v2",
             as_of: "2026-12-10",
             case: { id: "case-1", title: "In re A.B.", case_number: "26JC12", jurisdiction: "us-wi", status: "active" },
             pack: { id: "us-wi-chips", version: "0.1.0", status: "draft" },
@@ -106,6 +106,24 @@ function view(over: Partial<CaseReportView> = {}): CaseReportView {
                 communications: { total: 4, awaiting_reply: 1, replied: 2 },
             },
             scoring: null,
+            timeline: {
+                events: [
+                    { key: "document:d1", on: "2026-02-01", source: "document", kind: "filing", title: "Visit log", side_id: "dept", visibility: "shared", standing: null, date_from: "filed_on", entry_id: null, case_document_id: "d1", order_id: null, citations: [] },
+                    { key: "entry:e1", on: "2026-02-03", source: "entry", kind: "visit", title: "Visit held", side_id: "father", visibility: "shared", standing: "agreed", date_from: "on", entry_id: "e1", case_document_id: null, order_id: null, citations: [{ case_document_id: "d1", title: "Visit log", page: 2, note: null, usable: true }] },
+                ],
+                undated: [{ entry_id: "e9", kind: "note", title: "Undated note", side_id: "father", visibility: "shared" }],
+                limit: "The timeline lists dated statements and filings in date order.",
+            },
+            proof: {
+                supported: [
+                    { entry_id: "e1", kind: "visit", text: "Visit held", side_id: "father", on: "2026-02-03", standing: "agreed", status: "supported", reasons: [], disputed_by: [], citations: [{ case_document_id: "d1", title: "Visit log", page: 2, note: null, usable: true }], safety: [] },
+                ],
+                not_yet_proven: [
+                    { entry_id: "e2", kind: "statement", text: "They fabricated the notes", side_id: "father", on: null, standing: "contested", status: "not_yet_proven", reasons: ["no_document_cited", "disputed"], disputed_by: ["dept"], citations: [], safety: [{ category: "unsupported_accusation", severity: "high", matched: ["fabricated"], note: "Accuses without a page." }] },
+                ],
+                safety_counts: { unsupported_accusation: 1 },
+                limits: { supported: "Supported means a page is cited.", not_yet_proven: "Not yet proven does not mean false." },
+            },
             digest: { algorithm: "sha256", value: DIGEST },
             signature: null,
         },
@@ -156,6 +174,16 @@ describe("CaseReport", () => {
 
         expect(screen.getByText("4 recorded. 1 awaiting a reply. 2 replied.")).toBeInTheDocument();
         expect(screen.getByText("This case's jurisdiction pack does not define scores.")).toBeInTheDocument();
+        const timeline = screen.getByRole("table", { name: "Timeline" });
+        expect(within(timeline).getAllByRole("row")[1]).toHaveTextContent("Filed: Visit log");
+        expect(within(timeline).getAllByRole("row")[2]).toHaveTextContent("Visit log, p. 2");
+        expect(screen.getByText("1 shared statement has no date and is not on the timeline.")).toBeInTheDocument();
+        const supported = screen.getByRole("table", { name: "Supported by documents" });
+        expect(within(supported).getByRole("row", { name: /Visit held/ })).toHaveTextContent("Visit log, p. 2");
+        const notYet = within(screen.getByRole("table", { name: "Not yet proven" })).getByRole("row", { name: /fabricated/ });
+        expect(notYet).toHaveTextContent("No document cited; Disputed by Department");
+        expect(notYet).toHaveTextContent("Accusation with no page cited (high)");
+        expect(screen.getByText("Not yet proven does not mean false.")).toBeInTheDocument();
         expect(screen.getByTestId("report-digest")).toHaveTextContent(DIGEST);
         expect(screen.getByText("Unsigned. The server holds no signing key.")).toBeInTheDocument();
 

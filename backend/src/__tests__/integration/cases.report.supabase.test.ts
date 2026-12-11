@@ -12,6 +12,7 @@ import {
   recordCaseTrackEntry,
   signCaseReport,
 } from "../../modules/cases/cases.service";
+import { checkCaseSafety, getCaseTimeline } from "../../modules/cases/cases.proof";
 
 // Gated: runs only against a real (local) Supabase stack, like the other
 // *.supabase.test.ts files. src/__tests__/sql/nora-case-report.isolation.sql
@@ -82,6 +83,22 @@ maybeDescribe("case reports against a real stack", () => {
       expect(asParent.data.report.digest).toEqual(asWorker.data.report.digest);
       expect(asParent.data.report.requirements.map((r) => r.action)).toEqual(["Complete parenting classes"]);
       expect(asParent.data.report.tracks.visitation.totals.recorded).toBe(1);
+
+      // Phase D: the uncited shared visit is "not yet proven" and on the shared
+      // timeline; the agency's private draft is only on the agency's own timeline.
+      expect(asParent.data.report.format).toBe("nora-case-report-v2");
+      expect(asParent.data.report.proof.supported).toEqual([]);
+      expect(asParent.data.report.proof.not_yet_proven.map((l) => [l.kind, l.reasons])).toEqual([["visit", ["no_document_cited"]]]);
+      expect(asParent.data.report.timeline.events.map((e) => e.on)).toEqual(["2025-10-20"]);
+      const workerTimeline = await getCaseTimeline(db, { ...worker, caseId });
+      const parentTimeline = await getCaseTimeline(db, { ...parent, caseId });
+      if (!workerTimeline.ok || !parentTimeline.ok) throw new Error("timeline refused");
+      expect(workerTimeline.data.timeline.events.map((e) => [e.on, e.visibility])).toEqual([["2025-10-20", "shared"], ["2025-10-21", "side"]]);
+      expect(parentTimeline.data.timeline.events.map((e) => e.on)).toEqual(["2025-10-20"]);
+      const safety = await checkCaseSafety(db, { ...parent, caseId, body: { text: "They lied in the report." } });
+      expect(safety.ok && safety.data.flags.map((f) => f.category)).toEqual(["unsupported_accusation"]);
+      const outsider = await checkCaseSafety(db, { userId: "00000000-0000-4000-8000-000000000099", caseId, body: { text: "x" } });
+      expect(outsider.ok).toBe(false);
 
       const scores = await getCaseScores(db, { ...parent, caseId, asOf });
       if (!scores.ok || !scores.data.scoring) throw new Error("scores refused");

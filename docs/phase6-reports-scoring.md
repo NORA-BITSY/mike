@@ -34,7 +34,9 @@ scores. `sealManifest` adds a SHA-256 `digest` over its canonical form and,
 when `MANIFEST_SIGNING_KEY` is set, an Ed25519 signature
 (docs/tamper-evident-exports.md). The body carries `format:
 "nora-case-report-v1"`, so a report digest cannot be mistaken for a project
-manifest's.
+manifest's. Phase D moved it to `nora-case-report-v2`, adding the timeline
+and the supported / not yet proven sections
+([`nora-case-timeline-proof.md`](nora-case-timeline-proof.md)).
 
 Who reads the report, and when, is not in the body. Sign-offs are not either:
 signing must not change what was signed.
