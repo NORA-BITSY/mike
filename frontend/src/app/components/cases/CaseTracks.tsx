@@ -474,7 +474,7 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                     <p className={MUTED_TEXT_CLASS}>
                         As of {data.as_of}.{" "}
                         {data.pack
-                            ? "Flags come from the case's jurisdiction pack; resolve them under Manifest and flags."
+                            ? "Flags come from the case's jurisdiction pack; resolve them under What's missing."
                             : "No jurisdiction pack covers this case, so the tracks raise no flags."}
                     </p>
                     <TrackFlags flags={flagsByTrack[shownTrack]} />
@@ -868,7 +868,7 @@ function PermanencyTrack({ data, seat, canWrite, panel, setPanel, submit, sideLa
                             : ""}
                     </p>
                 ) : (
-                    <p className={MUTED_TEXT_CLASS}>State the removal date under Manifest and flags to count time out of home.</p>
+                    <p className={MUTED_TEXT_CLASS}>State the removal date under What&apos;s missing to count time out of home.</p>
                 )}
             </div>
 
@@ -888,7 +888,7 @@ function PermanencyTrack({ data, seat, canWrite, panel, setPanel, submit, sideLa
                         </ul>
                     </>
                 ) : (
-                    <p className={MUTED_TEXT_CLASS}>No conditions for return recorded under Orders and requirements.</p>
+                    <p className={MUTED_TEXT_CLASS}>No conditions for return recorded under Court orders and to-dos.</p>
                 )}
             </div>
 

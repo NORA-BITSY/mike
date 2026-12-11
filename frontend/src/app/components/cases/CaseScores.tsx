@@ -238,7 +238,7 @@ export function CaseScores({ caseId }: { caseId: string }) {
         <section aria-labelledby="case-scores-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-scores-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Scores
+                    Scores and report
                 </h2>
                 <Link
                     href={reportHref}
