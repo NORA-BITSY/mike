@@ -96,7 +96,7 @@ says so on every entry.
 
 ## What slice 2 changed
 
-- `nora_cases.case_type` (migration `20261211_03_nora_case_types.sql`),
+- `nora_cases.case_type` (migration `20261211_04_nora_case_types.sql`),
   `not null default 'chips'`, checked against the six ids. Every existing case
   becomes a CHIPS case, which it is.
 - `nora_create_case` takes `p_case_type` (default `chips`). A caller that

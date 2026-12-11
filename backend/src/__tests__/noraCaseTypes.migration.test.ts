@@ -9,7 +9,7 @@ import { CASE_TYPES } from "../modules/cases/cases.service";
 // nothing is opened to a browser session, and that the case-type list matches.
 
 const repoRoot = path.resolve(__dirname, "../../..");
-const migration = readFileSync(path.join(repoRoot, "backend/migrations/20261211_03_nora_case_types.sql"), "utf8");
+const migration = readFileSync(path.join(repoRoot, "backend/migrations/20261211_04_nora_case_types.sql"), "utf8");
 const schema = readFileSync(path.join(repoRoot, "backend/schema.sql"), "utf8");
 const squash = (sql: string) => sql.replace(/\s+/g, " ").toLowerCase();
 
@@ -17,7 +17,7 @@ describe("the NORA case types migration", () => {
   it("is carried verbatim by schema.sql and listed in its ledger", () => {
     const body = migration.split("\n").slice(1).join("\n").trim();
     expect(schema).toContain(body);
-    expect(schema).toContain("('20261211_03_nora_case_types.sql')");
+    expect(schema).toContain("('20261211_04_nora_case_types.sql')");
   });
 
   it("gives every existing and every unnamed case the chips type", () => {

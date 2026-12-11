@@ -1,4 +1,4 @@
--- Behavioural proof for backend/migrations/20261211_03_nora_case_types.sql:
+-- Behavioural proof for backend/migrations/20261211_04_nora_case_types.sql:
 -- cases that exist before case types keep working, unchanged, as CHIPS cases.
 --
 -- Run it against a database that does NOT yet have the migration (the real
@@ -57,7 +57,7 @@ create temporary table before_seat on commit drop as
                                              (select v from t where k = 'old'));
 
 -- 2. The migration. -----------------------------------------------------------
-\ir ../../../migrations/20261211_03_nora_case_types.sql
+\ir ../../../migrations/20261211_04_nora_case_types.sql
 
 -- 3. The old case is a CHIPS case, and its seat reads exactly as before. ------
 select pg_temp.expect(

@@ -22,6 +22,7 @@ import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serv
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
 import { pageTexts, readPdf } from "./cases.docket";
+import { queueCaseEnrichment } from "./cases.enrichment";
 import { requireMembership } from "./cases.shared";
 
 export const MAX_SEARCH_QUERY = 300;
@@ -180,6 +181,8 @@ export async function handleCaseSearchIndex(db: Db, job: DbJob): Promise<Record<
   }
   const embeddings = await embedOrNull(embedder, passages);
   const stored = await writeIndex(db, target, { status: "indexed" }, passages, embeddings, model);
+  // New passages drop the old findings with them; enrich them afresh.
+  await queueCaseEnrichment(db, { caseId: target.case_id, caseDocumentId: target.id, force: true });
   return { outcome: "indexed", pages: texts.length, passages: stored, embedded: embeddings !== null };
 }
 

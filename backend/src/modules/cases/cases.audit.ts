@@ -46,6 +46,7 @@ export const CASE_AUDIT_ACTIONS = [
   "case.proposal.adopted",
   "case.report.signed",
   "case.report.exported",
+  "case.collection.exported",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
