@@ -83,6 +83,8 @@ describe("CasesOverview", () => {
         await userEvent.type(screen.getByLabelText("Side name"), "Mother");
         await userEvent.click(screen.getByRole("button", { name: "Kind of case" }));
         await userEvent.click(screen.getByRole("menuitem", { name: "Child welfare (CHIPS / dependency)" }));
+        await userEvent.click(screen.getByRole("button", { name: "Your part in the case" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: "Respondent" }));
         await userEvent.click(screen.getByRole("button", { name: "Open case" }));
         await waitFor(() =>
             expect(mocks.createCase).toHaveBeenCalledWith({
@@ -93,6 +95,7 @@ describe("CasesOverview", () => {
                 side_kind: "parent",
                 side_label: "Mother",
                 role: "party",
+                party_role: "respondent",
             }),
         );
         expect(mocks.push).toHaveBeenCalledWith("/cases/case-2");

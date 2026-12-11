@@ -4767,7 +4767,71 @@ export type CaseType =
     | "housing_eviction"
     | "school_accommodations"
     | "public_benefits"
-    | "general_civil";
+    | "general_civil"
+    | "consumer"
+    | "criminal_defense"
+    | "probate"
+    | "employment"
+    | "civil_rights"
+    | "small_claims"
+    | "administrative"
+    | "appeal"
+    | "post_judgment";
+
+/** Practice area of a case type (docs/nora-case-parties.md). */
+export type PracticeArea =
+    | "civil"
+    | "family"
+    | "child_welfare"
+    | "criminal"
+    | "consumer"
+    | "housing"
+    | "administrative"
+    | "probate"
+    | "employment"
+    | "civil_rights"
+    | "small_claims"
+    | "appellate"
+    | "post_judgment";
+
+/** What a side or party is in the proceeding. */
+export type PartyRole =
+    | "plaintiff"
+    | "defendant"
+    | "petitioner"
+    | "respondent"
+    | "appellant"
+    | "appellee"
+    | "creditor"
+    | "debtor"
+    | "tenant"
+    | "landlord"
+    | "employee"
+    | "employer"
+    | "guardian_ad_litem"
+    | "agency"
+    | "court"
+    | "other";
+
+export type PartyEntity = "person" | "organization" | "government";
+
+/** A named person or organization in a case, with or without an account. */
+export interface CaseParty {
+    id: string;
+    side_id: string;
+    name: string;
+    entity: PartyEntity;
+    /** Null: the party has its side's role. */
+    party_role: PartyRole | null;
+    added_by: string | null;
+    created_at: string;
+}
+
+export interface CaseParties {
+    practice_area: PracticeArea;
+    suggested_roles: PartyRole[];
+    parties: CaseParty[];
+}
 
 /** Groups of track statements; "communications" is generic, the rest belong to a case type. */
 export type CaseTrackGroup = "communications" | "visitation" | "permanency" | "barriers" | "assistance";
@@ -4795,6 +4859,8 @@ export interface CaseSide {
     id: string;
     kind: CaseSideKind;
     label: string;
+    /** Absent from a backend older than parties; null when never set. */
+    party_role?: PartyRole | null;
     created_at: string;
 }
 
@@ -4846,6 +4912,7 @@ export interface CreateCaseInput {
     side_kind: CaseSideKind;
     side_label: string;
     role: CaseRole;
+    party_role?: PartyRole | null;
 }
 
 /**
@@ -4878,6 +4945,39 @@ export async function createCase(input: CreateCaseInput): Promise<CaseMembership
 
 export async function getCaseDetail(caseId: string): Promise<CaseDetail> {
     return apiRequest<CaseDetail>("cases.get", casePath(caseId));
+}
+
+export async function listCaseParties(caseId: string): Promise<CaseParties> {
+    return apiRequest<CaseParties>("cases.parties", casePath(caseId, "/parties"));
+}
+
+export async function addCaseParty(
+    caseId: string,
+    input: { side_id?: string; name: string; entity: PartyEntity; party_role?: PartyRole | null },
+): Promise<CaseParty> {
+    return apiRequest<CaseParty>("cases.parties", casePath(caseId, "/parties"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function removeCaseParty(caseId: string, partyId: string): Promise<void> {
+    await apiRequest("cases.parties", casePath(caseId, `/parties/${encodeURIComponent(partyId)}`), {
+        method: "DELETE",
+    });
+}
+
+export async function setCaseSideRole(
+    caseId: string,
+    sideId: string,
+    partyRole: PartyRole | null,
+): Promise<{ side_id: string; party_role: PartyRole | null }> {
+    return apiRequest("cases.parties", casePath(caseId, `/sides/${encodeURIComponent(sideId)}/role`), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ party_role: partyRole }),
+    });
 }
 
 export async function inviteToCase(

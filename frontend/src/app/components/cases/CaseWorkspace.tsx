@@ -32,6 +32,7 @@ import { CaseAssistantRail } from "./CaseAssistantRail";
 import { CaseDocketLoad } from "./CaseDocketLoad";
 import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
+import { CaseParties, sideRoleLabel } from "./CaseParties";
 import { CaseRequestGaps } from "./CaseRequestGaps";
 import { CaseRequirements } from "./CaseRequirements";
 import { CaseScores } from "./CaseScores";
@@ -185,6 +186,13 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                             </div>
 
                             <div id={CASE_STAGE_ANCHORS.people} className="scroll-mt-16 space-y-8">
+                                <CaseParties
+                                    caseId={caseId}
+                                    seat={seat}
+                                    sides={detail.sides}
+                                    members={detail.members}
+                                    onSidesChanged={() => void load()}
+                                />
                                 <section aria-labelledby="case-sides-heading">
                                     <h2 id="case-sides-heading" className={SECTION_HEADING_CLASS}>
                                         People on this case
@@ -204,7 +212,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                                                                     {own ? " (your side)" : ""}
                                                                 </p>
                                                                 <p className={MUTED_TEXT_CLASS}>
-                                                                    {SIDE_KIND_LABELS[side.kind]}
+                                                                    {sideRoleLabel(side)}
                                                                 </p>
                                                             </div>
                                                             {members.length === 0 ? (

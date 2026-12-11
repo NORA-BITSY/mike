@@ -6,6 +6,8 @@
   workbench for self-represented litigants in every practice area; CHIPS is
   one use case. Read before designing or naming anything.
 - [Cases](cases.md) — the shared, two-sided case record at the core
+- [Parties and practice areas](nora-case-parties.md) — party roles, parties
+  without accounts, case types for every practice area
 - [Case types](nora-case-types.md), [jurisdiction packs](jurisdiction-packs.md)
   and [managed models](nora-managed-models.md)
 

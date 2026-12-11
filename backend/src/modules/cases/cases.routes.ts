@@ -116,6 +116,10 @@ import {
   startCaseDropboxImport,
   withdrawCaseDocument,
   withdrawCaseEntry,
+  addCaseParty,
+  listCaseParties,
+  removeCaseParty,
+  setCaseSideRole,
 } from "./cases.service";
 
 export const casesRouter = Router();
@@ -242,6 +246,65 @@ casesRouter.delete(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(204).send();
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/parties",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await listCaseParties(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/parties",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await addCaseParty(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+casesRouter.delete(
+  "/:caseId/parties/:partyId",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await removeCaseParty(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      partyId: req.params.partyId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(204).send();
+  }),
+);
+
+casesRouter.put(
+  "/:caseId/sides/:sideId/role",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await setCaseSideRole(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      sideId: req.params.sideId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
   }),
 );
 
