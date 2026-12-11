@@ -121,13 +121,28 @@ HOW = f"""<section class="page-head"><div class="wrap">
 
 <section class="band tint"><div class="wrap">
 <h2>About search</h2>
-<p class="lede" style="margin-top:16px">Search in NORA One today finds the exact words you type, across every readable page, and tells you how many pages it could read. It does not yet understand meaning, so searching "visit" will not find "parenting time". Search by meaning is being built and is not in the alpha yet.</p>
+<p class="lede" style="margin-top:16px">Search in NORA One finds the exact words you type, across every readable page, and tells you how many pages it could read. Each result shows its document and page. Search by meaning, so that searching "visit" can also find "parenting time", is built but switched off in the alpha for now. When it is switched on, it runs on NORA's own server: your text is not sent to another company for it.</p>
 </div></section>
 
-<section class="band"><div class="wrap two">
+<section class="band"><div class="wrap">
+<h2>More in the workspace</h2>
+<p class="lede" style="margin-top:16px">Pick your case type when you open a case: child welfare (CHIPS), family court, housing or eviction, school accommodations, public benefits, or another civil matter. Rule checks exist only for Wisconsin CHIPS so far.</p>
+<h3 style="margin-top:32px">Being added</h3>
+<p class="depth">These are built and being tested. They are not in the alpha yet.</p>
+<div class="grid">
+<div class="card"><h3>Timeline and proof report</h3><p>Dated events from your record in order, and a report that separates what a shared document supports, on a page you can open, from what is not yet proven. It does not say whether something is true or what to do next.</p></div>
+<div class="card"><h3>Records you asked for</h3><p>List what you asked the other side for and mark what came back, so you can see what is still missing, with the papers behind each item.</p></div>
+<div class="card"><h3>What the court did</h3><p>For each filing, whether it was only proposed, declined, signed, entered or stayed, with the steps it rests on. A proposed order is never shown as an order.</p></div>
+<div class="card"><h3>Findings with their quote</h3><p>Names, dates, case numbers and statutes pulled from your papers, each with the exact words it came from, checked word for word against that page. Then one sealed file of your shared record to keep or hand over.</p></div>
+<div class="card"><h3>Possible copies</h3><p>A note when two uploads look like copies of the same pages, and a preview of a Dropbox import before anything is copied.</p></div>
+</div>
+</div></section>
+
+<section class="band tint"><div class="wrap two">
 <div><h3 style="margin-bottom:14px">NORA One will</h3><ul class="list"><li>Keep your papers together and unchanged</li><li>Make scanned pages readable and searchable</li><li>Show the page and words behind each finding</li><li>Flag what may be missing, conflicting or overdue</li><li>Say so when your papers don't answer something</li></ul></div>
 <div><h3 style="margin-bottom:14px">NORA One won't</h3><ul class="list gold"><li>Give legal advice or tell you what to file</li><li>Predict how your case will turn out</li><li>File papers or talk to the court for you</li><li>Count anything as fact until you say yes</li></ul></div>
 </div>
+<div class="wrap">
 <p class="quiet" style="margin-top:28px">NORA One is in invite-only alpha. It is not a law firm and does not give legal advice. Always check important details against the original documents.</p>
 <p><a class="btn" href="alpha.html">Join the alpha</a></p>
 </div></section>"""
@@ -173,7 +188,7 @@ QA = [
  ("Is NORA One legal advice?", "<p>No. NORA One is a self-help tool. It helps you organise and read your own papers. It does not tell you what to do, predict how your case will go, or replace a lawyer. NORA Foundation is not a law firm.</p>"),
  ("Does a person check every finding?", "<p>No. You review every suggestion and its source before you rely on it. Nothing NORA One finds becomes part of your record until you say yes.</p>"),
  ("Does NORA One use AI?", "<p>Splitting, naming and pulling dates from court papers are done with written rules that can be checked. Some features may use an AI model from an outside provider. The privacy page will say which features, which providers, and what is sent, before anyone uploads real papers.</p>"),
- ("Can I search by meaning?", "<p>Not yet. Search finds the exact words you type. Search by meaning is being built and is not part of the alpha yet.</p>"),
+ ("Can I search by meaning?", "<p>Not yet. Search finds the exact words you type. Search by meaning is built but switched off in the alpha for now. When it is on, it runs on NORA's own server, so your text is not sent to another company for it.</p>"),
  ("Is it free?", "<p>Yes, during the alpha. We will say what costs money before anything changes, and nobody will be charged without agreeing first. We are not taking donations yet.</p>"),
  ("Is my information safe?", "<p>Please read the <a href=\"privacy.html\">draft privacy page</a>. It is still under review. Until it is final, please don't upload real juvenile or family court records. What we can say now: your files are kept exactly as you uploaded them, and your side's private notes are not visible to other sides.</p>"),
  ("Which places does it work for?", "<p>Keeping papers together, reading scans and word search work for any matter. Checks against court orders and rules exist only for Wisconsin child welfare (CHIPS) cases so far, and those rules are still being checked.</p>"),
