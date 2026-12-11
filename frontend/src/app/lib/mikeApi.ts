@@ -5329,6 +5329,80 @@ export async function startCaseDropboxImport(
     );
 }
 
+// Ingestion hygiene (docs/nora-ingest-hygiene.md): what a Dropbox import
+// would do, without doing it, and possible copies among the documents.
+
+export type DropboxDryRunVerdict =
+    | "new"
+    | "changed_since_import"
+    | "previously_imported"
+    | "already_filed"
+    | "same_bytes_filed"
+    | "repeat_in_selection"
+    | "unsupported_type"
+    | "too_large";
+
+export interface DropboxDryRunFile {
+    id: string;
+    name: string;
+    path: string;
+    size: number | null;
+    verdict: DropboxDryRunVerdict;
+    name_problems: string[];
+}
+
+export interface DropboxDryRun {
+    files: DropboxDryRunFile[];
+    totals: {
+        files: number;
+        bytes: number;
+        would_import: number;
+        would_import_bytes: number;
+        by_verdict: Record<DropboxDryRunVerdict, number>;
+        by_extension: Record<string, number>;
+        name_problems: number;
+    };
+    import_file_ids: string[];
+    over_batch_limit: boolean;
+    truncated: boolean;
+    batch_limit: number;
+}
+
+export async function dryRunCaseDropboxImport(
+    caseId: string,
+    input: { file_ids: string[] } | { folder: string; recursive?: boolean },
+): Promise<DropboxDryRun> {
+    return apiRequest<DropboxDryRun>("cases.documents", casePath(caseId, "/imports/dropbox/dry-run"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export type CaseDuplicateFinding =
+    | { kind: "same_bytes"; documents: [string, string] }
+    | { kind: "near_duplicate"; documents: [string, string]; similarity: number }
+    | {
+          kind: "contained";
+          part: string;
+          within: string;
+          pages: { from: number; to: number };
+          matchedPages: number;
+          partPages: number;
+          similarity: number;
+      };
+
+export interface CaseDuplicatesView {
+    findings: CaseDuplicateFinding[];
+    documents: number;
+    signed: number;
+    method: string;
+}
+
+export async function getCaseDuplicates(caseId: string): Promise<CaseDuplicatesView> {
+    return apiRequest<CaseDuplicatesView>("cases.documents", casePath(caseId, "/duplicates"));
+}
+
 export async function listCaseImports(caseId: string): Promise<CaseImportStatus[]> {
     const result = await apiRequest<{ imports: CaseImportStatus[] }>(
         "cases.documents",

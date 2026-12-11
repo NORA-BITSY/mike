@@ -58,6 +58,7 @@ import {
   trimmed,
   type CaseMembership,
 } from "./cases.shared";
+import { findImportedByDropboxHash, recordDropboxSource } from "./cases.sources";
 
 export const CASE_DOCUMENT_VISIBILITIES = ["shared", "side"] as const;
 export type CaseDocumentVisibility = (typeof CASE_DOCUMENT_VISIBILITIES)[number];
@@ -586,6 +587,11 @@ const IMPORT_ERROR_CODES = new Set([
   "unreadable_pdf",
 ]);
 
+/** Only PDFs are filed from Dropbox (the import and its dry run agree). */
+export function acceptsCaseFileName(name: string): boolean {
+  return /\.pdf$/i.test(name);
+}
+
 function refuse(code: string, cause?: unknown): NonRetryableJobError {
   // The person can see and fix these from the import list; nothing to report.
   return new NonRetryableJobError(code, { cause, reportLevel: null });
@@ -684,8 +690,16 @@ export async function handleCaseDropboxImport(
     throw error;
   }
   if (meta.kind !== "file") throw refuse("dropbox_not_found");
-  if (!/\.pdf$/i.test(meta.name)) throw refuse("unsupported_type");
+  if (!acceptsCaseFileName(meta.name)) throw refuse("unsupported_type");
   if (meta.size !== null && meta.size > MAX_CASE_FILE_BYTES) throw refuse("too_large");
+
+  // Bytes this side already imported, by Dropbox's own hash: answered
+  // without downloading anything (docs/nora-ingest-hygiene.md).
+  if (meta.contentHash) {
+    const known = await findImportedByDropboxHash(db, caseId, seat.data.side_id, meta.contentHash);
+    const live = known.find((id) => before.data.some((row) => row.id === id && !row.withdrawn_at));
+    if (live) return { outcome: "duplicate", case_document_id: live, downloaded: false };
+  }
 
   const workDir = await mkdtemp(path.join(tmpdir(), "case-import-"));
   try {
@@ -717,7 +731,19 @@ export async function handleCaseDropboxImport(
         row.content_sha256 === downloaded.sha256 &&
         !row.withdrawn_at,
     );
-    if (duplicate) return { outcome: "duplicate", case_document_id: duplicate.id };
+    if (duplicate) {
+      // A Dropbox filing from before source hashes were kept: keep it now,
+      // so the next import of these bytes skips the download.
+      if (duplicate.source === "dropbox" && meta.contentHash) {
+        await recordDropboxSource(db, {
+          caseDocumentId: duplicate.id,
+          caseId,
+          sideId: seat.data.side_id,
+          contentHash: meta.contentHash,
+        });
+      }
+      return { outcome: "duplicate", case_document_id: duplicate.id };
+    }
 
     const bytes = await readFile(localPath);
     const measured = await measurePdfPages(
@@ -812,6 +838,14 @@ export async function handleCaseDropboxImport(
         source: "dropbox",
       },
     });
+    if (meta.contentHash) {
+      await recordDropboxSource(db, {
+        caseDocumentId: caseDocumentId as string,
+        caseId,
+        sideId: seat.data.side_id,
+        contentHash: meta.contentHash,
+      });
+    }
     await queueCaseDocumentCheck(db, {
       caseId,
       userId,

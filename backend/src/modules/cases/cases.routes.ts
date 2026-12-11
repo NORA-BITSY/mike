@@ -23,6 +23,8 @@
 //   POST   /cases/:caseId/documents/:caseDocumentId/withdraw
 //   POST   /cases/:caseId/documents/dropbox-import     queue Dropbox files for import
 //   GET    /cases/:caseId/imports                      the caller's imports into the case
+//   POST   /cases/:caseId/imports/dropbox/dry-run      what an import would do (file_ids or folder); changes nothing
+//   GET    /cases/:caseId/duplicates                   possible copies among the documents the caller may see
 //   GET    /cases/:caseId/orders                       orders, versions, clauses, standing
 //   POST   /cases/:caseId/orders                       record an order with its first version
 //   POST   /cases/:caseId/orders/:orderId/versions     record a revision
@@ -105,6 +107,8 @@ import {
   listCaseDocuments,
   listCaseEntries,
   listCaseImports,
+  dryRunCaseDropboxImport,
+  getCaseDuplicates,
   listCases,
   listMyCaseInvitations,
   removeCaseMember,
@@ -342,6 +346,33 @@ casesRouter.post(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(202).json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/imports/dropbox/dry-run",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await dryRunCaseDropboxImport(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/duplicates",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseDuplicates(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
   }),
 );
 

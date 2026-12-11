@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { checkCaseNumber, type CaseNumberCheck } from "../../lib/caseNumber";
+import { inputHash, STAGE_VERSIONS } from "../../lib/ingest/inputHash";
 import { NonRetryableJobError } from "../../lib/dbq/runner";
 import type { DbJob } from "../../lib/dbq/types";
 import { OcrError } from "../../lib/ocr";
@@ -73,6 +74,22 @@ export async function handleCaseDocumentCheck(
   if (row.file_type !== "pdf") return { outcome: "skipped", reason: "not_pdf" };
   const key = row.pdf_storage_path ?? row.storage_path;
   if (!key) return { outcome: "skipped", reason: "no_file" };
+  const config = secondPassConfig();
+  const expected = inputHash("case_number_check", STAGE_VERSIONS.case_number_check, {
+    content_sha256: row.content_sha256,
+    reads: row.pdf_storage_path && row.pdf_storage_path !== row.storage_path ? "searchable_copy" : "original",
+    case_number: caseNumber,
+    second_pass: config.enabled,
+  });
+  const { data: prior, error: priorError } = await db
+    .from("nora_case_document_checks")
+    .select("input_hash")
+    .eq("case_document_id", caseDocumentId)
+    .maybeSingle();
+  if (priorError) throw priorError;
+  if ((prior as { input_hash: string | null } | null)?.input_hash === expected) {
+    return { outcome: "unchanged" };
+  }
 
   const bytes = await downloadFile(key);
   if (!bytes) throw new Error("case document file is not in storage");
@@ -89,7 +106,6 @@ export async function handleCaseDocumentCheck(
   if (!result) return { outcome: "skipped", reason: "no_case_number" };
   let engine: Engine = "text_layer";
 
-  const config = secondPassConfig();
   if (result.status !== "matched" && config.enabled) {
     const workDir = await mkdtemp(path.join(tmpdir(), "case-check-"));
     try {
@@ -120,6 +136,7 @@ export async function handleCaseDocumentCheck(
       case_number_status: result.status,
       case_number_found: result.status === "corrected" ? result.found.slice(0, 80) : null,
       engine,
+      input_hash: expected,
       checked_at: new Date().toISOString(),
     },
     { onConflict: "case_document_id" },

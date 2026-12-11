@@ -10,6 +10,7 @@ vi.mock("../cases.docket", async (importOriginal) => ({
 
 import { EMBEDDING_DIMENSIONS, setEmbedderForTests, type Embedder } from "../../../lib/search/embeddings";
 import type { DbJob } from "../../../lib/dbq/types";
+import { searchIndexInputHash } from "../cases.search";
 import { handleCaseSearchIndex, searchCase } from "../cases.service";
 
 // Who may see which passage is decided in the database
@@ -150,12 +151,19 @@ describe("handleCaseSearchIndex", () => {
     const fake = scriptedDb([
       ...target,
       { table: "nora_case_document_search_index", data: null },
+      { table: "nora_case_document_signatures", op: "upsert" },
       { rpc: "nora_replace_case_document_passages", data: 2 },
+      { table: "nora_case_document_search_index", op: "update" },
       { table: "db_jobs", op: "insert", data: { id: "enrich-job" } },
     ]);
     const out = await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toEqual({ outcome: "indexed", pages: 3, passages: 2, embedded: true });
-    const args = fake.calls[4].args as { p_passages: Array<Record<string, unknown>>; p_embedding_model: string };
+    // Pages too short to compare get no signature; the page count is kept.
+    expect(fake.calls[4].payload).toMatchObject({ case_document_id: FILED, page_count: 3, pages: [] });
+    expect(fake.calls[6].payload).toEqual({
+      input_hash: searchIndexInputHash({ content_sha256: SHA, file_type: "pdf", storage_path: "s", pdf_storage_path: "s" }, "test-model"),
+    });
+    const args = fake.calls[5].args as { p_passages: Array<Record<string, unknown>>; p_embedding_model: string };
     expect(args.p_embedding_model).toBe("test-model");
     expect(args.p_passages.map((p) => p.page_start)).toEqual([1, 3]);
     expect((args.p_passages[0].embedding as number[]).length).toBe(EMBEDDING_DIMENSIONS);
@@ -168,12 +176,15 @@ describe("handleCaseSearchIndex", () => {
     const fake = scriptedDb([
       ...target,
       { table: "nora_case_document_search_index", data: null },
+      { table: "nora_case_document_signatures", op: "upsert" },
       { rpc: "nora_replace_case_document_passages", data: 1 },
+      // No input hash: an index that should have embeddings is not current.
       { table: "db_jobs", op: "insert", data: { id: "enrich-job" } },
     ]);
     const out = await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toMatchObject({ outcome: "indexed", embedded: false });
-    const args = fake.calls[4].args as { p_passages: Array<Record<string, unknown>>; p_embedding_model: unknown };
+    fake.done();
+    const args = fake.calls[5].args as { p_passages: Array<Record<string, unknown>>; p_embedding_model: unknown };
     expect(args.p_embedding_model).toBeNull();
     expect(args.p_passages[0].embedding).toBeNull();
   });
@@ -182,12 +193,58 @@ describe("handleCaseSearchIndex", () => {
     setEmbedderForTests(async () => null);
     const fake = scriptedDb([
       ...target,
-      { table: "nora_case_document_search_index", data: { content_sha256: SHA, status: "indexed", embedding_model: null } },
+      {
+        table: "nora_case_document_search_index",
+        data: {
+          content_sha256: SHA,
+          status: "indexed",
+          embedding_model: null,
+          input_hash: searchIndexInputHash({ content_sha256: SHA, file_type: "pdf", storage_path: "s", pdf_storage_path: "s" }, null),
+        },
+      },
     ]);
     expect(await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }))).toEqual({
       outcome: "unchanged",
     });
     expect(mocks.readPdf).not.toHaveBeenCalled();
+  });
+
+  it("indexes again when the row predates input hashes or an input changed", async () => {
+    setEmbedderForTests(async () => null);
+    mocks.readPdf.mockResolvedValue({ bytes: Buffer.from("x"), searchable: null });
+    mocks.pageTexts.mockResolvedValue([""]);
+    const stale = [
+      { content_sha256: SHA, status: "indexed", embedding_model: null, input_hash: null },
+      {
+        content_sha256: SHA,
+        status: "indexed",
+        embedding_model: null,
+        // Made with a model that is now off.
+        input_hash: searchIndexInputHash({ content_sha256: SHA, file_type: "pdf", storage_path: "s", pdf_storage_path: "s" }, "old-model"),
+      },
+    ];
+    for (const existing of stale) {
+      const fake = scriptedDb([
+        ...target,
+        { table: "nora_case_document_search_index", data: existing },
+        { table: "nora_case_document_signatures", op: "upsert" },
+        { rpc: "nora_replace_case_document_passages", data: 0 },
+        { table: "nora_case_document_search_index", op: "update" },
+      ]);
+      expect(await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }))).toMatchObject({
+        outcome: "no_text",
+      });
+      fake.done();
+    }
+  });
+
+  it("changes the input hash with the rendition read, the model and the bytes", () => {
+    const base = { content_sha256: SHA, file_type: "pdf", storage_path: "s", pdf_storage_path: "s" };
+    const h = searchIndexInputHash(base, null);
+    expect(searchIndexInputHash({ ...base, pdf_storage_path: "ocr" }, null)).not.toBe(h);
+    expect(searchIndexInputHash(base, "m")).not.toBe(h);
+    expect(searchIndexInputHash({ ...base, content_sha256: "b".repeat(64) }, null)).not.toBe(h);
+    expect(searchIndexInputHash({ ...base }, null)).toBe(h);
   });
 
   it("records an unreadable PDF as failed instead of throwing", async () => {

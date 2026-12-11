@@ -16,8 +16,10 @@
 
 import { NonRetryableJobError } from "../../lib/dbq/runner";
 import type { DbJob } from "../../lib/dbq/types";
+import { inputHash, isCurrent, STAGE_VERSIONS } from "../../lib/ingest/inputHash";
+import { pageSignatures, SIGNATURE_VERSION, type PageSignature } from "../../lib/ingest/nearDuplicates";
 import { getEmbedder, type Embedder } from "../../lib/search/embeddings";
-import { passagesFromPages, type Passage } from "../../lib/search/passages";
+import { PASSAGE_OVERLAP, PASSAGE_WORDS, passagesFromPages, type Passage } from "../../lib/search/passages";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
@@ -84,10 +86,10 @@ async function readIndexTarget(db: Db, caseDocumentId: string): Promise<IndexTar
 async function currentIndex(
   db: Db,
   caseDocumentId: string,
-): Promise<{ content_sha256: string; status: string; embedding_model: string | null } | null> {
+): Promise<{ content_sha256: string; status: string; embedding_model: string | null; input_hash: string | null } | null> {
   const { data, error } = await db
     .from("nora_case_document_search_index")
-    .select("content_sha256, status, embedding_model")
+    .select("content_sha256, status, embedding_model, input_hash")
     .eq("case_document_id", caseDocumentId)
     .maybeSingle();
   if (error) throw error;
@@ -119,6 +121,56 @@ async function writeIndex(
   return (data as number | null) ?? 0;
 }
 
+/**
+ * Everything that decides a document's passages, embeddings and page
+ * signatures: the bytes, which rendition is read, the embedding model, the
+ * passage cutting and the signature method.
+ */
+export function searchIndexInputHash(
+  target: Pick<IndexTarget, "content_sha256" | "file_type" | "storage_path" | "pdf_storage_path">,
+  model: string | null,
+): string {
+  return inputHash("search_index", STAGE_VERSIONS.search_index, {
+    content_sha256: target.content_sha256,
+    file_type: target.file_type,
+    // The searchable copy, when there is one, is what pageTexts reads.
+    reads: target.pdf_storage_path && target.pdf_storage_path !== target.storage_path ? "searchable_copy" : "original",
+    embedding_model: model,
+    passage_words: PASSAGE_WORDS,
+    passage_overlap: PASSAGE_OVERLAP,
+    signatures: SIGNATURE_VERSION,
+  });
+}
+
+async function markIndexCurrent(db: Db, caseDocumentId: string, hash: string): Promise<void> {
+  const { error } = await db
+    .from("nora_case_document_search_index")
+    .update({ input_hash: hash })
+    .eq("case_document_id", caseDocumentId);
+  if (error) throw error;
+}
+
+async function writeSignatures(
+  db: Db,
+  target: IndexTarget,
+  pageCount: number,
+  pages: PageSignature[],
+): Promise<void> {
+  const { error } = await db.from("nora_case_document_signatures").upsert(
+    {
+      case_document_id: target.id,
+      case_id: target.case_id,
+      content_sha256: target.content_sha256,
+      method: SIGNATURE_VERSION,
+      page_count: pageCount,
+      pages,
+      signed_at: new Date().toISOString(),
+    },
+    { onConflict: "case_document_id" },
+  );
+  if (error) throw error;
+}
+
 async function embedOrNull(embedder: Embedder | null, passages: Passage[]): Promise<number[][] | null> {
   if (!embedder || passages.length === 0) return null;
   try {
@@ -148,18 +200,15 @@ export async function handleCaseSearchIndex(db: Db, job: DbJob): Promise<Record<
   const embedder = await getEmbedder();
   const model = embedder?.model ?? null;
   const existing = await currentIndex(db, target.id);
-  if (
-    !payload.force &&
-    existing &&
-    existing.content_sha256 === target.content_sha256 &&
-    existing.status !== "failed" &&
-    (existing.status === "no_text" || existing.embedding_model === model)
-  ) {
+  const expected = searchIndexInputHash(target, model);
+  if (!payload.force && isCurrent(existing, expected)) {
     return { outcome: "unchanged" };
   }
 
   if (target.file_type !== "pdf") {
     await writeIndex(db, target, { status: "no_text", errorKind: "not_pdf" }, [], null, null);
+    await writeSignatures(db, target, 0, []);
+    await markIndexCurrent(db, target.id, expected);
     return { outcome: "no_text" };
   }
   const source = await readPdf(target);
@@ -175,12 +224,18 @@ export async function handleCaseSearchIndex(db: Db, job: DbJob): Promise<Record<
     return { outcome: "failed" };
   }
   const passages = passagesFromPages(texts);
+  const signatures = pageSignatures(texts);
+  await writeSignatures(db, target, texts.length, signatures);
   if (passages.length === 0) {
     await writeIndex(db, target, { status: "no_text" }, [], null, null);
+    await markIndexCurrent(db, target.id, expected);
     return { outcome: "no_text", pages: texts.length };
   }
   const embeddings = await embedOrNull(embedder, passages);
   const stored = await writeIndex(db, target, { status: "indexed" }, passages, embeddings, model);
+  // An index that should have embeddings and has none is not current: the
+  // next run (or backfill) tries the model again.
+  if (!embedder || embeddings) await markIndexCurrent(db, target.id, expected);
   // New passages drop the old findings with them; enrich them afresh.
   await queueCaseEnrichment(db, { caseId: target.case_id, caseDocumentId: target.id, force: true });
   return { outcome: "indexed", pages: texts.length, passages: stored, embedded: embeddings !== null };
@@ -311,7 +366,7 @@ export async function searchCase(
 
 /**
  * Queue the index for filed documents that have none, or whose index is
- * out of date or failed. With all, every live document is queued; the job
+ * out of date, failed or made before input hashes were kept. With all, every live document is queued; the job
  * itself skips one that is already current. Returns how many were queued.
  */
 export async function backfillCaseSearch(
@@ -326,14 +381,14 @@ export async function backfillCaseSearch(
     .limit(10_000);
   if (error) throw error;
   const rows = (filed ?? []) as Array<{ id: string; case_id: string; content_sha256: string }>;
-  const known = new Map<string, { content_sha256: string; status: string }>();
+  const known = new Map<string, { content_sha256: string; status: string; input_hash: string | null }>();
   if (!opts.all) {
     const { data: idx, error: idxError } = await db
       .from("nora_case_document_search_index")
-      .select("case_document_id, content_sha256, status")
+      .select("case_document_id, content_sha256, status, input_hash")
       .limit(10_000);
     if (idxError) throw idxError;
-    for (const r of (idx ?? []) as Array<{ case_document_id: string; content_sha256: string; status: string }>) {
+    for (const r of (idx ?? []) as Array<{ case_document_id: string; content_sha256: string; status: string; input_hash: string | null }>) {
       known.set(r.case_document_id, r);
     }
   }
@@ -341,7 +396,7 @@ export async function backfillCaseSearch(
   for (const row of rows) {
     if (queued >= opts.limit) break;
     const k = known.get(row.id);
-    if (k && k.content_sha256 === row.content_sha256 && k.status !== "failed") continue;
+    if (k && k.content_sha256 === row.content_sha256 && k.status !== "failed" && k.input_hash) continue;
     await opts.enqueue({ caseId: row.case_id, caseDocumentId: row.id });
     queued++;
   }

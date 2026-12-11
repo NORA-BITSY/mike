@@ -382,12 +382,13 @@ export function isDropboxId(value: unknown): value is string {
 }
 
 /**
- * One page of a folder's direct children. `path` is "" for the root, a
- * "/path", or an "id:..." folder id. Pass the returned cursor to continue.
+ * One page of a folder's direct children (or, with recursive, everything
+ * under it). `path` is "" for the root, a "/path", or an "id:..." folder
+ * id. Pass the returned cursor to continue.
  */
 export async function listDropboxFolder(
   accessToken: string,
-  input: { path?: string; cursor?: string },
+  input: { path?: string; cursor?: string; recursive?: boolean },
 ): Promise<{ entries: DropboxEntry[]; cursor: string; hasMore: boolean }> {
   const page = input.cursor
     ? await apiCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>(
@@ -396,7 +397,12 @@ export async function listDropboxFolder(
     : await apiCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>(
         accessToken,
         "/files/list_folder",
-        { path: input.path ?? "", recursive: false, limit: 500, include_non_downloadable_files: false },
+        {
+          path: input.path ?? "",
+          recursive: input.recursive === true,
+          limit: 500,
+          include_non_downloadable_files: false,
+        },
         "list that folder",
       );
   return {

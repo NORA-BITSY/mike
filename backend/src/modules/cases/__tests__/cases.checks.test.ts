@@ -64,6 +64,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   side_id: SIDE,
   document_id: DOC,
   file_type: "pdf",
+  content_sha256: "a".repeat(64),
   withdrawn_at: null,
   storage_path: `documents/${USER}/${DOC}/scan.pdf`,
   pdf_storage_path: `converted-pdfs/${USER}/${DOC}.pdf`,
@@ -88,6 +89,7 @@ function readsThenRecords() {
   return scriptedDb([
     { rpc: "nora_case_memberships", data: [seat()] },
     { rpc: "nora_case_documents_for", data: [row()] },
+    { table: "nora_case_document_checks", data: null },
     { table: "nora_case_document_checks", op: "upsert" },
   ]);
 }
@@ -105,7 +107,7 @@ describe("the case-number check job", () => {
     expect(mocks.downloadFile).toHaveBeenCalledWith(`converted-pdfs/${USER}/${DOC}.pdf`);
     // A match needs no second reading.
     expect(mocks.secondPassPages).not.toHaveBeenCalled();
-    expect(fake.calls[2].payload).toMatchObject({
+    expect(fake.calls[3].payload).toMatchObject({
       case_document_id: FILED,
       case_number_status: "matched",
       case_number_found: null,
@@ -118,7 +120,7 @@ describe("the case-number check job", () => {
     mocks.extractPdfText.mockResolvedValue("Case No. 20243C000051");
     const fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
-    expect(fake.calls[2].payload).toMatchObject({
+    expect(fake.calls[3].payload).toMatchObject({
       case_number_status: "corrected",
       case_number_found: "20243C000051",
       engine: "text_layer",
@@ -132,7 +134,7 @@ describe("the case-number check job", () => {
     const fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
     expect(mocks.secondPassPages).toHaveBeenCalledTimes(1);
-    expect(fake.calls[2].payload).toMatchObject({
+    expect(fake.calls[3].payload).toMatchObject({
       case_number_status: "matched",
       engine: "paddleocr",
     });
@@ -144,12 +146,12 @@ describe("the case-number check job", () => {
     mocks.secondPassPages.mockResolvedValueOnce([{ text: "Notice", confidence: 0.9 }]);
     let fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
-    expect(fake.calls[2].payload).toMatchObject({ case_number_status: "corrected", engine: "text_layer" });
+    expect(fake.calls[3].payload).toMatchObject({ case_number_status: "corrected", engine: "text_layer" });
 
     mocks.secondPassPages.mockRejectedValueOnce(new OcrError("ocr.timeout", "slow"));
     fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
-    expect(fake.calls[2].payload).toMatchObject({ case_number_status: "corrected", engine: "text_layer" });
+    expect(fake.calls[3].payload).toMatchObject({ case_number_status: "corrected", engine: "text_layer" });
   });
 
   it("reads the file as filed when there is no searchable copy", async () => {
@@ -157,10 +159,40 @@ describe("the case-number check job", () => {
     const fake = scriptedDb([
       { rpc: "nora_case_memberships", data: [seat()] },
       { rpc: "nora_case_documents_for", data: [row({ pdf_storage_path: null })] },
+      { table: "nora_case_document_checks", data: null },
       { table: "nora_case_document_checks", op: "upsert" },
     ]);
     await handleCaseDocumentCheck(fake.db, job());
     expect(mocks.downloadFile).toHaveBeenCalledWith(`documents/${USER}/${DOC}/scan.pdf`);
+  });
+
+  it("does no work when the file, number and settings are unchanged since the last check", async () => {
+    mocks.extractPdfText.mockResolvedValue("Case No. 2024JC000051");
+    const first = readsThenRecords();
+    await handleCaseDocumentCheck(first.db, job());
+    const hash = (first.calls[3].payload as { input_hash: string }).input_hash;
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    mocks.downloadFile.mockClear();
+
+    const again = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_case_documents_for", data: [row()] },
+      { table: "nora_case_document_checks", data: { input_hash: hash } },
+    ]);
+    await expect(handleCaseDocumentCheck(again.db, job())).resolves.toEqual({ outcome: "unchanged" });
+    again.done();
+    expect(mocks.downloadFile).not.toHaveBeenCalled();
+
+    // Turning the second pass on is a changed input: the check runs again.
+    mocks.secondPassEnabled.value = true;
+    const changed = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat()] },
+      { rpc: "nora_case_documents_for", data: [row()] },
+      { table: "nora_case_document_checks", data: { input_hash: hash } },
+      { table: "nora_case_document_checks", op: "upsert" },
+    ]);
+    await expect(handleCaseDocumentCheck(changed.db, job())).resolves.toMatchObject({ outcome: "checked" });
+    expect((changed.calls[3].payload as { input_hash: string }).input_hash).not.toBe(hash);
   });
 
   it("skips a case without a number before reading any file", async () => {
