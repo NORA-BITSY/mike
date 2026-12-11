@@ -134,9 +134,13 @@ boundaries), scored by `splitter_testset.py evaluate` on the output of
 
 Stripped, the rules leave 563 pairs open; misses are mostly short filings
 with no caption or page numbering (responses, invoices, letters, exhibits).
-That is the case the model step is for. The proposed gate (recall at least
-0.97, precision at least 0.90 on stripped input) is **not met** by the rules
-alone.
+That is the case the model step is for. The gate (recall at least 0.97,
+precision at least 0.90 on stripped input; confirmed by Pat 2026-12-11) is
+**not met** by the rules alone. `npm run eval:docket-split -- --gate`
+applies it (backend/scripts/docket-split-eval/README.md): on the made-up
+docket with half the documents unstamped, and on the private holdout with
+`--labels`. A change to the splitter or its model is ready to turn on by
+default only when that command passes on both.
 
 ### Model step and mixed case files (2026-12-11)
 
