@@ -109,8 +109,10 @@ says so on every entry.
 - Track statements of a CHIPS-only track are refused on other case types.
   `GET /cases/:id/tracks` returns `track_groups`, and the Tracks section shows
   only those.
-- The new-case form has a "Kind of case" picker (default: child welfare, so
-  the current flow is unchanged). The case list shows the type.
+- The new-case form has a "Kind of case" picker with no default: the form
+  will not open a case until one is chosen (Pat's decision 1, 2026-12-11).
+  The API still reads a request with no `case_type` as `chips`, so older
+  callers keep working. The case list shows the type.
 
 Proof of no behaviour change for existing cases:
 `backend/src/__tests__/sql/nora-case-types.upgrade.sql` opens a case the old
@@ -131,9 +133,9 @@ blocked in the build environment.
 
 ## Decisions for Pat
 
-1. **Default in the picker.** It defaults to child welfare so nothing changes
-   for the alpha. Recommendation: no default once the alpha opens to other
-   matters, so each person chooses.
+1. **Default in the picker.** Decided (Pat, 2026-12-11): no default; each
+   person chooses. Open follow-up: whether the API should also refuse a
+   request without `case_type` once no older caller remains.
 2. **Side kinds for other matters.** Recommendation: keep the four stored
    kinds but name them by case type in the UI (for an eviction, "parent"
    shows as "Me" and "agency" as "Other party: landlord or company"). The

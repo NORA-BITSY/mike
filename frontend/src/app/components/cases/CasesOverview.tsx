@@ -270,7 +270,8 @@ export function NewCaseForm({
     onCreated: (created: CaseMembership) => void;
 }) {
     const [title, setTitle] = useState("");
-    const [caseType, setCaseType] = useState<CaseType>("chips");
+    // No default: each person says what kind of case it is (docs/nora-case-types.md, decision 1).
+    const [caseType, setCaseType] = useState<CaseType | "">("");
     const [jurisdiction, setJurisdiction] = useState("us-wi");
     const [caseNumber, setCaseNumber] = useState("");
     const [sideKind, setSideKind] = useState<CaseSideKind>("parent");
@@ -288,6 +289,10 @@ export function NewCaseForm({
 
     async function submit(event: FormEvent) {
         event.preventDefault();
+        if (!caseType) {
+            setError("Choose the kind of case first.");
+            return;
+        }
         setSaving(true);
         setError(null);
         try {
@@ -331,8 +336,12 @@ export function NewCaseForm({
                         id="case-type"
                         aria-label="Kind of case"
                         value={caseType}
+                        placeholder="Choose one"
                         options={CASE_TYPES.map((value) => ({ value, label: CASE_TYPE_LABELS[value] }))}
-                        onChange={(value) => setCaseType(value as CaseType)}
+                        onChange={(value) => {
+                            setCaseType(value as CaseType);
+                            setError(null);
+                        }}
                     />
                     <p className={`mt-1 ${MUTED_TEXT_CLASS}`}>
                         This sets which checklists and tracks the case offers. It cannot be changed later.
