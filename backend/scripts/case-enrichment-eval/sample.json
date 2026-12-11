@@ -1,0 +1,52 @@
+{
+  "note": "Made-up case pages for measuring enrichment rules. No real people or cases. gold lists every finding of the rule kinds a careful reader would record on that page.",
+  "pages": [
+    {
+      "doc": "Order after hearing", "page": 1,
+      "text": "STATE OF WISCONSIN CIRCUIT COURT MARATHON COUNTY. In the interest of K.L., a child. Case No. 2099JC000412. ORDER AFTER PERMANENCY HEARING. The hearing was held on February 6, 2099 before the Honorable Ruth Okafor. The department appeared by Attorney Lena Brandt; the father appeared in person. The guardian ad litem, Attorney Victor Hale, was present.",
+      "gold": [
+        ["court", "Circuit Court"], ["case_number", "2099JC000412"], ["document_type", "order"], ["date", "2099-02-06"],
+        ["person", "Ruth Okafor"], ["person", "Lena Brandt"], ["person", "Victor Hale"]
+      ]
+    },
+    {
+      "doc": "Order after hearing", "page": 2,
+      "text": "The court finds under Wis. Stat. § 48.38(5)(c) that the department made reasonable efforts. The court relies on Wis. Stat. § 48.355(2)(b)6. and on Kenosha Cnty. DHS v. Jodie W., 2006 WI 93, 293 Wis. 2d 530. The next permanency hearing is set for 08/14/2099 at 9:00 a.m. So ordered. BY THE COURT: Judge Ruth Okafor.",
+      "gold": [
+        ["statute", "Wis. Stat. § 48.38(5)(c)"], ["statute", "Wis. Stat. § 48.355(2)(b)"], ["citation", "2006 WI 93"],
+        ["citation", "293 Wis. 2d 530"], ["date", "2099-08-14"], ["person", "Ruth Okafor"]
+      ]
+    },
+    {
+      "doc": "Motion to reopen", "page": 1,
+      "text": "MOTION TO REOPEN THE DISPOSITIONAL ORDER. The father, appearing without a lawyer, moves under s. 48.363 and s. 806.07 for relief from the order entered March 30, 2099 in case 2099 JC 412. The caseworker, Maria Duval, did not arrange visits after 3/2/2099. See also State v. Smith, 2010 WI App 4.",
+      "gold": [
+        ["document_type", "motion"], ["statute", "Wis. Stat. § 48.363"], ["statute", "Wis. Stat. § 806.07"],
+        ["date", "2099-03-30"], ["case_number", "2099JC000412"], ["person", "Maria Duval"], ["date", "2099-03-02"],
+        ["citation", "2010 WI App 4"]
+      ]
+    },
+    {
+      "doc": "Notice of appeal", "page": 1,
+      "text": "NOTICE OF APPEAL. The father appeals to the Wisconsin Court of Appeals, District III, from the order of the Circuit Court for Marathon County entered June 2, 2099. Appeal No. 2099AP001207. Under 42 U.S.C. § 671(a)(15) the State must make reasonable efforts.",
+      "gold": [
+        ["document_type", "notice"], ["court", "Wisconsin Court of Appeals, District III"], ["court", "Circuit Court for Marathon County"],
+        ["date", "2099-06-02"], ["case_number", "2099AP001207"], ["statute", "42 U.S.C. § 671(a)(15)"]
+      ]
+    },
+    {
+      "doc": "Letter from caseworker", "page": 1,
+      "text": "Dear Mr. Jonas Reed, This letter confirms that visits with your son will move to Tuesdays starting April 11, 2099. Please call me with questions. Sincerely, Caseworker Dana Whitfield, Marathon County Department of Social Services.",
+      "gold": [
+        ["document_type", "letter"], ["person", "Jonas Reed"], ["date", "2099-04-11"], ["person", "Dana Whitfield"]
+      ]
+    },
+    {
+      "doc": "Court report", "page": 1,
+      "text": "COURT REPORT for the review hearing on 9/18/2099. Prepared by Dana Whitfield, ongoing case manager. Since the last hearing on May 1, 2099 the mother completed an AODA assessment at Northern Lights Clinic. Dr. Priya Raman reports steady progress.",
+      "gold": [
+        ["document_type", "report"], ["date", "2099-09-18"], ["person", "Dana Whitfield"], ["date", "2099-05-01"], ["person", "Priya Raman"]
+      ]
+    }
+  ]
+}

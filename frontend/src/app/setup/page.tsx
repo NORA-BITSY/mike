@@ -179,7 +179,8 @@ export default function SetupPage() {
 
                         <div className="space-y-3 pt-2">
                             <div className="text-center text-xs text-gray-500">
-                                By creating an account, you agree to our{" "}
+                                By creating an account, you confirm you are 18
+                                or older and agree to our{" "}
                                 <Link
                                     href="https://norafoundation.io/terms"
                                     target="_blank"
@@ -190,9 +191,7 @@ export default function SetupPage() {
                                 </Link>{" "}
                                 and{" "}
                                 <Link
-                                    href="https://norafoundation.io/privacy"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    href="/privacy"
                                     className="text-blue-600 hover:underline"
                                 >
                                     Privacy Policy

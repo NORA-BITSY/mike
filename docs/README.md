@@ -39,6 +39,8 @@
 
 ## Backend
 
+- [Cases](cases.md) — a record shared by opposing sides: sides, members,
+  invitations, append-only entries, and where each rule is enforced
 - [Backend architecture](backend-architecture.md) — domain modules over a
   shared kernel: module anatomy, the service contract, the layering rules, and
   the fitness test that enforces them

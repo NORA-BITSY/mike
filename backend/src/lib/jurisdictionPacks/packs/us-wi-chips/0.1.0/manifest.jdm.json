@@ -1,0 +1,487 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "request",
+      "type": "inputNode",
+      "name": "Request",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "table",
+      "type": "decisionTableNode",
+      "name": "Wisconsin CHIPS document manifest",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "content": {
+        "hitPolicy": "collect",
+        "inputs": [
+          {
+            "id": "scope",
+            "name": "Scope",
+            "field": "scope"
+          },
+          {
+            "id": "when",
+            "name": "When (expression over facts and item)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ruleId",
+            "name": "Rule",
+            "field": "ruleId"
+          },
+          {
+            "id": "documentId",
+            "name": "Document",
+            "field": "documentId"
+          },
+          {
+            "id": "level",
+            "name": "Level",
+            "field": "level"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "m001",
+            "ruleId": "\"m001\"",
+            "scope": "\"case\"",
+            "when": "facts.removedBeforeDisposition == true",
+            "documentId": "\"tpc_request\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m002",
+            "ruleId": "\"m002\"",
+            "scope": "\"case\"",
+            "when": "facts.removedBeforeDisposition == true",
+            "documentId": "\"tpc_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m003",
+            "ruleId": "\"m003\"",
+            "scope": "\"case\"",
+            "when": "facts.removedBeforeDisposition == true or facts.petitionFiled == true",
+            "documentId": "\"notice_of_rights\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m004",
+            "ruleId": "\"m004\"",
+            "scope": "\"case\"",
+            "when": "facts.petitionFiled == true",
+            "documentId": "\"chips_petition\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m005",
+            "ruleId": "\"m005\"",
+            "scope": "\"case\"",
+            "when": "facts.petitionFiled == true",
+            "documentId": "\"gal_appointment_order\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m006",
+            "ruleId": "\"m006\"",
+            "scope": "\"case\"",
+            "when": "facts.parentCounselRequested == true",
+            "documentId": "\"parent_counsel_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m007",
+            "ruleId": "\"m007\"",
+            "scope": "\"case\"",
+            "when": "facts.pleaHearingHeld == true",
+            "documentId": "\"plea_hearing_record\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m008",
+            "ruleId": "\"m008\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true",
+            "documentId": "\"court_report_dispositional\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m009",
+            "ruleId": "\"m009\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true and facts.outOfHomePlacement == true",
+            "documentId": "\"dispositional_order_tpr_notice\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m010",
+            "ruleId": "\"m010\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true and facts.outOfHomePlacement != true",
+            "documentId": "\"dispositional_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m011",
+            "ruleId": "\"m011\"",
+            "scope": "\"case\"",
+            "when": "facts.outOfHomePlacement == true or facts.visitationDenied == true",
+            "documentId": "\"tpr_grounds_notice\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m012",
+            "ruleId": "\"m012\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true and facts.outOfHomePlacement == true",
+            "documentId": "\"conditions_for_return\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m013",
+            "ruleId": "\"m013\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true and facts.outOfHomePlacement == true",
+            "documentId": "\"family_interaction_plan\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m014",
+            "ruleId": "\"m014\"",
+            "scope": "\"case\"",
+            "when": "facts.orderRequiresChildSupport == true",
+            "documentId": "\"child_support_referral\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m015",
+            "ruleId": "\"m015\"",
+            "scope": "\"case\"",
+            "when": "facts.removedFromHome == true",
+            "documentId": "\"permanency_plan\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m016",
+            "ruleId": "\"m016\"",
+            "scope": "\"case\"",
+            "when": "facts.dispositionEntered == true",
+            "documentId": "\"gal_statement\"",
+            "level": "\"optional\""
+          },
+          {
+            "_id": "m017",
+            "ruleId": "\"m017\"",
+            "scope": "\"case\"",
+            "when": "facts.revisionRequested == true",
+            "documentId": "\"revision_request\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m018",
+            "ruleId": "\"m018\"",
+            "scope": "\"case\"",
+            "when": "facts.revisionGranted == true",
+            "documentId": "\"revision_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m019",
+            "ruleId": "\"m019\"",
+            "scope": "\"case\"",
+            "when": "facts.extensionRequested == true",
+            "documentId": "\"extension_request\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m020",
+            "ruleId": "\"m020\"",
+            "scope": "\"case\"",
+            "when": "facts.tprPetitionFiled == true",
+            "documentId": "\"tpr_petition\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m021",
+            "ruleId": "\"m021\"",
+            "scope": "\"case\"",
+            "when": "facts.tprPetitionFiled == true",
+            "documentId": "\"tpr_summons\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m022",
+            "ruleId": "\"m022\"",
+            "scope": "\"case\"",
+            "when": "facts.tprPetitionFiled == true",
+            "documentId": "\"tpr_counsel_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m023",
+            "ruleId": "\"m023\"",
+            "scope": "\"case\"",
+            "when": "facts.tprPleaHearingHeld == true",
+            "documentId": "\"tpr_plea_hearing_record\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m024",
+            "ruleId": "\"m024\"",
+            "scope": "\"case\"",
+            "when": "facts.tprOrderEntered == true",
+            "documentId": "\"tpr_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m025",
+            "ruleId": "\"m025\"",
+            "scope": "\"case\"",
+            "when": "facts.tprAppealFiled == true",
+            "documentId": "\"notice_of_intent\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m026",
+            "ruleId": "\"m026\"",
+            "scope": "\"case\"",
+            "when": "facts.appealFiled == true",
+            "documentId": "\"notice_of_appeal\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m027",
+            "ruleId": "\"m027\"",
+            "scope": "\"case\"",
+            "when": "facts.appealFiled == true",
+            "documentId": "\"transcript_statement\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m028",
+            "ruleId": "\"m028\"",
+            "scope": "\"case\"",
+            "when": "facts.appealFiled == true and facts.feeWaiverRequested == true",
+            "documentId": "\"fee_waiver_ruling\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m029",
+            "ruleId": "\"m029\"",
+            "scope": "\"case\"",
+            "when": "",
+            "documentId": "\"court_record_jd1779\"",
+            "level": "\"optional\""
+          },
+          {
+            "_id": "m030",
+            "ruleId": "\"m030\"",
+            "scope": "\"service\"",
+            "when": "",
+            "documentId": "\"service_referral\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m031",
+            "ruleId": "\"m031\"",
+            "scope": "\"service\"",
+            "when": "item.started == true",
+            "documentId": "\"provider_attendance_records\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m032",
+            "ruleId": "\"m032\"",
+            "scope": "\"assessment\"",
+            "when": "item.completed == true",
+            "documentId": "\"assessment_report\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m033",
+            "ruleId": "\"m033\"",
+            "scope": "\"provider\"",
+            "when": "",
+            "documentId": "\"release_of_information\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m034",
+            "ruleId": "\"m034\"",
+            "scope": "\"test\"",
+            "when": "",
+            "documentId": "\"test_request\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m035",
+            "ruleId": "\"m035\"",
+            "scope": "\"test\"",
+            "when": "item.collected == true",
+            "documentId": "\"test_collection_record\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m036",
+            "ruleId": "\"m036\"",
+            "scope": "\"test\"",
+            "when": "item.collected == true",
+            "documentId": "\"test_chain_of_custody\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m037",
+            "ruleId": "\"m037\"",
+            "scope": "\"test\"",
+            "when": "item.collected == true",
+            "documentId": "\"test_lab_report\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m038",
+            "ruleId": "\"m038\"",
+            "scope": "\"permanencyHearing\"",
+            "when": "",
+            "documentId": "\"permanency_hearing_request\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m039",
+            "ruleId": "\"m039\"",
+            "scope": "\"permanencyHearing\"",
+            "when": "item.held == true",
+            "documentId": "\"permanency_hearing_order\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m040",
+            "ruleId": "\"m040\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'out_to_out' and item.emergency != true",
+            "documentId": "\"placement_change_notice\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m041",
+            "ruleId": "\"m041\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'out_to_out' and item.emergency != true",
+            "documentId": "\"placement_change_order_out_to_out\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m042",
+            "ruleId": "\"m042\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'in_to_out' and item.emergency != true",
+            "documentId": "\"revision_request\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m043",
+            "ruleId": "\"m043\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'in_to_out' and item.emergency != true",
+            "documentId": "\"placement_change_order_in_to_out\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m044",
+            "ruleId": "\"m044\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'in_to_out' and item.emergency == true",
+            "documentId": "\"emergency_placement_change_notice\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m045",
+            "ruleId": "\"m045\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'in_to_out' and item.emergency == true",
+            "documentId": "\"emergency_placement_change_order\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m046",
+            "ruleId": "\"m046\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'out_to_in'",
+            "documentId": "\"placement_change_order_out_to_in\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m047",
+            "ruleId": "\"m047\"",
+            "scope": "\"placementChange\"",
+            "when": "item.kind == 'in_to_in'",
+            "documentId": "\"placement_change_order_in_to_in\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m048",
+            "ruleId": "\"m048\"",
+            "scope": "\"placementChange\"",
+            "when": "item.outOfState == true",
+            "documentId": "\"icpc_request_and_approval\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m049",
+            "ruleId": "\"m049\"",
+            "scope": "\"suspension\"",
+            "when": "item.days > 30 and item.orderRequiresExplanation == true",
+            "documentId": "\"suspension_explanation\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m050",
+            "ruleId": "\"m050\"",
+            "scope": "\"hearing\"",
+            "when": "",
+            "documentId": "\"notice_of_hearing\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m051",
+            "ruleId": "\"m051\"",
+            "scope": "\"addressChange\"",
+            "when": "",
+            "documentId": "\"change_of_address_notice\"",
+            "level": "\"conditional\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "response",
+      "type": "outputNode",
+      "name": "Response",
+      "position": {
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "request-table",
+      "sourceId": "request",
+      "targetId": "table",
+      "type": "edge"
+    },
+    {
+      "id": "table-response",
+      "sourceId": "table",
+      "targetId": "response",
+      "type": "edge"
+    }
+  ]
+}

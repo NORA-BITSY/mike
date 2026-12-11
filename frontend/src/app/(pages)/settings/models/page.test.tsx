@@ -11,8 +11,10 @@ const { updateModelPreference, configuredModels } = vi.hoisted(() => ({
 vi.mock("@/app/hooks/useOllamaModels", () => ({
     useOllamaModels: () => [],
 }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => configuredModels,
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("@/app/contexts/UserProfileContext", () => ({

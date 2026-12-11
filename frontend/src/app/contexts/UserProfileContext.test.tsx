@@ -57,9 +57,11 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
 }));
 
 vi.mock("@/app/hooks/useOllamaModels", () => ({ useOllamaModels: () => [] }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/hooks/useConfiguredModels")>()),
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 
 import { useState } from "react";

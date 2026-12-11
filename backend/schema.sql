@@ -1317,7 +1317,7 @@ create table if not exists public.documents (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint documents_library_kind_check
-    check (library_kind in ('file', 'template', 'workflow_asset'))
+    check (library_kind in ('file', 'template', 'workflow_asset', 'case_file'))
 );
 
 create index if not exists idx_documents_user_project
@@ -12423,6 +12423,5111 @@ revoke all on function public.publish_playbook_review(uuid, uuid, text, jsonb, u
 grant execute on function public.publish_playbook_review(uuid, uuid, text, jsonb, uuid, uuid, text, jsonb, jsonb)
   to service_role;
 
+-- ---------------------------------------------------------------------------
+-- NORA shared case workspace (backend/migrations/20261209_01_nora_cases.sql)
+-- ---------------------------------------------------------------------------
+--
+-- NORA shared case workspace, phase 0: a case, its sides, the people on each
+-- side, consent-based invitations, and the two-sided record.
+--
+-- A child-welfare case is not a team: the people on it are opposed. They
+-- share one record and must not be able to read another side's private notes
+-- or rewrite another side's entries. The project model (owner/editor/viewer
+-- inside one trusted group) cannot express that, so a case carries its own
+-- membership model here. See docs/cases.md.
+--
+-- Like every other table the backend owns, these are reached only through
+-- the service role: RLS is enabled with no policies, and anon/authenticated
+-- hold no privileges. What is different is that the rules that keep the sides
+-- apart are held in the database as well, because a missed filter in one
+-- service function must not be enough to cross them:
+--
+--   * a user sits on at most one side of a case, for the life of the case
+--     (removal is a tombstone, so "leave and join the other side" is refused);
+--   * a role must fit the kind of side it is on;
+--   * an entry is written under the author's own side, and is append-only:
+--     it can be withdrawn or superseded, never edited or deleted;
+--   * a side cannot confirm or dispute its own entry, and nothing can be
+--     said in response to a private entry;
+--   * the only read paths for entries and responses are the *_for functions,
+--     which take the reader and return what that reader's side may see.
+
+-- ---------------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_cases (
+  id uuid primary key default gen_random_uuid(),
+  title text not null
+    constraint nora_cases_title_length
+      check (char_length(title) between 1 and 200),
+  -- Jurisdiction pack id, e.g. 'us-federal', 'us-wi', 'us-wi-pierce'.
+  jurisdiction text not null default 'us-federal'
+    constraint nora_cases_jurisdiction_format
+      check (jurisdiction ~ '^[a-z]{2}(-[a-z0-9]{2,12}){0,2}$'),
+  case_number text
+    constraint nora_cases_case_number_length
+      check (case_number is null or char_length(case_number) between 1 and 80),
+  status text not null default 'active'
+    constraint nora_cases_status_check check (status in ('active', 'closed')),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- A side is a group that speaks with one voice on the record: "Father",
+-- "Mother", "Department", "Guardian ad litem", "Court". Two parents are two
+-- sides, because they may be opposed to each other as well as to the agency.
+create table if not exists public.nora_case_sides (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references public.nora_cases(id) on delete cascade,
+  kind text not null
+    constraint nora_case_sides_kind_check
+      check (kind in ('parent', 'agency', 'child', 'court')),
+  label text not null
+    constraint nora_case_sides_label_length
+      check (char_length(label) between 1 and 80),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  -- Target of the composite foreign keys below: a member, invitation or
+  -- entry can only name a side of its own case.
+  constraint nora_case_sides_case_id_id_key unique (case_id, id)
+);
+
+create unique index if not exists nora_case_sides_label_unique
+  on public.nora_case_sides(case_id, lower(label));
+create unique index if not exists nora_case_sides_one_court
+  on public.nora_case_sides(case_id) where kind = 'court';
+
+create table if not exists public.nora_case_members (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  side_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null
+    constraint nora_case_members_role_check
+      check (role in ('party', 'counsel', 'staff', 'supervisor', 'advocate',
+                      'judicial_officer', 'clerk')),
+  -- May invite to, and remove from, this member's own side.
+  is_admin boolean not null default false,
+  created_at timestamptz not null default now(),
+  -- Removal is a tombstone, never a delete: the row keeps holding the
+  -- (case, user) slot so the same person cannot later join another side.
+  removed_at timestamptz,
+  removed_by uuid references auth.users(id) on delete set null,
+  constraint nora_case_members_one_side_per_user unique (case_id, user_id),
+  constraint nora_case_members_side_fk
+    foreign key (case_id, side_id)
+    references public.nora_case_sides(case_id, id) on delete cascade
+);
+
+create index if not exists idx_nora_case_members_user
+  on public.nora_case_members(user_id) where removed_at is null;
+create index if not exists idx_nora_case_members_side
+  on public.nora_case_members(side_id);
+
+-- Joining a case exposes confidential material, so membership needs the
+-- recipient's consent, exactly as org_invitations does: a pending invitation
+-- grants nothing. Addressed by normalized email so it can be created before
+-- the recipient has an account. Expiry is evaluated on read and on accept.
+create table if not exists public.nora_case_invitations (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  side_id uuid not null,
+  email text not null,
+  role text not null
+    constraint nora_case_invitations_role_check
+      check (role in ('party', 'counsel', 'staff', 'supervisor', 'advocate',
+                      'judicial_officer', 'clerk')),
+  is_admin boolean not null default false,
+  invited_by uuid references auth.users(id) on delete set null,
+  status text not null default 'pending'
+    constraint nora_case_invitations_status_check
+      check (status in ('pending', 'accepted', 'declined', 'cancelled')),
+  expires_at timestamptz not null default (now() + interval '14 days'),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  declined_at timestamptz,
+  cancelled_at timestamptz,
+  constraint nora_case_invitations_email_lowercase check (email = lower(email)),
+  constraint nora_case_invitations_side_fk
+    foreign key (case_id, side_id)
+    references public.nora_case_sides(case_id, id) on delete cascade
+);
+
+create unique index if not exists nora_case_invitations_active_unique
+  on public.nora_case_invitations(case_id, email) where status = 'pending';
+create index if not exists idx_nora_case_invitations_email
+  on public.nora_case_invitations(email) where status = 'pending';
+create index if not exists idx_nora_case_invitations_side
+  on public.nora_case_invitations(side_id);
+
+-- The record. One row is one statement by one side. 'shared' entries are
+-- visible to every side; 'side' entries only to the authoring side.
+create table if not exists public.nora_case_entries (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  side_id uuid not null,
+  author_user_id uuid references auth.users(id) on delete set null,
+  visibility text not null
+    constraint nora_case_entries_visibility_check
+      check (visibility in ('shared', 'side')),
+  kind text not null
+    constraint nora_case_entries_kind_check
+      check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                      'assistance', 'finding')),
+  body jsonb not null
+    constraint nora_case_entries_body_object
+      check (jsonb_typeof(body) = 'object' and pg_column_size(body) <= 65536),
+  -- A correction is a new entry that points at the one it replaces.
+  supersedes_id uuid references public.nora_case_entries(id),
+  withdrawn_at timestamptz,
+  withdrawn_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  -- The cascades exist so a deleted case can take its record with it. They
+  -- do not let a side that has spoken be deleted on its own: the delete
+  -- guard below refuses every entry delete while the case still exists.
+  constraint nora_case_entries_side_fk
+    foreign key (case_id, side_id)
+    references public.nora_case_sides(case_id, id) on delete cascade,
+  constraint nora_case_entries_case_fk
+    foreign key (case_id) references public.nora_cases(id) on delete cascade
+);
+
+create index if not exists idx_nora_case_entries_case
+  on public.nora_case_entries(case_id, created_at, id);
+create unique index if not exists nora_case_entries_one_successor
+  on public.nora_case_entries(supersedes_id) where supersedes_id is not null;
+
+-- What another side says about a shared entry.
+create table if not exists public.nora_case_entry_responses (
+  id uuid primary key default gen_random_uuid(),
+  entry_id uuid not null references public.nora_case_entries(id) on delete cascade,
+  case_id uuid not null,
+  side_id uuid not null,
+  author_user_id uuid references auth.users(id) on delete set null,
+  response text not null
+    constraint nora_case_entry_responses_response_check
+      check (response in ('confirm', 'dispute', 'comment')),
+  body jsonb not null default '{}'::jsonb
+    constraint nora_case_entry_responses_body_object
+      check (jsonb_typeof(body) = 'object' and pg_column_size(body) <= 65536),
+  created_at timestamptz not null default now(),
+  constraint nora_case_entry_responses_side_fk
+    foreign key (case_id, side_id)
+    references public.nora_case_sides(case_id, id) on delete cascade
+);
+
+create index if not exists idx_nora_case_entry_responses_entry
+  on public.nora_case_entry_responses(entry_id, created_at, id);
+create index if not exists idx_nora_case_entry_responses_case
+  on public.nora_case_entry_responses(case_id);
+
+alter table public.nora_cases enable row level security;
+alter table public.nora_case_sides enable row level security;
+alter table public.nora_case_members enable row level security;
+alter table public.nora_case_invitations enable row level security;
+alter table public.nora_case_entries enable row level security;
+alter table public.nora_case_entry_responses enable row level security;
+
+revoke all on public.nora_cases from public, anon, authenticated;
+revoke all on public.nora_case_sides from public, anon, authenticated;
+revoke all on public.nora_case_members from public, anon, authenticated;
+revoke all on public.nora_case_invitations from public, anon, authenticated;
+revoke all on public.nora_case_entries from public, anon, authenticated;
+revoke all on public.nora_case_entry_responses from public, anon, authenticated;
+
+grant all on public.nora_cases to service_role;
+grant all on public.nora_case_sides to service_role;
+grant all on public.nora_case_members to service_role;
+grant all on public.nora_case_invitations to service_role;
+grant all on public.nora_case_entries to service_role;
+grant all on public.nora_case_entry_responses to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards (triggers). These hold for every writer, the service role included.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.nora_case_role_fits_side(p_role text, p_kind text)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_kind
+    when 'parent' then p_role in ('party', 'counsel', 'advocate')
+    when 'child'  then p_role in ('party', 'counsel', 'advocate')
+    when 'agency' then p_role in ('staff', 'supervisor', 'counsel')
+    when 'court'  then p_role in ('judicial_officer', 'clerk')
+    else false
+  end;
+$$;
+
+-- Members and invitations: the role must fit the side's kind.
+create or replace function public.nora_case_guard_role()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_kind text;
+begin
+  select kind into v_kind
+  from public.nora_case_sides
+  where id = new.side_id and case_id = new.case_id;
+  if v_kind is null
+     or not public.nora_case_role_fits_side(new.role, v_kind) then
+    raise exception 'role "%" does not fit a "%" side',
+      new.role, coalesce(v_kind, 'missing')
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_members_role_guard on public.nora_case_members;
+create trigger nora_case_members_role_guard
+  before insert or update of role on public.nora_case_members
+  for each row execute procedure public.nora_case_guard_role();
+
+drop trigger if exists nora_case_invitations_role_guard on public.nora_case_invitations;
+create trigger nora_case_invitations_role_guard
+  before insert or update of role on public.nora_case_invitations
+  for each row execute procedure public.nora_case_guard_role();
+
+-- A membership never changes case, side or person, and is never deleted
+-- while its case exists. security definer so the auth.users probe works
+-- regardless of the calling role, mirroring org_members_protect_last_owner.
+create or replace function public.nora_case_members_guard_identity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    -- Cascades stand aside: the case is going, or the account is.
+    if not exists (select 1 from public.nora_cases where id = old.case_id)
+       or not exists (select 1 from auth.users where id = old.user_id) then
+      return old;
+    end if;
+    raise exception 'a case membership is removed with removed_at, not deleted'
+      using errcode = '23514';
+  end if;
+  if new.case_id is distinct from old.case_id
+     or new.side_id is distinct from old.side_id
+     or new.user_id is distinct from old.user_id then
+    raise exception 'a case membership cannot change case, side or person'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_members_identity_guard on public.nora_case_members;
+create trigger nora_case_members_identity_guard
+  before update or delete on public.nora_case_members
+  for each row execute procedure public.nora_case_members_guard_identity();
+
+-- Entries: written under the author's own side; append-only.
+create or replace function public.nora_case_entries_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior public.nora_case_entries%rowtype;
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.nora_cases where id = old.case_id) then
+      return old;
+    end if;
+    raise exception 'a record entry cannot be deleted; withdraw it instead'
+      using errcode = '23514';
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.author_user_id is null or not exists (
+      select 1 from public.nora_case_members m
+      where m.case_id = new.case_id
+        and m.side_id = new.side_id
+        and m.user_id = new.author_user_id
+        and m.removed_at is null
+    ) then
+      raise exception 'an entry is written by a current member of its side'
+        using errcode = '42501';
+    end if;
+    if new.withdrawn_at is not null or new.withdrawn_by is not null then
+      raise exception 'an entry cannot be created already withdrawn'
+        using errcode = '23514';
+    end if;
+    if new.supersedes_id is not null then
+      select * into v_prior
+      from public.nora_case_entries where id = new.supersedes_id;
+      if not found
+         or v_prior.case_id <> new.case_id
+         or v_prior.side_id <> new.side_id
+         or v_prior.visibility <> new.visibility
+         or v_prior.withdrawn_at is not null then
+        raise exception 'an entry can only supersede a live entry of the same side and visibility'
+          using errcode = '23514';
+      end if;
+    end if;
+    return new;
+  end if;
+
+  -- UPDATE: the only changes are a one-time withdrawal, and the author link
+  -- going null when the account is deleted.
+  if new.id is distinct from old.id
+     or new.case_id is distinct from old.case_id
+     or new.side_id is distinct from old.side_id
+     or new.visibility is distinct from old.visibility
+     or new.kind is distinct from old.kind
+     or new.body is distinct from old.body
+     or new.supersedes_id is distinct from old.supersedes_id
+     or new.created_at is distinct from old.created_at
+     or (new.author_user_id is distinct from old.author_user_id
+         and new.author_user_id is not null) then
+    raise exception 'a record entry cannot be edited; supersede it instead'
+      using errcode = '23514';
+  end if;
+  if old.withdrawn_at is not null
+     and new.withdrawn_at is distinct from old.withdrawn_at then
+    raise exception 'a withdrawal cannot be changed or undone'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_guard on public.nora_case_entries;
+create trigger nora_case_entries_guard
+  before insert or update or delete on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_guard();
+
+-- Responses: only to shared entries, only by a current member of the
+-- responding side, never a side confirming or disputing itself; append-only.
+create or replace function public.nora_case_entry_responses_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.nora_cases where id = old.case_id) then
+      return old;
+    end if;
+    raise exception 'a response cannot be deleted' using errcode = '23514';
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if new.id is distinct from old.id
+       or new.entry_id is distinct from old.entry_id
+       or new.case_id is distinct from old.case_id
+       or new.side_id is distinct from old.side_id
+       or new.response is distinct from old.response
+       or new.body is distinct from old.body
+       or new.created_at is distinct from old.created_at
+       or (new.author_user_id is distinct from old.author_user_id
+           and new.author_user_id is not null) then
+      raise exception 'a response cannot be edited' using errcode = '23514';
+    end if;
+    return new;
+  end if;
+
+  select * into v_entry
+  from public.nora_case_entries where id = new.entry_id;
+  if not found or v_entry.case_id <> new.case_id then
+    raise exception 'the entry does not belong to this case'
+      using errcode = '23514';
+  end if;
+  if v_entry.visibility <> 'shared' then
+    raise exception 'only a shared entry can be responded to'
+      using errcode = '42501';
+  end if;
+  if new.author_user_id is null or not exists (
+    select 1 from public.nora_case_members m
+    where m.case_id = new.case_id
+      and m.side_id = new.side_id
+      and m.user_id = new.author_user_id
+      and m.removed_at is null
+  ) then
+    raise exception 'a response is written by a current member of its side'
+      using errcode = '42501';
+  end if;
+  if new.response in ('confirm', 'dispute') then
+    if v_entry.side_id = new.side_id then
+      raise exception 'a side cannot confirm or dispute its own entry'
+        using errcode = '23514';
+    end if;
+    if v_entry.withdrawn_at is not null then
+      raise exception 'a withdrawn entry cannot be confirmed or disputed'
+        using errcode = '55000';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entry_responses_guard on public.nora_case_entry_responses;
+create trigger nora_case_entry_responses_guard
+  before insert or update or delete on public.nora_case_entry_responses
+  for each row execute procedure public.nora_case_entry_responses_guard();
+
+-- ---------------------------------------------------------------------------
+-- Operations. Each takes the acting user and derives that user's side; none
+-- accepts a side from the caller for a write to the record. Error codes the
+-- service maps: 42501 not allowed, 23505 conflict, 23514/22023 invalid,
+-- 55000 wrong state.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.nora_create_case(
+  p_user_id uuid,
+  p_title text,
+  p_jurisdiction text,
+  p_case_number text,
+  p_side_kind text,
+  p_side_label text,
+  p_role text
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_case uuid;
+  v_side uuid;
+begin
+  insert into public.nora_cases (title, jurisdiction, case_number, created_by)
+  values (p_title, coalesce(p_jurisdiction, 'us-federal'), p_case_number, p_user_id)
+  returning id into v_case;
+
+  insert into public.nora_case_sides (case_id, kind, label, created_by)
+  values (v_case, p_side_kind, p_side_label, p_user_id)
+  returning id into v_side;
+
+  insert into public.nora_case_members (case_id, side_id, user_id, role, is_admin)
+  values (v_case, v_side, p_user_id, p_role, true);
+
+  return v_case;
+end;
+$$;
+
+-- The caller's current memberships, one row per case. With p_case_id, the
+-- gate every case route passes first: no row means "not found".
+create or replace function public.nora_case_memberships(
+  p_user_id uuid,
+  p_case_id uuid default null
+)
+returns table (
+  case_id uuid,
+  title text,
+  jurisdiction text,
+  case_number text,
+  status text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  member_id uuid,
+  side_id uuid,
+  side_kind text,
+  side_label text,
+  role text,
+  is_admin boolean
+)
+language sql
+stable
+set search_path = public
+as $$
+  select c.id, c.title, c.jurisdiction, c.case_number, c.status,
+         c.created_at, c.updated_at,
+         m.id, s.id, s.kind, s.label, m.role, m.is_admin
+  from public.nora_case_members m
+  join public.nora_cases c on c.id = m.case_id
+  join public.nora_case_sides s on s.id = m.side_id
+  where m.user_id = p_user_id
+    and m.removed_at is null
+    and (p_case_id is null or m.case_id = p_case_id)
+  order by c.updated_at desc, c.id;
+$$;
+
+-- Invite to the caller's own side, to a side nobody is on yet, or to a new
+-- side. A side with members is only ever added to by its own admins.
+create or replace function public.nora_invite_to_case(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_email text,
+  p_role text,
+  p_is_admin boolean,
+  p_side_id uuid,
+  p_new_side_kind text,
+  p_new_side_label text
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_me public.nora_case_members%rowtype;
+  v_side uuid;
+  v_admin boolean := coalesce(p_is_admin, false);
+  v_invitation uuid;
+begin
+  select * into v_me
+  from public.nora_case_members
+  where case_id = p_case_id and user_id = p_user_id and removed_at is null;
+  if not found or not v_me.is_admin then
+    raise exception 'only an admin of a side may invite' using errcode = '42501';
+  end if;
+
+  if p_side_id is not null then
+    perform 1 from public.nora_case_sides
+    where id = p_side_id and case_id = p_case_id
+    for update;
+    if not found then
+      raise exception 'no such side in this case' using errcode = '22023';
+    end if;
+    if p_side_id <> v_me.side_id then
+      if exists (
+        select 1 from public.nora_case_members
+        where side_id = p_side_id and removed_at is null
+      ) then
+        raise exception 'a side with members is added to by its own admins'
+          using errcode = '42501';
+      end if;
+      -- First person onto an empty side must be able to run it.
+      v_admin := true;
+    end if;
+    v_side := p_side_id;
+  else
+    insert into public.nora_case_sides (case_id, kind, label, created_by)
+    values (p_case_id, p_new_side_kind, p_new_side_label, p_user_id)
+    returning id into v_side;
+    v_admin := true;
+  end if;
+
+  insert into public.nora_case_invitations
+    (case_id, side_id, email, role, is_admin, invited_by)
+  values
+    (p_case_id, v_side, lower(btrim(p_email)), p_role, v_admin, p_user_id)
+  returning id into v_invitation;
+
+  return v_invitation;
+end;
+$$;
+
+-- p_email is the caller's CONFIRMED address ('' when unconfirmed), so an
+-- account that has not proved it owns the address can accept nothing.
+create or replace function public.nora_accept_case_invitation(
+  p_invitation_id uuid,
+  p_user_id uuid,
+  p_email text
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_inv public.nora_case_invitations%rowtype;
+  v_existing public.nora_case_members%rowtype;
+begin
+  select * into v_inv
+  from public.nora_case_invitations
+  where id = p_invitation_id
+  for update;
+  if not found
+     or coalesce(p_email, '') = ''
+     or v_inv.email <> lower(p_email) then
+    raise exception 'no such invitation' using errcode = '42501';
+  end if;
+  if v_inv.status <> 'pending' or v_inv.expires_at <= now() then
+    raise exception 'the invitation is no longer open' using errcode = '55000';
+  end if;
+
+  select * into v_existing
+  from public.nora_case_members
+  where case_id = v_inv.case_id and user_id = p_user_id
+  for update;
+  if found then
+    if v_existing.side_id <> v_inv.side_id then
+      raise exception 'this account has already been on another side of the case'
+        using errcode = '23505';
+    end if;
+    if v_existing.removed_at is null then
+      raise exception 'this account is already on the case'
+        using errcode = '23505';
+    end if;
+    update public.nora_case_members
+    set removed_at = null, removed_by = null,
+        role = v_inv.role, is_admin = v_inv.is_admin
+    where id = v_existing.id;
+  else
+    insert into public.nora_case_members (case_id, side_id, user_id, role, is_admin)
+    values (v_inv.case_id, v_inv.side_id, p_user_id, v_inv.role, v_inv.is_admin);
+  end if;
+
+  update public.nora_case_invitations
+  set status = 'accepted', accepted_at = now()
+  where id = v_inv.id;
+
+  return v_inv.case_id;
+end;
+$$;
+
+-- An admin removes a member of their own side; anyone may remove themselves.
+-- A side with other members keeps at least one admin.
+create or replace function public.nora_remove_case_member(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_member_id uuid
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_me public.nora_case_members%rowtype;
+  v_target public.nora_case_members%rowtype;
+begin
+  select * into v_me
+  from public.nora_case_members
+  where case_id = p_case_id and user_id = p_user_id and removed_at is null;
+  if not found then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+
+  -- Serialize removals on a side so two admins cannot remove each other.
+  perform 1 from public.nora_case_sides where id = v_me.side_id for update;
+
+  select * into v_target
+  from public.nora_case_members
+  where id = p_member_id and case_id = p_case_id and removed_at is null
+  for update;
+  if not found or v_target.side_id <> v_me.side_id then
+    raise exception 'no such member on your side' using errcode = '42501';
+  end if;
+  if v_target.id <> v_me.id and not v_me.is_admin then
+    raise exception 'only an admin of a side may remove its members'
+      using errcode = '42501';
+  end if;
+
+  if v_target.is_admin
+     and exists (
+       select 1 from public.nora_case_members
+       where side_id = v_target.side_id and removed_at is null
+         and id <> v_target.id
+     )
+     and not exists (
+       select 1 from public.nora_case_members
+       where side_id = v_target.side_id and removed_at is null
+         and id <> v_target.id and is_admin
+     ) then
+    raise exception 'a side with members must keep an admin'
+      using errcode = '23514';
+  end if;
+
+  update public.nora_case_members
+  set removed_at = now(), removed_by = p_user_id, is_admin = false
+  where id = v_target.id;
+end;
+$$;
+
+-- THE read path for the record: shared entries, plus the reader's own side's
+-- private ones. A removed member reads nothing.
+create or replace function public.nora_case_entries_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns setof public.nora_case_entries
+language sql
+stable
+set search_path = public
+as $$
+  select e.*
+  from public.nora_case_entries e
+  join public.nora_case_members m
+    on m.case_id = e.case_id
+   and m.user_id = p_user_id
+   and m.removed_at is null
+  where e.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by e.created_at, e.id;
+$$;
+
+create or replace function public.nora_case_entry_responses_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns setof public.nora_case_entry_responses
+language sql
+stable
+set search_path = public
+as $$
+  select r.*
+  from public.nora_case_entry_responses r
+  where r.case_id = p_case_id
+    and exists (
+      select 1 from public.nora_case_members m
+      where m.case_id = r.case_id
+        and m.user_id = p_user_id
+        and m.removed_at is null
+    )
+  order by r.created_at, r.id;
+$$;
+
+create or replace function public.nora_add_case_entry(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_kind text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_side uuid;
+  v_entry uuid;
+begin
+  select m.side_id into v_side
+  from public.nora_case_members m
+  join public.nora_cases c on c.id = m.case_id
+  where m.case_id = p_case_id and m.user_id = p_user_id
+    and m.removed_at is null
+  for update of c;
+  if not found then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  if (select status from public.nora_cases where id = p_case_id) <> 'active' then
+    raise exception 'the case is closed' using errcode = '55000';
+  end if;
+
+  insert into public.nora_case_entries
+    (case_id, side_id, author_user_id, visibility, kind, body, supersedes_id)
+  values
+    (p_case_id, v_side, p_user_id, p_visibility, p_kind, p_body, p_supersedes_id)
+  returning id into v_entry;
+
+  update public.nora_cases set updated_at = now() where id = p_case_id;
+  return v_entry;
+end;
+$$;
+
+create or replace function public.nora_withdraw_case_entry(
+  p_entry_id uuid,
+  p_user_id uuid
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+begin
+  select * into v_entry
+  from public.nora_case_entries where id = p_entry_id for update;
+  if not found or not exists (
+    select 1 from public.nora_case_members m
+    where m.case_id = v_entry.case_id
+      and m.side_id = v_entry.side_id
+      and m.user_id = p_user_id
+      and m.removed_at is null
+  ) then
+    raise exception 'no such entry on your side' using errcode = '42501';
+  end if;
+  if v_entry.withdrawn_at is not null then
+    raise exception 'the entry is already withdrawn' using errcode = '55000';
+  end if;
+  update public.nora_case_entries
+  set withdrawn_at = now(), withdrawn_by = p_user_id
+  where id = p_entry_id;
+  update public.nora_cases set updated_at = now() where id = v_entry.case_id;
+end;
+$$;
+
+create or replace function public.nora_respond_to_case_entry(
+  p_entry_id uuid,
+  p_user_id uuid,
+  p_response text,
+  p_body jsonb
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+  v_side uuid;
+  v_response uuid;
+begin
+  select * into v_entry
+  from public.nora_case_entries where id = p_entry_id;
+  if found then
+    select m.side_id into v_side
+    from public.nora_case_members m
+    where m.case_id = v_entry.case_id and m.user_id = p_user_id
+      and m.removed_at is null;
+  end if;
+  -- A private entry of another side is indistinguishable from no entry.
+  if v_side is null
+     or (v_entry.visibility <> 'shared' and v_entry.side_id <> v_side) then
+    raise exception 'no such entry' using errcode = '42501';
+  end if;
+
+  insert into public.nora_case_entry_responses
+    (entry_id, case_id, side_id, author_user_id, response, body)
+  values
+    (p_entry_id, v_entry.case_id, v_side, p_user_id, p_response,
+     coalesce(p_body, '{}'::jsonb))
+  returning id into v_response;
+
+  update public.nora_cases set updated_at = now() where id = v_entry.case_id;
+  return v_response;
+end;
+$$;
+
+revoke all on function public.nora_case_members_guard_identity()
+  from public, anon, authenticated;
+revoke all on function public.nora_case_role_fits_side(text, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_create_case(uuid, text, text, text, text, text, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_memberships(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_invite_to_case(uuid, uuid, text, text, boolean, uuid, text, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_accept_case_invitation(uuid, uuid, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_remove_case_member(uuid, uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_entries_for(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_entry_responses_for(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_add_case_entry(uuid, uuid, text, text, jsonb, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_withdraw_case_entry(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_respond_to_case_entry(uuid, uuid, text, jsonb)
+  from public, anon, authenticated;
+
+grant execute on function public.nora_case_role_fits_side(text, text) to service_role;
+grant execute on function public.nora_create_case(uuid, text, text, text, text, text, text) to service_role;
+grant execute on function public.nora_case_memberships(uuid, uuid) to service_role;
+grant execute on function public.nora_invite_to_case(uuid, uuid, text, text, boolean, uuid, text, text) to service_role;
+grant execute on function public.nora_accept_case_invitation(uuid, uuid, text) to service_role;
+grant execute on function public.nora_remove_case_member(uuid, uuid, uuid) to service_role;
+grant execute on function public.nora_case_entries_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_entry_responses_for(uuid, uuid) to service_role;
+grant execute on function public.nora_add_case_entry(uuid, uuid, text, text, jsonb, uuid) to service_role;
+grant execute on function public.nora_withdraw_case_entry(uuid, uuid) to service_role;
+grant execute on function public.nora_respond_to_case_entry(uuid, uuid, text, jsonb) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA case documents (backend/migrations/20261210_01_nora_case_documents.sql)
+-- ---------------------------------------------------------------------------
+--
+-- NORA shared case workspace, phase 1: documents on a case.
+--
+-- A case document follows the same rule as a record entry: it is filed by
+-- one side, and it is either 'shared' (every side on the case can open it) or
+-- 'side' (only the filing side can). See docs/cases.md.
+--
+-- The file itself is an ordinary row in public.documents, so the existing
+-- upload worker, OCR step, PDF rendition and text index all apply to it. What
+-- is different is who owns it. A document in a project is readable by the
+-- whole project, and a personal document by its uploader, through every
+-- generic document route. Neither fits a case, so filing a document hands it
+-- to the case:
+--
+--   * nora_file_case_document takes a ready document the caller uploaded
+--     and has not put in a project or workflow, and makes it case-owned:
+--     user_id, org_id and folders go null and library_kind becomes
+--     'case_file'. No generic route grants access to such a row (no project,
+--     no workflow, no creator, no organization), so the only way to it is the
+--     case, through nora_case_documents_for.
+--   * the filed file cannot be replaced, re-pointed or deleted while its case
+--     exists. A correction is a new filing; a mistake is withdrawn, and the
+--     withdrawal stays on the record, exactly like an entry.
+
+-- ---------------------------------------------------------------------------
+-- documents: a fourth kind
+-- ---------------------------------------------------------------------------
+
+alter table public.documents
+  drop constraint if exists documents_library_kind_check;
+
+alter table public.documents
+  add constraint documents_library_kind_check
+  check (library_kind in ('file', 'template', 'workflow_asset', 'case_file'));
+
+-- ---------------------------------------------------------------------------
+-- Table
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_case_documents (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  side_id uuid not null,
+  -- restrict: a filed document is not deleted out from under the record.
+  document_id uuid not null
+    references public.documents(id) on delete restrict,
+  added_by uuid references auth.users(id) on delete set null,
+  visibility text not null
+    constraint nora_case_documents_visibility_check
+      check (visibility in ('shared', 'side')),
+  title text not null
+    constraint nora_case_documents_title_length
+      check (char_length(btrim(title)) between 1 and 300),
+  -- The date the document says it was filed or made, when known. Not the
+  -- date it was added here, which is created_at.
+  filed_on date,
+  source text not null
+    constraint nora_case_documents_source_check
+      check (source in ('upload', 'dropbox')),
+  -- Where it came from, for provenance: a Dropbox file id ("id:..."), never
+  -- a link that grants access.
+  source_ref text
+    constraint nora_case_documents_source_ref_length
+      check (source_ref is null or char_length(source_ref) <= 512),
+  -- SHA-256 of the bytes as filed, copied from the document's version so the
+  -- record keeps it even if the version row is ever reworked.
+  content_sha256 text not null
+    constraint nora_case_documents_sha256_format
+      check (content_sha256 ~ '^[0-9a-f]{64}$'),
+  withdrawn_at timestamptz,
+  withdrawn_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  constraint nora_case_documents_document_unique unique (document_id),
+  constraint nora_case_documents_side_fk
+    foreign key (case_id, side_id)
+    references public.nora_case_sides(case_id, id) on delete cascade,
+  constraint nora_case_documents_case_fk
+    foreign key (case_id) references public.nora_cases(id) on delete cascade
+);
+
+create index if not exists idx_nora_case_documents_case
+  on public.nora_case_documents(case_id, created_at, id);
+create index if not exists idx_nora_case_documents_added_by
+  on public.nora_case_documents(added_by) where added_by is not null;
+create index if not exists idx_nora_case_documents_withdrawn_by
+  on public.nora_case_documents(withdrawn_by) where withdrawn_by is not null;
+-- One side files the same bytes once (an import that is run twice, or the
+-- same PDF uploaded and imported). Another side may file the same bytes:
+-- that two sides hold the same document is itself a fact on the record.
+create unique index if not exists nora_case_documents_side_sha256
+  on public.nora_case_documents(case_id, side_id, content_sha256)
+  where withdrawn_at is null;
+
+alter table public.nora_case_documents enable row level security;
+revoke all on public.nora_case_documents from public, anon, authenticated;
+grant all on public.nora_case_documents to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Filed documents: written under the filer's own side, for a case-owned
+-- document; append-only except a one-time withdrawal.
+create or replace function public.nora_case_documents_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc public.documents%rowtype;
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.nora_cases where id = old.case_id) then
+      return old;
+    end if;
+    raise exception 'a filed document cannot be deleted; withdraw it instead'
+      using errcode = '23514';
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.added_by is null or not exists (
+      select 1 from public.nora_case_members m
+      where m.case_id = new.case_id
+        and m.side_id = new.side_id
+        and m.user_id = new.added_by
+        and m.removed_at is null
+    ) then
+      raise exception 'a document is filed by a current member of its side'
+        using errcode = '42501';
+    end if;
+    if new.withdrawn_at is not null or new.withdrawn_by is not null then
+      raise exception 'a document cannot be filed already withdrawn'
+        using errcode = '23514';
+    end if;
+    select * into v_doc from public.documents where id = new.document_id;
+    if not found
+       or v_doc.library_kind <> 'case_file'
+       or v_doc.user_id is not null
+       or v_doc.org_id is not null
+       or v_doc.project_id is not null
+       or v_doc.workflow_id is not null then
+      raise exception 'only a case-owned document can be filed'
+        using errcode = '23514';
+    end if;
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+     or new.case_id is distinct from old.case_id
+     or new.side_id is distinct from old.side_id
+     or new.document_id is distinct from old.document_id
+     or new.visibility is distinct from old.visibility
+     or new.title is distinct from old.title
+     or new.filed_on is distinct from old.filed_on
+     or new.source is distinct from old.source
+     or new.source_ref is distinct from old.source_ref
+     or new.content_sha256 is distinct from old.content_sha256
+     or new.created_at is distinct from old.created_at
+     or (new.added_by is distinct from old.added_by
+         and new.added_by is not null) then
+    raise exception 'a filed document cannot be edited; file a new one instead'
+      using errcode = '23514';
+  end if;
+  if old.withdrawn_at is not null
+     and new.withdrawn_at is distinct from old.withdrawn_at then
+    raise exception 'a withdrawal cannot be changed or undone'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_documents_guard on public.nora_case_documents;
+create trigger nora_case_documents_guard
+  before insert or update or delete on public.nora_case_documents
+  for each row execute procedure public.nora_case_documents_guard();
+
+-- A case-owned document stays case-owned, and once filed its bytes are
+-- fixed. Generic code paths cannot reach these rows (no access rule grants
+-- them), so this is the second lock, for a missed filter or a future job.
+create or replace function public.nora_case_file_document_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.library_kind <> 'case_file' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    if exists (
+      select 1 from public.nora_case_documents cd
+      join public.nora_cases c on c.id = cd.case_id
+      where cd.document_id = old.id
+    ) then
+      raise exception 'a filed case document cannot be deleted'
+        using errcode = '23514';
+    end if;
+    return old;
+  end if;
+  if new.library_kind is distinct from old.library_kind
+     or new.project_id is not null
+     or new.workflow_id is not null
+     or (new.user_id is not null and new.user_id is distinct from old.user_id)
+     or (new.org_id is not null and new.org_id is distinct from old.org_id) then
+    raise exception 'a case document cannot be moved out of its case'
+      using errcode = '23514';
+  end if;
+  if new.current_version_id is distinct from old.current_version_id
+     and exists (select 1 from public.nora_case_documents where document_id = old.id) then
+    raise exception 'a filed case document cannot change version'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_file_document_guard on public.documents;
+create trigger nora_case_file_document_guard
+  before update or delete on public.documents
+  for each row execute procedure public.nora_case_file_document_guard();
+
+-- The filed bytes: no new version, no swapped storage object, no soft
+-- delete. A searchable rendition (pdf_storage_path) may still be added or
+-- rebuilt, because it is derived from the bytes and does not replace them.
+create or replace function public.nora_case_file_version_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_document_id uuid := case when tg_op = 'INSERT' then new.document_id else old.document_id end;
+begin
+  if not exists (
+    select 1 from public.nora_case_documents where document_id = v_document_id
+  ) then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    if exists (
+      select 1 from public.nora_case_documents cd
+      join public.nora_cases c on c.id = cd.case_id
+      where cd.document_id = old.document_id
+    ) then
+      raise exception 'the version of a filed case document cannot be deleted'
+        using errcode = '23514';
+    end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    raise exception 'a filed case document cannot take a new version'
+      using errcode = '23514';
+  end if;
+  if new.document_id is distinct from old.document_id
+     or new.storage_path is distinct from old.storage_path
+     or new.content_sha256 is distinct from old.content_sha256
+     or new.file_type is distinct from old.file_type
+     or new.deleted_at is distinct from old.deleted_at then
+    raise exception 'the bytes of a filed case document cannot change'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_file_version_guard on public.document_versions;
+create trigger nora_case_file_version_guard
+  before insert or update or delete on public.document_versions
+  for each row execute procedure public.nora_case_file_version_guard();
+
+-- ---------------------------------------------------------------------------
+-- Operations
+-- ---------------------------------------------------------------------------
+
+-- File a document the caller uploaded (or that an import made for them) on
+-- the case, under the caller's own side. Takes ownership of the document.
+-- p_source 'upload' expects one of the caller's personal library files;
+-- 'dropbox' expects a 'case_file' row the import wrote for the caller.
+create or replace function public.nora_file_case_document(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_document_id uuid,
+  p_visibility text,
+  p_title text,
+  p_filed_on date,
+  p_source text,
+  p_source_ref text
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_side uuid;
+  v_doc public.documents%rowtype;
+  v_sha text;
+  v_filed uuid;
+begin
+  select m.side_id into v_side
+  from public.nora_case_members m
+  join public.nora_cases c on c.id = m.case_id
+  where m.case_id = p_case_id and m.user_id = p_user_id
+    and m.removed_at is null
+  for update of c;
+  if not found then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  if (select status from public.nora_cases where id = p_case_id) <> 'active' then
+    raise exception 'the case is closed' using errcode = '55000';
+  end if;
+
+  select * into v_doc from public.documents where id = p_document_id for update;
+  if not found
+     or v_doc.user_id is distinct from p_user_id
+     or v_doc.project_id is not null
+     or v_doc.workflow_id is not null
+     or v_doc.archived_at is not null
+     or v_doc.library_kind <> (case when p_source = 'dropbox' then 'case_file' else 'file' end) then
+    -- Not the caller's to file: the same answer as a document that does not
+    -- exist, so this is not an oracle for other people's documents.
+    raise exception 'no such document of yours' using errcode = '42501';
+  end if;
+  if v_doc.status <> 'ready' or v_doc.current_version_id is null then
+    raise exception 'the document is still being processed' using errcode = '55000';
+  end if;
+
+  select content_sha256 into v_sha
+  from public.document_versions
+  where id = v_doc.current_version_id and deleted_at is null;
+  if v_sha is null then
+    raise exception 'the document has no verified content' using errcode = '55000';
+  end if;
+
+  update public.documents
+  set user_id = null,
+      org_id = null,
+      folder_id = null,
+      library_folder_id = null,
+      library_kind = 'case_file',
+      updated_at = now()
+  where id = p_document_id;
+
+  insert into public.nora_case_documents
+    (case_id, side_id, document_id, added_by, visibility, title, filed_on,
+     source, source_ref, content_sha256)
+  values
+    (p_case_id, v_side, p_document_id, p_user_id, p_visibility, btrim(p_title),
+     p_filed_on, p_source, p_source_ref, v_sha)
+  returning id into v_filed;
+
+  update public.nora_cases set updated_at = now() where id = p_case_id;
+  return v_filed;
+end;
+$$;
+
+-- THE read path for a case's documents: shared ones, plus the reader's own
+-- side's. A removed member reads nothing. Carries the file facts a grid needs
+-- so callers never read public.documents for a case file by id alone.
+create or replace function public.nora_case_documents_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns table (
+  id uuid,
+  case_id uuid,
+  side_id uuid,
+  document_id uuid,
+  added_by uuid,
+  visibility text,
+  title text,
+  filed_on date,
+  source text,
+  source_ref text,
+  content_sha256 text,
+  withdrawn_at timestamptz,
+  withdrawn_by uuid,
+  created_at timestamptz,
+  version_id uuid,
+  filename text,
+  file_type text,
+  size_bytes integer,
+  page_count integer,
+  textless_page_count integer,
+  storage_path text,
+  pdf_storage_path text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select cd.id, cd.case_id, cd.side_id, cd.document_id, cd.added_by,
+         cd.visibility, cd.title, cd.filed_on, cd.source, cd.source_ref,
+         cd.content_sha256, cd.withdrawn_at, cd.withdrawn_by, cd.created_at,
+         v.id, v.filename, v.file_type, v.size_bytes, v.page_count,
+         v.textless_page_count, v.storage_path, v.pdf_storage_path
+  from public.nora_case_documents cd
+  join public.nora_case_members m
+    on m.case_id = cd.case_id
+   and m.user_id = p_user_id
+   and m.removed_at is null
+  join public.documents d on d.id = cd.document_id
+  left join public.document_versions v on v.id = d.current_version_id
+  where cd.case_id = p_case_id
+    and (cd.visibility = 'shared' or cd.side_id = m.side_id)
+  order by cd.filed_on nulls last, cd.created_at, cd.id;
+$$;
+
+create or replace function public.nora_withdraw_case_document(
+  p_case_document_id uuid,
+  p_user_id uuid
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_filed public.nora_case_documents%rowtype;
+begin
+  select * into v_filed
+  from public.nora_case_documents where id = p_case_document_id for update;
+  if not found or not exists (
+    select 1 from public.nora_case_members m
+    where m.case_id = v_filed.case_id
+      and m.side_id = v_filed.side_id
+      and m.user_id = p_user_id
+      and m.removed_at is null
+  ) then
+    raise exception 'no such document on your side' using errcode = '42501';
+  end if;
+  if v_filed.withdrawn_at is not null then
+    raise exception 'the document is already withdrawn' using errcode = '55000';
+  end if;
+  update public.nora_case_documents
+  set withdrawn_at = now(), withdrawn_by = p_user_id
+  where id = p_case_document_id;
+  update public.nora_cases set updated_at = now() where id = v_filed.case_id;
+end;
+$$;
+
+revoke all on function public.nora_case_documents_guard()
+  from public, anon, authenticated;
+revoke all on function public.nora_case_file_document_guard()
+  from public, anon, authenticated;
+revoke all on function public.nora_case_file_version_guard()
+  from public, anon, authenticated;
+revoke all on function public.nora_file_case_document(uuid, uuid, uuid, text, text, date, text, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_documents_for(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.nora_withdraw_case_document(uuid, uuid)
+  from public, anon, authenticated;
+
+grant execute on function public.nora_file_case_document(uuid, uuid, uuid, text, text, date, text, text) to service_role;
+grant execute on function public.nora_case_documents_for(uuid, uuid) to service_role;
+grant execute on function public.nora_withdraw_case_document(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Dropbox connections (backend/migrations/20261210_02_dropbox_connections.sql)
+-- ---------------------------------------------------------------------------
+
+-- A native Dropbox connection per user, used to import files into a case
+-- (src/lib/integrations/dropbox.ts). Read-only on the Dropbox side. Tokens
+-- are encrypted by the backend before they reach these columns; like every
+-- other backend-owned table, both are service-role only.
+
+create table if not exists public.user_dropbox_connections (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  account_id text not null
+    constraint user_dropbox_connections_account_id_length
+      check (char_length(account_id) between 1 and 128),
+  encrypted_refresh_token text not null,
+  refresh_token_iv text not null,
+  refresh_token_tag text not null,
+  encrypted_access_token text,
+  access_token_iv text,
+  access_token_tag text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.dropbox_oauth_states (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  state_hash text not null unique,
+  encrypted_state_config text not null,
+  state_config_iv text not null,
+  state_config_tag text not null,
+  expires_at timestamptz not null
+);
+
+create index if not exists idx_dropbox_oauth_states_user
+  on public.dropbox_oauth_states(user_id);
+
+alter table public.user_dropbox_connections enable row level security;
+alter table public.dropbox_oauth_states enable row level security;
+revoke all on public.user_dropbox_connections from public, anon, authenticated;
+revoke all on public.dropbox_oauth_states from public, anon, authenticated;
+grant select, insert, update, delete on public.user_dropbox_connections to service_role;
+grant select, insert, update, delete on public.dropbox_oauth_states to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Case document checks (backend/migrations/20261210_04_nora_case_document_checks.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA phase 1: whether each case document shows the case's own number.
+-- After a document is filed, a job (src/modules/cases/cases.checks.ts) reads
+-- its text and records whether the case number appears as printed
+-- ('matched'), only as a look-alike OCR misreading ('corrected'), or not at
+-- all ('not_found'), and which reading decided it: the PDF's text layer or
+-- the optional PaddleOCR second pass. The check is derived from the file and
+-- can be run again, so a row is replaced, not appended. Service-role only;
+-- a reader sees a check only beside a document nora_case_documents_for
+-- already shows them.
+
+create table if not exists public.nora_case_document_checks (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_number_status text not null
+    constraint nora_case_document_checks_status
+      check (case_number_status in ('matched', 'corrected', 'not_found')),
+  case_number_found text
+    constraint nora_case_document_checks_found_length
+      check (case_number_found is null or char_length(case_number_found) between 1 and 80),
+  engine text not null
+    constraint nora_case_document_checks_engine
+      check (engine in ('text_layer', 'paddleocr')),
+  checked_at timestamptz not null default now()
+);
+
+alter table public.nora_case_document_checks enable row level security;
+revoke all on public.nora_case_document_checks from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_checks to service_role;
+
+create or replace function public.nora_case_document_checks_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns table (
+  case_document_id uuid,
+  case_number_status text,
+  case_number_found text,
+  engine text,
+  checked_at timestamptz
+)
+language sql
+stable
+set search_path = public
+as $$
+  select c.case_document_id, c.case_number_status, c.case_number_found,
+         c.engine, c.checked_at
+  from public.nora_case_documents_for(p_case_id, p_user_id) d
+  join public.nora_case_document_checks c on c.case_document_id = d.id;
+$$;
+
+revoke all on function public.nora_case_document_checks_for(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.nora_case_document_checks_for(uuid, uuid) to service_role;
+
+-- ============================================================================
+-- NORA case orders and requirements (backend/migrations/20261210_03_nora_case_requirements.sql)
+-- ============================================================================
+
+-- NORA shared case workspace, phase 2: court orders, the requirements drawn
+-- from them, and six stages per requirement that every side can claim,
+-- confirm or dispute. Design: docs/phase2-requirements.md.
+--
+-- Nothing here adds a second way to say something on the record. Every
+-- statement is still a row in public.nora_case_entries, written under the
+-- author's own side, append-only, superseded or withdrawn but never edited:
+--
+--   * an order version is an entry of kind 'order_version';
+--   * a requirement's terms are an entry of kind 'requirement' (a later
+--     version of the terms supersedes the earlier one);
+--   * a claim about a stage is an entry of kind 'stage_claim'.
+--
+-- The tables below hold identity and links that a JSON body cannot: an
+-- order across its versions, the numbered clauses of each version and how
+-- they continue from the prior version, the requirement a set of terms and
+-- claims belongs to. Each row names the entry that created it, and has that
+-- entry's visibility: there is no visibility column to get wrong.
+--
+-- Confirm and dispute are phase 0 responses on those entries, under phase 0's
+-- guards. Standing (proposed, agreed, entered, contested) and stage state are
+-- derived from the entries and responses when read, never stored.
+
+-- ---------------------------------------------------------------------------
+-- Entry kinds
+-- ---------------------------------------------------------------------------
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim'));
+
+-- ---------------------------------------------------------------------------
+-- Tables
+-- ---------------------------------------------------------------------------
+
+-- One court order, across all its versions. Identity only.
+create table if not exists public.nora_case_orders (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references public.nora_cases(id) on delete cascade,
+  order_kind text not null
+    constraint nora_case_orders_kind_check
+      check (order_kind in ('temporary_custody', 'dispositional', 'permanency',
+                            'revision', 'change_of_placement', 'visitation',
+                            'other')),
+  title text not null
+    constraint nora_case_orders_title_length
+      check (char_length(btrim(title)) between 1 and 200),
+  -- The entry of the first version. The order has that entry's visibility.
+  entry_id uuid not null unique references public.nora_case_entries(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (case_id, id)
+);
+
+create index if not exists idx_nora_case_orders_case
+  on public.nora_case_orders(case_id, created_at, id);
+
+-- What an order said at one point.
+create table if not exists public.nora_case_order_versions (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  order_id uuid not null,
+  version_no integer not null
+    constraint nora_case_order_versions_no_positive check (version_no >= 1),
+  entry_id uuid not null unique references public.nora_case_entries(id) on delete cascade,
+  prior_version_id uuid,
+  signed_on date,
+  effective_on date,
+  -- The filed copy of the signed order, when there is one.
+  case_document_id uuid references public.nora_case_documents(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (case_id, id),
+  unique (order_id, version_no),
+  constraint nora_case_order_versions_order_fk
+    foreign key (case_id, order_id)
+    references public.nora_case_orders(case_id, id) on delete cascade,
+  constraint nora_case_order_versions_prior_fk
+    foreign key (case_id, prior_version_id)
+    references public.nora_case_order_versions(case_id, id) on delete cascade,
+  constraint nora_case_order_versions_prior_not_self
+    check (prior_version_id is null or prior_version_id <> id)
+);
+
+create index if not exists idx_nora_case_order_versions_order
+  on public.nora_case_order_versions(order_id, version_no);
+
+-- The numbered terms of one version, and how each continues from the prior
+-- version. Written once, with the version.
+create table if not exists public.nora_case_order_clauses (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  version_id uuid not null,
+  clause_key text not null
+    constraint nora_case_order_clauses_key_length
+      check (char_length(btrim(clause_key)) between 1 and 40),
+  position integer not null,
+  text text not null
+    constraint nora_case_order_clauses_text_length
+      check (char_length(text) between 1 and 20000),
+  prior_clause_id uuid,
+  change text not null
+    constraint nora_case_order_clauses_change_check
+      check (change in ('added', 'changed', 'unchanged', 'removed')),
+  created_at timestamptz not null default now(),
+  unique (case_id, id),
+  unique (version_id, clause_key),
+  unique (version_id, prior_clause_id),
+  constraint nora_case_order_clauses_version_fk
+    foreign key (case_id, version_id)
+    references public.nora_case_order_versions(case_id, id) on delete cascade,
+  constraint nora_case_order_clauses_prior_fk
+    foreign key (case_id, prior_clause_id)
+    references public.nora_case_order_clauses(case_id, id) on delete cascade,
+  constraint nora_case_order_clauses_change_shape check (
+    (change = 'added' and prior_clause_id is null)
+    or (change <> 'added' and prior_clause_id is not null)
+  )
+);
+
+create index if not exists idx_nora_case_order_clauses_version
+  on public.nora_case_order_clauses(version_id, position);
+
+-- One thing someone must do. Its terms are entries (see the next table).
+create table if not exists public.nora_case_requirements (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references public.nora_cases(id) on delete cascade,
+  -- The order clause it comes from. Null when it rests on something else.
+  clause_id uuid,
+  basis text not null
+    constraint nora_case_requirements_basis_check
+      check (basis in ('order', 'case_plan', 'statute', 'agreement', 'other')),
+  category text not null
+    constraint nora_case_requirements_category_check
+      check (category in ('condition_for_return', 'service', 'visitation',
+                          'testing', 'assessment', 'communication',
+                          'court_action', 'other')),
+  -- The first terms entry. The requirement has that entry's visibility.
+  origin_entry_id uuid not null unique references public.nora_case_entries(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (case_id, id),
+  constraint nora_case_requirements_clause_fk
+    foreign key (case_id, clause_id)
+    references public.nora_case_order_clauses(case_id, id) on delete cascade,
+  constraint nora_case_requirements_basis_clause
+    check ((basis = 'order') = (clause_id is not null))
+);
+
+create index if not exists idx_nora_case_requirements_case
+  on public.nora_case_requirements(case_id, created_at, id);
+
+-- Every terms entry of a requirement: the first, and each that superseded
+-- the one before. The current terms are the linked entry with no successor.
+create table if not exists public.nora_case_requirement_terms (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  requirement_id uuid not null,
+  entry_id uuid not null unique references public.nora_case_entries(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint nora_case_requirement_terms_requirement_fk
+    foreign key (case_id, requirement_id)
+    references public.nora_case_requirements(case_id, id) on delete cascade
+);
+
+create index if not exists idx_nora_case_requirement_terms_requirement
+  on public.nora_case_requirement_terms(requirement_id, created_at);
+
+-- One side's claim about one stage of one requirement. The 'required' stage
+-- has no claims: it is the requirement's own terms entry, confirmed or
+-- disputed like any other.
+create table if not exists public.nora_case_stage_claims (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null,
+  requirement_id uuid not null,
+  stage text not null
+    constraint nora_case_stage_claims_stage_check
+      check (stage in ('communicated', 'enabled', 'attempted', 'completed',
+                       'verified')),
+  claim text not null
+    constraint nora_case_stage_claims_claim_check
+      check (claim in ('met', 'partly_met', 'not_met', 'not_applicable')),
+  -- For a recurring requirement: which occurrence ('2027-01-14', '2027-W03').
+  -- Empty string is "the requirement as a whole".
+  occurrence text not null default ''
+    constraint nora_case_stage_claims_occurrence_length
+      check (char_length(occurrence) <= 40),
+  entry_id uuid not null unique references public.nora_case_entries(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint nora_case_stage_claims_requirement_fk
+    foreign key (case_id, requirement_id)
+    references public.nora_case_requirements(case_id, id) on delete cascade
+);
+
+create index if not exists idx_nora_case_stage_claims_requirement
+  on public.nora_case_stage_claims(requirement_id, stage, occurrence, created_at);
+create index if not exists idx_nora_case_stage_claims_case
+  on public.nora_case_stage_claims(case_id);
+
+alter table public.nora_case_orders enable row level security;
+alter table public.nora_case_order_versions enable row level security;
+alter table public.nora_case_order_clauses enable row level security;
+alter table public.nora_case_requirements enable row level security;
+alter table public.nora_case_requirement_terms enable row level security;
+alter table public.nora_case_stage_claims enable row level security;
+
+revoke all on public.nora_case_orders from public, anon, authenticated;
+revoke all on public.nora_case_order_versions from public, anon, authenticated;
+revoke all on public.nora_case_order_clauses from public, anon, authenticated;
+revoke all on public.nora_case_requirements from public, anon, authenticated;
+revoke all on public.nora_case_requirement_terms from public, anon, authenticated;
+revoke all on public.nora_case_stage_claims from public, anon, authenticated;
+
+grant all on public.nora_case_orders to service_role;
+grant all on public.nora_case_order_versions to service_role;
+grant all on public.nora_case_order_clauses to service_role;
+grant all on public.nora_case_requirements to service_role;
+grant all on public.nora_case_requirement_terms to service_role;
+grant all on public.nora_case_stage_claims to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Structure rows are written once. While the case exists they are never
+-- updated or deleted; the cascade from a deleted case still works. Every
+-- foreign key above cascades for that reason: with these guards (and the
+-- phase 0 and phase 1 guards on entries and documents) a cascade can only
+-- start from a deleted case, and it has to be able to remove rows in any
+-- order.
+create or replace function public.nora_case_structure_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.nora_cases where id = old.case_id) then
+      return old;
+    end if;
+    raise exception 'order and requirement records cannot be deleted'
+      using errcode = '23514';
+  end if;
+  raise exception 'order and requirement records cannot be edited'
+    using errcode = '23514';
+end;
+$$;
+
+drop trigger if exists nora_case_orders_structure_guard on public.nora_case_orders;
+create trigger nora_case_orders_structure_guard
+  before update or delete on public.nora_case_orders
+  for each row execute procedure public.nora_case_structure_guard();
+drop trigger if exists nora_case_order_versions_structure_guard on public.nora_case_order_versions;
+create trigger nora_case_order_versions_structure_guard
+  before update or delete on public.nora_case_order_versions
+  for each row execute procedure public.nora_case_structure_guard();
+drop trigger if exists nora_case_order_clauses_structure_guard on public.nora_case_order_clauses;
+create trigger nora_case_order_clauses_structure_guard
+  before update or delete on public.nora_case_order_clauses
+  for each row execute procedure public.nora_case_structure_guard();
+drop trigger if exists nora_case_requirements_structure_guard on public.nora_case_requirements;
+create trigger nora_case_requirements_structure_guard
+  before update or delete on public.nora_case_requirements
+  for each row execute procedure public.nora_case_structure_guard();
+drop trigger if exists nora_case_requirement_terms_structure_guard on public.nora_case_requirement_terms;
+create trigger nora_case_requirement_terms_structure_guard
+  before update or delete on public.nora_case_requirement_terms
+  for each row execute procedure public.nora_case_structure_guard();
+drop trigger if exists nora_case_stage_claims_structure_guard on public.nora_case_stage_claims;
+create trigger nora_case_stage_claims_structure_guard
+  before update or delete on public.nora_case_stage_claims
+  for each row execute procedure public.nora_case_structure_guard();
+
+-- A structure row points at a live entry of the right kind on the same case.
+create or replace function public.nora_case_structure_entry_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+  v_entry_id uuid;
+  v_kind text;
+begin
+  case tg_table_name
+    when 'nora_case_orders' then
+      v_entry_id := new.entry_id; v_kind := 'order_version';
+    when 'nora_case_order_versions' then
+      v_entry_id := new.entry_id; v_kind := 'order_version';
+    when 'nora_case_requirements' then
+      v_entry_id := new.origin_entry_id; v_kind := 'requirement';
+    when 'nora_case_requirement_terms' then
+      v_entry_id := new.entry_id; v_kind := 'requirement';
+    when 'nora_case_stage_claims' then
+      v_entry_id := new.entry_id; v_kind := 'stage_claim';
+  end case;
+  select * into v_entry from public.nora_case_entries where id = v_entry_id;
+  if not found or v_entry.case_id <> new.case_id or v_entry.kind <> v_kind
+     or v_entry.withdrawn_at is not null then
+    raise exception 'a % row needs a live % entry of the same case',
+      tg_table_name, v_kind using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_orders_entry_guard on public.nora_case_orders;
+create trigger nora_case_orders_entry_guard
+  before insert on public.nora_case_orders
+  for each row execute procedure public.nora_case_structure_entry_guard();
+drop trigger if exists nora_case_order_versions_entry_guard on public.nora_case_order_versions;
+create trigger nora_case_order_versions_entry_guard
+  before insert on public.nora_case_order_versions
+  for each row execute procedure public.nora_case_structure_entry_guard();
+drop trigger if exists nora_case_requirements_entry_guard on public.nora_case_requirements;
+create trigger nora_case_requirements_entry_guard
+  before insert on public.nora_case_requirements
+  for each row execute procedure public.nora_case_structure_entry_guard();
+drop trigger if exists nora_case_requirement_terms_entry_guard on public.nora_case_requirement_terms;
+create trigger nora_case_requirement_terms_entry_guard
+  before insert on public.nora_case_requirement_terms
+  for each row execute procedure public.nora_case_structure_entry_guard();
+drop trigger if exists nora_case_stage_claims_entry_guard on public.nora_case_stage_claims;
+create trigger nora_case_stage_claims_entry_guard
+  before insert on public.nora_case_stage_claims
+  for each row execute procedure public.nora_case_structure_entry_guard();
+
+-- Supersession keeps its kind. An order version is never superseded: a
+-- mistake is withdrawn and recorded again, a new order is a new version.
+create or replace function public.nora_case_entries_kind_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior_kind text;
+begin
+  if new.supersedes_id is null then
+    return new;
+  end if;
+  select kind into v_prior_kind
+  from public.nora_case_entries where id = new.supersedes_id;
+  if new.kind = 'order_version' or v_prior_kind = 'order_version' then
+    raise exception 'an order version is withdrawn, not superseded'
+      using errcode = '23514';
+  end if;
+  if v_prior_kind in ('requirement', 'stage_claim')
+     or new.kind in ('requirement', 'stage_claim') then
+    if v_prior_kind is distinct from new.kind then
+      raise exception 'an entry is superseded by an entry of the same kind'
+        using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_kind_guard on public.nora_case_entries;
+create trigger nora_case_entries_kind_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_kind_guard();
+
+-- At commit: an order version or stage claim entry has its structure row,
+-- and an entry that supersedes requirement terms is itself linked as terms.
+-- This is what stops the generic entry route from writing either kind.
+create or replace function public.nora_case_entries_link_check()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.nora_case_entries where id = new.id) then
+    return null;
+  end if;
+  if new.kind = 'order_version' and not exists (
+    select 1 from public.nora_case_order_versions where entry_id = new.id
+  ) then
+    raise exception 'an order version entry is written with its version'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'stage_claim' and not exists (
+    select 1 from public.nora_case_stage_claims where entry_id = new.id
+  ) then
+    raise exception 'a stage claim entry is written with its claim'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'requirement' and new.supersedes_id is not null
+     and exists (
+       select 1 from public.nora_case_requirement_terms
+       where entry_id = new.supersedes_id
+     )
+     and not exists (
+       select 1 from public.nora_case_requirement_terms where entry_id = new.id
+     ) then
+    raise exception 'new terms of a requirement are written through the requirement'
+      using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_link_check on public.nora_case_entries;
+create constraint trigger nora_case_entries_link_check
+  after insert on public.nora_case_entries
+  deferrable initially deferred
+  for each row execute procedure public.nora_case_entries_link_check();
+
+-- ---------------------------------------------------------------------------
+-- Helpers
+-- ---------------------------------------------------------------------------
+
+-- The caller's live seat, or 42501.
+create or replace function public.nora_case_seat(p_case_id uuid, p_user_id uuid)
+returns uuid
+language sql
+stable
+set search_path = public
+as $$
+  select m.side_id from public.nora_case_members m
+  where m.case_id = p_case_id and m.user_id = p_user_id and m.removed_at is null;
+$$;
+
+-- Can this reader see this entry? Same rule as nora_case_entries_for.
+create or replace function public.nora_case_entry_visible(p_entry_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.nora_case_entries e
+    join public.nora_case_members m
+      on m.case_id = e.case_id and m.user_id = p_user_id and m.removed_at is null
+    where e.id = p_entry_id
+      and (e.visibility = 'shared' or e.side_id = m.side_id)
+  );
+$$;
+
+-- A shared statement may not lean on something only one side can see.
+create or replace function public.nora_case_check_reference(
+  p_visibility text,
+  p_ref_entry_id uuid,
+  p_user_id uuid
+)
+returns void
+language plpgsql
+stable
+set search_path = public
+as $$
+begin
+  if not public.nora_case_entry_visible(p_ref_entry_id, p_user_id) then
+    raise exception 'no such record on this case' using errcode = '42501';
+  end if;
+  if p_visibility = 'shared' and
+     (select visibility from public.nora_case_entries where id = p_ref_entry_id) <> 'shared' then
+    raise exception 'a shared entry cannot refer to a private one'
+      using errcode = '23514';
+  end if;
+end;
+$$;
+
+-- A case document cited by an entry: on this case, visible to the caller,
+-- and shared if the citing entry is shared.
+create or replace function public.nora_case_check_document(
+  p_case_id uuid,
+  p_visibility text,
+  p_case_document_id uuid,
+  p_user_id uuid
+)
+returns void
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+  v_doc public.nora_case_documents%rowtype;
+  v_side uuid := public.nora_case_seat(p_case_id, p_user_id);
+begin
+  select * into v_doc from public.nora_case_documents where id = p_case_document_id;
+  if not found or v_doc.case_id <> p_case_id
+     or (v_doc.visibility <> 'shared' and v_doc.side_id is distinct from v_side) then
+    raise exception 'no such document on this case' using errcode = '42501';
+  end if;
+  if p_visibility = 'shared' and v_doc.visibility <> 'shared' then
+    raise exception 'a shared entry cannot cite a private document'
+      using errcode = '23514';
+  end if;
+end;
+$$;
+
+-- Write the clauses of a version from a JSON array, pairing each with a
+-- clause of the prior version (explicitly by prior_clause_key, else by its
+-- own key), then record the prior clauses that did not continue as removed.
+create or replace function public.nora_case_write_clauses(
+  p_case_id uuid,
+  p_version_id uuid,
+  p_prior_version_id uuid,
+  p_clauses jsonb
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_clause jsonb;
+  v_pos integer := 0;
+  v_key text;
+  v_text text;
+  v_prior_key text;
+  v_prior public.nora_case_order_clauses%rowtype;
+  v_change text;
+begin
+  if jsonb_typeof(p_clauses) <> 'array' or jsonb_array_length(p_clauses) = 0
+     or jsonb_array_length(p_clauses) > 500 then
+    raise exception 'an order version has 1 to 500 clauses' using errcode = '22023';
+  end if;
+  for v_clause in select value from jsonb_array_elements(p_clauses) loop
+    v_pos := v_pos + 1;
+    v_key := btrim(v_clause->>'clause_key');
+    v_text := v_clause->>'text';
+    v_prior_key := nullif(btrim(coalesce(v_clause->>'prior_clause_key', '')), '');
+    v_prior := null;
+    if p_prior_version_id is not null then
+      select * into v_prior from public.nora_case_order_clauses
+      where version_id = p_prior_version_id
+        and clause_key = coalesce(v_prior_key, v_key)
+        and change <> 'removed';
+      if v_prior_key is not null and v_prior.id is null then
+        raise exception 'prior_clause_key names no clause of the prior version'
+          using errcode = '22023';
+      end if;
+    elsif v_prior_key is not null then
+      raise exception 'a first version has no prior clauses' using errcode = '22023';
+    end if;
+    if v_prior.id is null then
+      v_change := 'added';
+    elsif v_prior.text = v_text then
+      v_change := 'unchanged';
+    else
+      v_change := 'changed';
+    end if;
+    insert into public.nora_case_order_clauses
+      (case_id, version_id, clause_key, position, text, prior_clause_id, change)
+    values
+      (p_case_id, p_version_id, v_key, v_pos, v_text, v_prior.id, v_change);
+  end loop;
+
+  if p_prior_version_id is not null then
+    insert into public.nora_case_order_clauses
+      (case_id, version_id, clause_key, position, text, prior_clause_id, change)
+    select p_case_id, p_version_id,
+           -- A removed clause keeps its key unless a new clause took it.
+           case when exists (
+             select 1 from public.nora_case_order_clauses n
+             where n.version_id = p_version_id and n.clause_key = old.clause_key
+           ) then left('removed:' || old.clause_key, 40) else old.clause_key end,
+           v_pos + row_number() over (order by old.position),
+           old.text, old.id, 'removed'
+    from public.nora_case_order_clauses old
+    where old.version_id = p_prior_version_id
+      and old.change <> 'removed'
+      and not exists (
+        select 1 from public.nora_case_order_clauses n
+        where n.version_id = p_version_id and n.prior_clause_id = old.id
+      );
+  end if;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Operations. Each takes the acting user; the side always comes from the
+-- caller's membership, through nora_add_case_entry.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.nora_record_case_order(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_order_kind text,
+  p_title text,
+  p_signed_on date,
+  p_effective_on date,
+  p_case_document_id uuid,
+  p_clauses jsonb
+)
+returns table (order_id uuid, version_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry uuid;
+  v_order uuid;
+  v_version uuid;
+begin
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  if p_case_document_id is not null then
+    perform public.nora_case_check_document(p_case_id, p_visibility, p_case_document_id, p_user_id);
+  end if;
+  v_entry := public.nora_add_case_entry(
+    p_case_id, p_user_id, p_visibility, 'order_version',
+    jsonb_build_object(
+      'text', btrim(p_title),
+      'order_kind', p_order_kind,
+      'title', btrim(p_title),
+      'version_no', 1,
+      'signed_on', p_signed_on,
+      'effective_on', p_effective_on,
+      'case_document_id', p_case_document_id,
+      'clauses', p_clauses
+    ),
+    null);
+  insert into public.nora_case_orders (case_id, order_kind, title, entry_id)
+  values (p_case_id, p_order_kind, btrim(p_title), v_entry)
+  returning id into v_order;
+  insert into public.nora_case_order_versions
+    (case_id, order_id, version_no, entry_id, prior_version_id, signed_on,
+     effective_on, case_document_id)
+  values (p_case_id, v_order, 1, v_entry, null, p_signed_on, p_effective_on,
+          p_case_document_id)
+  returning id into v_version;
+  perform public.nora_case_write_clauses(p_case_id, v_version, null, p_clauses);
+  return query select v_order, v_version, v_entry;
+end;
+$$;
+
+create or replace function public.nora_revise_case_order(
+  p_order_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_prior_version_id uuid,
+  p_signed_on date,
+  p_effective_on date,
+  p_case_document_id uuid,
+  p_clauses jsonb
+)
+returns table (version_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_order public.nora_case_orders%rowtype;
+  v_prior public.nora_case_order_versions%rowtype;
+  v_entry uuid;
+  v_version uuid;
+  v_no integer;
+begin
+  select * into v_order from public.nora_case_orders where id = p_order_id;
+  if not found or not public.nora_case_entry_visible(v_order.entry_id, p_user_id) then
+    raise exception 'no such order on this case' using errcode = '42501';
+  end if;
+  -- A private order stays private: its revisions cannot be shared.
+  perform public.nora_case_check_reference(p_visibility, v_order.entry_id, p_user_id);
+  select * into v_prior from public.nora_case_order_versions
+  where id = p_prior_version_id and order_id = p_order_id;
+  if not found then
+    raise exception 'prior_version_id is not a version of this order'
+      using errcode = '22023';
+  end if;
+  perform public.nora_case_check_reference(p_visibility, v_prior.entry_id, p_user_id);
+  if p_case_document_id is not null then
+    perform public.nora_case_check_document(v_order.case_id, p_visibility,
+                                            p_case_document_id, p_user_id);
+  end if;
+  -- Serialise version numbers per order.
+  perform 1 from public.nora_cases where id = v_order.case_id for update;
+  select coalesce(max(version_no), 0) + 1 into v_no
+  from public.nora_case_order_versions where order_id = p_order_id;
+
+  v_entry := public.nora_add_case_entry(
+    v_order.case_id, p_user_id, p_visibility, 'order_version',
+    jsonb_build_object(
+      'text', v_order.title,
+      'order_id', p_order_id,
+      'order_kind', v_order.order_kind,
+      'title', v_order.title,
+      'version_no', v_no,
+      'prior_version_id', p_prior_version_id,
+      'signed_on', p_signed_on,
+      'effective_on', p_effective_on,
+      'case_document_id', p_case_document_id,
+      'clauses', p_clauses
+    ),
+    null);
+  insert into public.nora_case_order_versions
+    (case_id, order_id, version_no, entry_id, prior_version_id, signed_on,
+     effective_on, case_document_id)
+  values (v_order.case_id, p_order_id, v_no, v_entry, p_prior_version_id,
+          p_signed_on, p_effective_on, p_case_document_id)
+  returning id into v_version;
+  perform public.nora_case_write_clauses(v_order.case_id, v_version,
+                                         p_prior_version_id, p_clauses);
+  return query select v_version, v_entry;
+end;
+$$;
+
+create or replace function public.nora_record_case_requirement(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_clause_id uuid,
+  p_basis text,
+  p_category text,
+  p_terms jsonb
+)
+returns table (requirement_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_clause_entry uuid;
+  v_entry uuid;
+  v_requirement uuid;
+begin
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  if p_clause_id is not null then
+    select v.entry_id into v_clause_entry
+    from public.nora_case_order_clauses c
+    join public.nora_case_order_versions v on v.id = c.version_id
+    where c.id = p_clause_id and c.case_id = p_case_id and c.change <> 'removed';
+    if not found then
+      raise exception 'no such clause on this case' using errcode = '42501';
+    end if;
+    perform public.nora_case_check_reference(p_visibility, v_clause_entry, p_user_id);
+  end if;
+  v_entry := public.nora_add_case_entry(
+    p_case_id, p_user_id, p_visibility, 'requirement', p_terms, null);
+  insert into public.nora_case_requirements
+    (case_id, clause_id, basis, category, origin_entry_id)
+  values (p_case_id, p_clause_id, p_basis, p_category, v_entry)
+  returning id into v_requirement;
+  insert into public.nora_case_requirement_terms (case_id, requirement_id, entry_id)
+  values (p_case_id, v_requirement, v_entry);
+  return query select v_requirement, v_entry;
+end;
+$$;
+
+-- New terms supersede the current ones. Only the side that wrote the
+-- current terms can do this (phase 0's supersession rule); another side
+-- that disagrees disputes the terms instead.
+create or replace function public.nora_revise_case_requirement_terms(
+  p_requirement_id uuid,
+  p_user_id uuid,
+  p_terms jsonb
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_req public.nora_case_requirements%rowtype;
+  v_current public.nora_case_entries%rowtype;
+  v_entry uuid;
+begin
+  select * into v_req from public.nora_case_requirements where id = p_requirement_id;
+  if not found or not public.nora_case_entry_visible(v_req.origin_entry_id, p_user_id) then
+    raise exception 'no such requirement on this case' using errcode = '42501';
+  end if;
+  select e.* into v_current
+  from public.nora_case_requirement_terms t
+  join public.nora_case_entries e on e.id = t.entry_id
+  where t.requirement_id = p_requirement_id
+    and not exists (
+      select 1 from public.nora_case_entries s where s.supersedes_id = e.id
+    );
+  if v_current.withdrawn_at is not null then
+    raise exception 'the requirement has been withdrawn' using errcode = '55000';
+  end if;
+  if v_current.side_id is distinct from public.nora_case_seat(v_req.case_id, p_user_id) then
+    raise exception 'only the side that wrote the terms can revise them'
+      using errcode = '42501';
+  end if;
+  v_entry := public.nora_add_case_entry(
+    v_req.case_id, p_user_id, v_current.visibility, 'requirement', p_terms,
+    v_current.id);
+  insert into public.nora_case_requirement_terms (case_id, requirement_id, entry_id)
+  values (v_req.case_id, p_requirement_id, v_entry);
+  return v_entry;
+end;
+$$;
+
+create or replace function public.nora_add_case_stage_claim(
+  p_requirement_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_stage text,
+  p_claim text,
+  p_occurrence text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns table (claim_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_req public.nora_case_requirements%rowtype;
+  v_prior public.nora_case_stage_claims%rowtype;
+  v_doc text;
+  v_entry uuid;
+  v_claim uuid;
+begin
+  select * into v_req from public.nora_case_requirements where id = p_requirement_id;
+  if not found or not public.nora_case_entry_visible(v_req.origin_entry_id, p_user_id) then
+    raise exception 'no such requirement on this case' using errcode = '42501';
+  end if;
+  perform public.nora_case_check_reference(p_visibility, v_req.origin_entry_id, p_user_id);
+  if p_supersedes_id is not null then
+    select c.* into v_prior from public.nora_case_stage_claims c
+    where c.entry_id = p_supersedes_id;
+    if not found or v_prior.requirement_id <> p_requirement_id
+       or v_prior.stage <> p_stage
+       or v_prior.occurrence <> coalesce(p_occurrence, '') then
+      raise exception 'a claim is corrected by a claim on the same stage'
+        using errcode = '23514';
+    end if;
+  end if;
+  for v_doc in
+    select value->>'case_document_id'
+    from jsonb_array_elements(coalesce(p_body->'evidence', '[]'::jsonb))
+  loop
+    if v_doc is null or v_doc !~ '^[0-9a-f-]{36}$' then
+      raise exception 'evidence names a case document' using errcode = '22023';
+    end if;
+    perform public.nora_case_check_document(v_req.case_id, p_visibility,
+                                            v_doc::uuid, p_user_id);
+  end loop;
+  v_entry := public.nora_add_case_entry(
+    v_req.case_id, p_user_id, p_visibility, 'stage_claim',
+    p_body || jsonb_build_object(
+      'requirement_id', p_requirement_id,
+      'stage', p_stage,
+      'claim', p_claim,
+      'occurrence', coalesce(p_occurrence, '')),
+    p_supersedes_id);
+  insert into public.nora_case_stage_claims
+    (case_id, requirement_id, stage, claim, occurrence, entry_id)
+  values (v_req.case_id, p_requirement_id, p_stage, p_claim,
+          coalesce(p_occurrence, ''), v_entry)
+  returning id into v_claim;
+  return query select v_claim, v_entry;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Read paths. Each returns only rows whose entry the reader may see; a
+-- removed member reads nothing.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.nora_case_orders_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_orders
+language sql
+stable
+set search_path = public
+as $$
+  select o.* from public.nora_case_orders o
+  join public.nora_case_entries e on e.id = o.entry_id
+  join public.nora_case_members m
+    on m.case_id = o.case_id and m.user_id = p_user_id and m.removed_at is null
+  where o.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by o.created_at, o.id;
+$$;
+
+create or replace function public.nora_case_order_versions_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_order_versions
+language sql
+stable
+set search_path = public
+as $$
+  select v.* from public.nora_case_order_versions v
+  join public.nora_case_entries e on e.id = v.entry_id
+  join public.nora_case_members m
+    on m.case_id = v.case_id and m.user_id = p_user_id and m.removed_at is null
+  where v.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by v.order_id, v.version_no;
+$$;
+
+create or replace function public.nora_case_order_clauses_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_order_clauses
+language sql
+stable
+set search_path = public
+as $$
+  select c.* from public.nora_case_order_clauses c
+  join public.nora_case_order_versions v on v.id = c.version_id
+  join public.nora_case_entries e on e.id = v.entry_id
+  join public.nora_case_members m
+    on m.case_id = c.case_id and m.user_id = p_user_id and m.removed_at is null
+  where c.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by c.version_id, c.position;
+$$;
+
+create or replace function public.nora_case_requirements_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_requirements
+language sql
+stable
+set search_path = public
+as $$
+  select r.* from public.nora_case_requirements r
+  join public.nora_case_entries e on e.id = r.origin_entry_id
+  join public.nora_case_members m
+    on m.case_id = r.case_id and m.user_id = p_user_id and m.removed_at is null
+  where r.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by r.created_at, r.id;
+$$;
+
+create or replace function public.nora_case_requirement_terms_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_requirement_terms
+language sql
+stable
+set search_path = public
+as $$
+  select t.* from public.nora_case_requirement_terms t
+  join public.nora_case_entries e on e.id = t.entry_id
+  join public.nora_case_members m
+    on m.case_id = t.case_id and m.user_id = p_user_id and m.removed_at is null
+  where t.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by t.requirement_id, t.created_at, t.id;
+$$;
+
+create or replace function public.nora_case_stage_claims_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_stage_claims
+language sql
+stable
+set search_path = public
+as $$
+  select c.* from public.nora_case_stage_claims c
+  join public.nora_case_entries e on e.id = c.entry_id
+  join public.nora_case_members m
+    on m.case_id = c.case_id and m.user_id = p_user_id and m.removed_at is null
+  where c.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+  order by c.requirement_id, c.stage, c.occurrence, c.created_at, c.id;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_structure_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_structure_entry_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_kind_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_link_check() from public, anon, authenticated;
+revoke all on function public.nora_case_seat(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_entry_visible(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_check_reference(text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_check_document(uuid, text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_write_clauses(uuid, uuid, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_record_case_order(uuid, uuid, text, text, text, date, date, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_revise_case_order(uuid, uuid, text, uuid, date, date, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_record_case_requirement(uuid, uuid, text, uuid, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_revise_case_requirement_terms(uuid, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_add_case_stage_claim(uuid, uuid, text, text, text, text, jsonb, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_orders_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_order_versions_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_order_clauses_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_requirements_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_requirement_terms_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_stage_claims_for(uuid, uuid) from public, anon, authenticated;
+
+grant execute on function public.nora_case_seat(uuid, uuid) to service_role;
+grant execute on function public.nora_case_entry_visible(uuid, uuid) to service_role;
+grant execute on function public.nora_case_check_reference(text, uuid, uuid) to service_role;
+grant execute on function public.nora_case_check_document(uuid, text, uuid, uuid) to service_role;
+grant execute on function public.nora_case_write_clauses(uuid, uuid, uuid, jsonb) to service_role;
+grant execute on function public.nora_record_case_order(uuid, uuid, text, text, text, date, date, uuid, jsonb) to service_role;
+grant execute on function public.nora_revise_case_order(uuid, uuid, text, uuid, date, date, uuid, jsonb) to service_role;
+grant execute on function public.nora_record_case_requirement(uuid, uuid, text, uuid, text, text, jsonb) to service_role;
+grant execute on function public.nora_revise_case_requirement_terms(uuid, uuid, jsonb) to service_role;
+grant execute on function public.nora_add_case_stage_claim(uuid, uuid, text, text, text, text, jsonb, uuid) to service_role;
+grant execute on function public.nora_case_orders_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_order_versions_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_order_clauses_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_requirements_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_requirement_terms_for(uuid, uuid) to service_role;
+grant execute on function public.nora_case_stage_claims_for(uuid, uuid) to service_role;
+
+-- ============================================================================
+-- NORA case manifest and flags (backend/migrations/20261210_05_nora_case_manifest.sql)
+-- ============================================================================
+
+-- NORA shared case workspace, phase 3: the document manifest and flags.
+-- Design: docs/phase3-manifest-flags.md.
+--
+-- A case's jurisdiction pack (backend/src/lib/jurisdictionPacks) says which
+-- documents the case must hold, which clocks run and which conditions raise a
+-- flag. The pack reads facts ("the child was removed on 2024-03-01"), which
+-- documents on file are which kind of document, and whether anyone has said a
+-- flag does not apply. Each of those is a statement one side makes and the
+-- others can confirm or dispute, so each is an ordinary entry:
+--
+--   case_fact        one fact the pack reads, about the case or about one
+--                    item of a collection (a hearing, a placement change)
+--   document_type    "this filed document is the JD-1711 custody order"
+--   flag_resolution  "this flag does not apply / is resolved, because ..."
+--   request          "we asked the department for the ICPC record on ..."
+--
+-- Nothing derived is stored. The manifest, the clocks and the flags are
+-- computed on every read (src/modules/cases/cases.manifest.ts) from the
+-- entries the reader may see. Only document_type needs a structure row: it
+-- points at a filed document, and that link has to be a foreign key.
+
+-- ---------------------------------------------------------------------------
+-- Entry kinds
+-- ---------------------------------------------------------------------------
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request'));
+
+-- ---------------------------------------------------------------------------
+-- Table
+-- ---------------------------------------------------------------------------
+
+-- One side's statement that a filed case document is a given document type
+-- of the case's pack (and, for a per-item type, which item it belongs to).
+create table if not exists public.nora_case_document_types (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null
+    references public.nora_cases(id) on delete cascade,
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  entry_id uuid not null
+    references public.nora_case_entries(id) on delete cascade,
+  pack_id text not null
+    constraint nora_case_document_types_pack_format
+      check (pack_id ~ '^[a-z]{2}(-[a-z0-9]{2,12}){0,3}$'),
+  document_type_id text not null
+    constraint nora_case_document_types_type_format
+      check (document_type_id ~ '^[a-z0-9_]{1,80}$'),
+  -- '' for a case-level document type.
+  instance_key text not null default ''
+    constraint nora_case_document_types_instance_length
+      check (char_length(instance_key) <= 120),
+  created_at timestamptz not null default now(),
+  constraint nora_case_document_types_entry_unique unique (entry_id)
+);
+
+create index if not exists idx_nora_case_document_types_case
+  on public.nora_case_document_types(case_id, created_at, id);
+create index if not exists idx_nora_case_document_types_document
+  on public.nora_case_document_types(case_document_id);
+
+alter table public.nora_case_document_types enable row level security;
+revoke all on public.nora_case_document_types from public, anon, authenticated;
+grant all on public.nora_case_document_types to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Write-once, like every phase 2 structure row.
+drop trigger if exists nora_case_document_types_structure_guard on public.nora_case_document_types;
+create trigger nora_case_document_types_structure_guard
+  before update or delete on public.nora_case_document_types
+  for each row execute procedure public.nora_case_structure_guard();
+
+-- The phase 2 entry guard, extended to the new table.
+create or replace function public.nora_case_structure_entry_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+  v_entry_id uuid;
+  v_kind text;
+begin
+  case tg_table_name
+    when 'nora_case_orders' then
+      v_entry_id := new.entry_id; v_kind := 'order_version';
+    when 'nora_case_order_versions' then
+      v_entry_id := new.entry_id; v_kind := 'order_version';
+    when 'nora_case_requirements' then
+      v_entry_id := new.origin_entry_id; v_kind := 'requirement';
+    when 'nora_case_requirement_terms' then
+      v_entry_id := new.entry_id; v_kind := 'requirement';
+    when 'nora_case_stage_claims' then
+      v_entry_id := new.entry_id; v_kind := 'stage_claim';
+    when 'nora_case_document_types' then
+      v_entry_id := new.entry_id; v_kind := 'document_type';
+  end case;
+  select * into v_entry from public.nora_case_entries where id = v_entry_id;
+  if not found or v_entry.case_id <> new.case_id or v_entry.kind <> v_kind
+     or v_entry.withdrawn_at is not null then
+    raise exception 'a % row needs a live % entry of the same case',
+      tg_table_name, v_kind using errcode = '23514';
+  end if;
+  -- Nested, not "and": plpgsql would read new.case_document_id on tables
+  -- that have no such column.
+  if tg_table_name = 'nora_case_document_types' then
+    if not exists (
+      select 1 from public.nora_case_documents d
+      where d.id = new.case_document_id and d.case_id = new.case_id
+    ) then
+      raise exception 'a document type names a document of the same case'
+        using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_document_types_entry_guard on public.nora_case_document_types;
+create trigger nora_case_document_types_entry_guard
+  before insert on public.nora_case_document_types
+  for each row execute procedure public.nora_case_structure_entry_guard();
+
+-- Supersession keeps its kind (phase 2), and now also its subject: a fact is
+-- corrected by the same fact about the same item. The bodies of the phase 3
+-- kinds are shape-checked here so the generic entry route cannot write a
+-- malformed one; the service validates them in full before any query.
+create or replace function public.nora_case_entries_kind_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior public.nora_case_entries%rowtype;
+begin
+  if new.kind = 'case_fact' then
+    if coalesce(new.body->>'fact', '') !~ '^[A-Za-z][A-Za-z0-9]{0,63}$'
+       or not (new.body ? 'value')
+       or (new.body ? 'collection'
+           and (coalesce(new.body->>'collection', '') !~ '^[A-Za-z][A-Za-z0-9]{0,63}$'
+                or coalesce(new.body->>'item_key', '') !~ '^[A-Za-z0-9._-]{1,80}$')) then
+      raise exception 'a fact names the fact, its value and, for an item, the collection and key'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'flag_resolution' then
+    if char_length(coalesce(new.body->>'flag_key', '')) not between 1 and 400
+       or coalesce(new.body->>'state', '') not in ('not_applicable', 'resolved')
+       or char_length(btrim(coalesce(new.body->>'reason', ''))) not between 1 and 10000 then
+      raise exception 'a flag resolution names the flag, a state and a reason'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'request' then
+    if char_length(btrim(coalesce(new.body->>'title', ''))) not between 1 and 300 then
+      raise exception 'a request has a title' using errcode = '23514';
+    end if;
+  end if;
+
+  if new.supersedes_id is null then
+    return new;
+  end if;
+  select * into v_prior
+  from public.nora_case_entries where id = new.supersedes_id;
+  if new.kind = 'order_version' or v_prior.kind = 'order_version' then
+    raise exception 'an order version is withdrawn, not superseded'
+      using errcode = '23514';
+  end if;
+  if v_prior.kind in ('requirement', 'stage_claim', 'case_fact', 'document_type',
+                      'flag_resolution', 'request')
+     or new.kind in ('requirement', 'stage_claim', 'case_fact', 'document_type',
+                     'flag_resolution', 'request') then
+    if v_prior.kind is distinct from new.kind then
+      raise exception 'an entry is superseded by an entry of the same kind'
+        using errcode = '23514';
+    end if;
+  end if;
+  if new.kind = 'case_fact' and (
+       v_prior.body->>'fact' is distinct from new.body->>'fact'
+       or v_prior.body->>'collection' is distinct from new.body->>'collection'
+       or v_prior.body->>'item_key' is distinct from new.body->>'item_key') then
+    raise exception 'a fact is corrected by the same fact about the same item'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'flag_resolution'
+     and v_prior.body->>'flag_key' is distinct from new.body->>'flag_key' then
+    raise exception 'a resolution is corrected by a resolution of the same flag'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+-- At commit (phase 2): an order version, stage claim or document type entry
+-- has its structure row, and an entry that supersedes requirement terms is
+-- itself linked as terms.
+create or replace function public.nora_case_entries_link_check()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.nora_case_entries where id = new.id) then
+    return null;
+  end if;
+  if new.kind = 'order_version' and not exists (
+    select 1 from public.nora_case_order_versions where entry_id = new.id
+  ) then
+    raise exception 'an order version entry is written with its version'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'stage_claim' and not exists (
+    select 1 from public.nora_case_stage_claims where entry_id = new.id
+  ) then
+    raise exception 'a stage claim entry is written with its claim'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'document_type' and not exists (
+    select 1 from public.nora_case_document_types where entry_id = new.id
+  ) then
+    raise exception 'a document type entry is written with its document link'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'requirement' and new.supersedes_id is not null
+     and exists (
+       select 1 from public.nora_case_requirement_terms
+       where entry_id = new.supersedes_id
+     )
+     and not exists (
+       select 1 from public.nora_case_requirement_terms where entry_id = new.id
+     ) then
+    raise exception 'new terms of a requirement are written through the requirement'
+      using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Operations
+-- ---------------------------------------------------------------------------
+
+-- Say which document type of the pack a filed document is. A correction
+-- supersedes the side's earlier statement about the same document.
+create or replace function public.nora_classify_case_document(
+  p_case_document_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_pack_id text,
+  p_document_type_id text,
+  p_instance_key text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns table (document_type_row_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc public.nora_case_documents%rowtype;
+  v_prior public.nora_case_document_types%rowtype;
+  v_entry uuid;
+  v_row uuid;
+begin
+  select * into v_doc from public.nora_case_documents where id = p_case_document_id;
+  if not found then
+    raise exception 'no such document on this case' using errcode = '42501';
+  end if;
+  -- Visible to the caller, and shared if the statement is shared.
+  perform public.nora_case_check_document(v_doc.case_id, p_visibility,
+                                          p_case_document_id, p_user_id);
+  if v_doc.withdrawn_at is not null then
+    raise exception 'the document is withdrawn' using errcode = '55000';
+  end if;
+  if p_supersedes_id is not null then
+    select t.* into v_prior from public.nora_case_document_types t
+    where t.entry_id = p_supersedes_id;
+    if not found or v_prior.case_document_id <> p_case_document_id then
+      raise exception 'a document type is corrected for the same document'
+        using errcode = '23514';
+    end if;
+  end if;
+  v_entry := public.nora_add_case_entry(
+    v_doc.case_id, p_user_id, p_visibility, 'document_type',
+    coalesce(p_body, '{}'::jsonb) || jsonb_build_object(
+      'case_document_id', p_case_document_id,
+      'pack_id', p_pack_id,
+      'document_type_id', p_document_type_id,
+      'instance_key', coalesce(p_instance_key, '')),
+    p_supersedes_id);
+  insert into public.nora_case_document_types
+    (case_id, case_document_id, entry_id, pack_id, document_type_id, instance_key)
+  values (v_doc.case_id, p_case_document_id, v_entry, p_pack_id,
+          p_document_type_id, coalesce(p_instance_key, ''))
+  returning id into v_row;
+  return query select v_row, v_entry;
+end;
+$$;
+
+-- Write a fact, a flag resolution or a request. Like a stage claim, a shared
+-- one may cite only shared documents of the case.
+create or replace function public.nora_add_case_statement(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_kind text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc text;
+begin
+  if p_kind not in ('case_fact', 'flag_resolution', 'request') then
+    raise exception 'not a phase 3 statement kind' using errcode = '22023';
+  end if;
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  for v_doc in
+    select value->>'case_document_id'
+    from jsonb_array_elements(coalesce(p_body->'evidence', '[]'::jsonb))
+  loop
+    if v_doc is null or v_doc !~ '^[0-9a-f-]{36}$' then
+      raise exception 'evidence names a case document' using errcode = '22023';
+    end if;
+    perform public.nora_case_check_document(p_case_id, p_visibility,
+                                            v_doc::uuid, p_user_id);
+  end loop;
+  return public.nora_add_case_entry(p_case_id, p_user_id, p_visibility, p_kind,
+                                    p_body, p_supersedes_id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Read path
+-- ---------------------------------------------------------------------------
+
+-- Document types whose entry the reader may see, on documents the reader may
+-- see. A removed member reads nothing.
+create or replace function public.nora_case_document_types_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_document_types
+language sql
+stable
+set search_path = public
+as $$
+  select t.* from public.nora_case_document_types t
+  join public.nora_case_entries e on e.id = t.entry_id
+  join public.nora_case_documents d on d.id = t.case_document_id
+  join public.nora_case_members m
+    on m.case_id = t.case_id and m.user_id = p_user_id and m.removed_at is null
+  where t.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+    and (d.visibility = 'shared' or d.side_id = m.side_id)
+  order by t.case_document_id, t.created_at, t.id;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_structure_entry_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_kind_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_link_check() from public, anon, authenticated;
+revoke all on function public.nora_classify_case_document(uuid, uuid, text, text, text, text, jsonb, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_document_types_for(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) from public, anon, authenticated;
+
+grant execute on function public.nora_classify_case_document(uuid, uuid, text, text, text, text, jsonb, uuid) to service_role;
+grant execute on function public.nora_case_document_types_for(uuid, uuid) to service_role;
+grant execute on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) to service_role;
+
+-- ============================================================================
+-- NORA case tracks (backend/migrations/20261210_06_nora_case_tracks.sql)
+-- ============================================================================
+
+-- NORA shared case workspace, phase 4: the visitation, permanency, barrier,
+-- assistance and communication tracks. Design: docs/phase4-tracks.md.
+--
+-- Each track is made of statements one side makes and the others confirm or
+-- dispute, so each is an ordinary entry, under its author's side, shared or
+-- private, append-only, corrected by supersession:
+--
+--   visit               one visit: held, partly held, cancelled or missed,
+--                       and whose doing; keyed by date so sides that record
+--                       the same visit can be compared
+--   visitation_change   visitation suspended, restricted, expanded or
+--                       reinstated, from a date, on what authority
+--   permanency_goal     the permanency goal (and concurrent goal) as set by
+--                       an order or plan
+--   barrier             something standing in the way of a requirement
+--                       (phase 0 kind; structured when the body has a category)
+--   assistance          help offered: a referral, a ride, a payment
+--                       (phase 0 kind; structured when the body has a category)
+--   assistance_outcome  what became of an offer: accepted, declined,
+--                       provided, not provided, unusable
+--   communication       one message between sides, and whether it asked for
+--                       a reply
+--
+-- Nothing derived is stored: visitation status, suspension length, goal
+-- history, whether a barrier is substantiated or addressed, and what awaits a
+-- reply are computed on every read (src/modules/cases/cases.tracks.ts) from
+-- the entries the reader may see. No new table: every link these entries make
+-- (to a requirement, an order, another entry) is checked here, at insert, so
+-- that a shared entry can never point at a private one, nor at a record of
+-- another case.
+
+-- ---------------------------------------------------------------------------
+-- Entry kinds
+-- ---------------------------------------------------------------------------
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication'));
+
+-- ---------------------------------------------------------------------------
+-- References
+-- ---------------------------------------------------------------------------
+
+-- May an entry written by p_side_id with p_visibility on p_case_id refer to
+-- p_ref? The referenced record must be on the same case, of the expected
+-- kind, live, visible to the writing side, and shared if the new entry is
+-- shared. p_target is 'entry' (with p_kind), 'requirement' or 'order'. The
+-- answer is the same whether the record is missing or merely hidden, so a
+-- refusal never tells a side that another side's draft exists.
+create or replace function public.nora_case_track_ref_ok(
+  p_case_id uuid,
+  p_side_id uuid,
+  p_visibility text,
+  p_target text,
+  p_kind text,
+  p_ref text
+)
+returns boolean
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+  v_entry_id uuid;
+begin
+  if p_ref is null or p_ref !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  if p_target = 'requirement' then
+    select r.origin_entry_id into v_entry_id from public.nora_case_requirements r
+    where r.id = p_ref::uuid and r.case_id = p_case_id;
+  elsif p_target = 'order' then
+    select o.entry_id into v_entry_id from public.nora_case_orders o
+    where o.id = p_ref::uuid and o.case_id = p_case_id;
+  else
+    v_entry_id := p_ref::uuid;
+  end if;
+  if v_entry_id is null then
+    return false;
+  end if;
+  select * into v_entry from public.nora_case_entries where id = v_entry_id;
+  if not found or v_entry.case_id <> p_case_id or v_entry.withdrawn_at is not null then
+    return false;
+  end if;
+  if p_target = 'entry' and v_entry.kind <> p_kind then
+    return false;
+  end if;
+  if v_entry.visibility <> 'shared' and v_entry.side_id <> p_side_id then
+    return false;
+  end if;
+  if p_visibility = 'shared' and v_entry.visibility <> 'shared' then
+    return false;
+  end if;
+  return true;
+end;
+$$;
+
+-- Check every reference a track entry body makes. A list holds at most 50.
+create or replace function public.nora_case_track_refs_ok(p_entry public.nora_case_entries)
+returns boolean
+language plpgsql
+stable
+set search_path = public
+as $$
+declare
+  v_body jsonb := p_entry.body;
+  v_ref text;
+  v_list text;
+  v_target text;
+  v_kind text;
+begin
+  -- Single references.
+  foreach v_list in array array['requirement_id', 'order_id', 'assistance_id', 'in_reply_to'] loop
+    if not (v_body ? v_list) or jsonb_typeof(v_body->v_list) = 'null' then
+      continue;
+    end if;
+    v_target := case v_list when 'requirement_id' then 'requirement'
+                            when 'order_id' then 'order' else 'entry' end;
+    v_kind := case v_list when 'assistance_id' then 'assistance'
+                          when 'in_reply_to' then 'communication' else null end;
+    if jsonb_typeof(v_body->v_list) <> 'string'
+       or not public.nora_case_track_ref_ok(p_entry.case_id, p_entry.side_id,
+            p_entry.visibility, v_target, v_kind, v_body->>v_list) then
+      return false;
+    end if;
+  end loop;
+  -- Lists of references.
+  foreach v_list in array array['requirement_ids', 'barrier_ids'] loop
+    if not (v_body ? v_list) then
+      continue;
+    end if;
+    if jsonb_typeof(v_body->v_list) <> 'array' or jsonb_array_length(v_body->v_list) > 50 then
+      return false;
+    end if;
+    for v_ref in select value #>> '{}' from jsonb_array_elements(v_body->v_list) loop
+      if not public.nora_case_track_ref_ok(p_entry.case_id, p_entry.side_id,
+           p_entry.visibility,
+           case v_list when 'requirement_ids' then 'requirement' else 'entry' end,
+           case v_list when 'barrier_ids' then 'barrier' else null end,
+           v_ref) then
+        return false;
+      end if;
+    end loop;
+  end loop;
+  return true;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Phase 3's guard, extended: the bodies of the phase 4 kinds are
+-- shape-checked, their references checked, and a correction keeps its
+-- subject (the same visit, the outcome of the same offer). The service
+-- validates every body in full before any query; this is what binds.
+create or replace function public.nora_case_entries_kind_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior public.nora_case_entries%rowtype;
+  v_date constant text := '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+  v_track boolean := false;
+begin
+  if new.kind = 'case_fact' then
+    if coalesce(new.body->>'fact', '') !~ '^[A-Za-z][A-Za-z0-9]{0,63}$'
+       or not (new.body ? 'value')
+       or (new.body ? 'collection'
+           and (coalesce(new.body->>'collection', '') !~ '^[A-Za-z][A-Za-z0-9]{0,63}$'
+                or coalesce(new.body->>'item_key', '') !~ '^[A-Za-z0-9._-]{1,80}$')) then
+      raise exception 'a fact names the fact, its value and, for an item, the collection and key'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'flag_resolution' then
+    if char_length(coalesce(new.body->>'flag_key', '')) not between 1 and 400
+       or coalesce(new.body->>'state', '') not in ('not_applicable', 'resolved')
+       or char_length(btrim(coalesce(new.body->>'reason', ''))) not between 1 and 10000 then
+      raise exception 'a flag resolution names the flag, a state and a reason'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'request' then
+    if char_length(btrim(coalesce(new.body->>'title', ''))) not between 1 and 300 then
+      raise exception 'a request has a title' using errcode = '23514';
+    end if;
+  elsif new.kind = 'visit' then
+    v_track := true;
+    if coalesce(new.body->>'visit_key', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}(\.[0-9]{1,2})?$'
+       or coalesce(new.body->>'on', '') !~ v_date
+       or left(new.body->>'visit_key', 10) <> new.body->>'on'
+       -- list: visit_status
+       or coalesce(new.body->>'status', '') not in ('held', 'partly_held', 'cancelled', 'no_show')
+       or (new.body->>'status' <> 'held'
+           -- list: visit_cause
+           and coalesce(new.body->>'cause', '') not in ('parent', 'agency', 'provider', 'placement',
+                                                        'child', 'suspension', 'court', 'other')) then
+      raise exception 'a visit has a date key, a status and, unless held, a cause'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'visitation_change' then
+    v_track := true;
+    -- list: visitation_change
+    if coalesce(new.body->>'change', '') not in ('suspended', 'restricted', 'expanded', 'reinstated')
+       or coalesce(new.body->>'effective_on', '') !~ v_date
+       -- list: visitation_authority
+       or coalesce(new.body->>'authority', '') not in ('court_order', 'agency_decision', 'agreement', 'other')
+       or (new.body->>'change' in ('suspended', 'restricted')
+           and char_length(btrim(coalesce(new.body->>'reason', ''))) not between 1 and 10000) then
+      raise exception 'a visitation change has a change, an effective date, an authority and, to suspend or restrict, a reason'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'permanency_goal' then
+    v_track := true;
+    -- list: permanency_goal
+    if coalesce(new.body->>'goal', '') not in ('reunification', 'adoption', 'guardianship',
+                                               'relative_placement', 'sustaining_care',
+                                               'appla', 'other')
+       or (new.body ? 'concurrent_goal' and jsonb_typeof(new.body->'concurrent_goal') <> 'null'
+           and coalesce(new.body->>'concurrent_goal', '') not in ('reunification', 'adoption', 'guardianship',
+                                                                  'relative_placement', 'sustaining_care',
+                                                                  'appla', 'other'))
+       or coalesce(new.body->>'set_on', '') !~ v_date
+       -- list: permanency_source
+       or coalesce(new.body->>'source', '') not in ('court_order', 'permanency_plan', 'case_plan',
+                                                    'staffing', 'other') then
+      raise exception 'a permanency goal has a goal, the date it was set and its source'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'barrier' and new.body ? 'category' then
+    v_track := true;
+    -- list: barrier_category
+    if coalesce(new.body->>'category', '') not in ('transportation', 'housing', 'employment', 'cost',
+                                                   'health', 'schedule', 'distance', 'language',
+                                                   'provider_availability', 'communication',
+                                                   'documentation', 'childcare', 'other')
+       or char_length(btrim(coalesce(new.body->>'text', ''))) not between 1 and 10000
+       or coalesce(new.body->>'raised_on', '') !~ v_date
+       -- list: barrier_status
+       or coalesce(new.body->>'status', '') not in ('open', 'resolved') then
+      raise exception 'a barrier has a category, a description, the date raised and a status'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'assistance' and new.body ? 'category' then
+    v_track := true;
+    -- list: assistance_category
+    if coalesce(new.body->>'category', '') not in ('referral', 'transportation', 'payment', 'voucher',
+                                                   'housing', 'scheduling', 'interpreter', 'childcare',
+                                                   'documentation', 'other')
+       or char_length(btrim(coalesce(new.body->>'text', ''))) not between 1 and 10000
+       or coalesce(new.body->>'offered_on', '') !~ v_date then
+      raise exception 'assistance has a category, a description and the date offered'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'assistance_outcome' then
+    v_track := true;
+    -- list: assistance_outcome
+    if coalesce(new.body->>'outcome', '') not in ('accepted', 'declined', 'provided',
+                                                  'not_provided', 'unusable')
+       or coalesce(new.body->>'on', '') !~ v_date
+       or not (new.body ? 'assistance_id') then
+      raise exception 'an outcome names the offer, the outcome and its date'
+        using errcode = '23514';
+    end if;
+  elsif new.kind = 'communication' then
+    v_track := true;
+    -- list: communication_channel
+    if coalesce(new.body->>'channel', '') not in ('email', 'phone', 'text', 'letter', 'in_person',
+                                                  'portal', 'voicemail', 'filing', 'other')
+       or coalesce(new.body->>'sent_on', '') !~ v_date
+       or char_length(btrim(coalesce(new.body->>'subject', ''))) not between 1 and 300
+       or (new.body ? 'reply_by' and jsonb_typeof(new.body->'reply_by') <> 'null'
+           and coalesce(new.body->>'reply_by', '') !~ v_date) then
+      raise exception 'a communication has a channel, a date and a subject'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  if v_track and not public.nora_case_track_refs_ok(new) then
+    raise exception 'an entry refers only to live records of its case that its side may see, and a shared entry only to shared ones'
+      using errcode = '23514';
+  end if;
+
+  if new.supersedes_id is null then
+    return new;
+  end if;
+  select * into v_prior
+  from public.nora_case_entries where id = new.supersedes_id;
+  if new.kind = 'order_version' or v_prior.kind = 'order_version' then
+    raise exception 'an order version is withdrawn, not superseded'
+      using errcode = '23514';
+  end if;
+  if v_prior.kind in ('requirement', 'stage_claim', 'case_fact', 'document_type',
+                      'flag_resolution', 'request', 'visit', 'visitation_change',
+                      'permanency_goal', 'barrier', 'assistance', 'assistance_outcome',
+                      'communication')
+     or new.kind in ('requirement', 'stage_claim', 'case_fact', 'document_type',
+                     'flag_resolution', 'request', 'visit', 'visitation_change',
+                     'permanency_goal', 'barrier', 'assistance', 'assistance_outcome',
+                     'communication') then
+    if v_prior.kind is distinct from new.kind then
+      raise exception 'an entry is superseded by an entry of the same kind'
+        using errcode = '23514';
+    end if;
+  end if;
+  if new.kind = 'case_fact' and (
+       v_prior.body->>'fact' is distinct from new.body->>'fact'
+       or v_prior.body->>'collection' is distinct from new.body->>'collection'
+       or v_prior.body->>'item_key' is distinct from new.body->>'item_key') then
+    raise exception 'a fact is corrected by the same fact about the same item'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'flag_resolution'
+     and v_prior.body->>'flag_key' is distinct from new.body->>'flag_key' then
+    raise exception 'a resolution is corrected by a resolution of the same flag'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'visit'
+     and v_prior.body->>'visit_key' is distinct from new.body->>'visit_key' then
+    raise exception 'a visit is corrected by a statement of the same visit'
+      using errcode = '23514';
+  end if;
+  if new.kind = 'assistance_outcome'
+     and v_prior.body->>'assistance_id' is distinct from new.body->>'assistance_id' then
+    raise exception 'an outcome is corrected by an outcome of the same offer'
+      using errcode = '23514';
+  end if;
+  if new.kind in ('barrier', 'assistance')
+     and (v_prior.body ? 'category') is distinct from (new.body ? 'category') then
+    raise exception 'a structured entry is corrected by a structured entry'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Operation
+-- ---------------------------------------------------------------------------
+
+-- Write one track entry. Like a phase 3 statement, a shared one may cite only
+-- shared documents of the case; the kind guard checks its other references.
+create or replace function public.nora_add_case_track_entry(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_kind text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc text;
+begin
+  if p_kind not in ('visit', 'visitation_change', 'permanency_goal', 'barrier',
+                    'assistance', 'assistance_outcome', 'communication') then
+    raise exception 'not a phase 4 track kind' using errcode = '22023';
+  end if;
+  if p_kind in ('barrier', 'assistance') and not (coalesce(p_body, '{}'::jsonb) ? 'category') then
+    raise exception 'a tracked barrier or offer has a category' using errcode = '22023';
+  end if;
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  for v_doc in
+    select value->>'case_document_id'
+    from jsonb_array_elements(coalesce(p_body->'evidence', '[]'::jsonb))
+  loop
+    if v_doc is null or v_doc !~ '^[0-9a-f-]{36}$' then
+      raise exception 'evidence names a case document' using errcode = '22023';
+    end if;
+    perform public.nora_case_check_document(p_case_id, p_visibility,
+                                            v_doc::uuid, p_user_id);
+  end loop;
+  return public.nora_add_case_entry(p_case_id, p_user_id, p_visibility, p_kind,
+                                    p_body, p_supersedes_id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_track_ref_ok(uuid, uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.nora_case_track_refs_ok(public.nora_case_entries) from public, anon, authenticated;
+revoke all on function public.nora_case_entries_kind_guard() from public, anon, authenticated;
+revoke all on function public.nora_add_case_track_entry(uuid, uuid, text, text, jsonb, uuid) from public, anon, authenticated;
+
+grant execute on function public.nora_case_track_ref_ok(uuid, uuid, text, text, text, text) to service_role;
+grant execute on function public.nora_case_track_refs_ok(public.nora_case_entries) to service_role;
+grant execute on function public.nora_add_case_track_entry(uuid, uuid, text, text, jsonb, uuid) to service_role;
+
+-- ============================================================================
+-- NORA docket loading (backend/migrations/20261210_07_nora_case_docket_load.sql)
+-- ============================================================================
+
+-- NORA shared case workspace, phase 5: loading a docket in bulk. Design:
+-- docs/phase5-docket-loading.md.
+--
+-- A loader job reads each filed document, splits a bundle into the
+-- documents it holds, says which pack document type each is and which facts
+-- it states. Nothing it finds counts until a person adopts it:
+--
+--   * a bundle's parts are filed as their own case documents, source
+--     'split', with source_ref naming the bundle and the pages
+--     ("<case document id>#pages=3-7"), under the same side and visibility;
+--   * what a part is and what it says are written as the side's private
+--     (visibility 'side') document_type and case_fact entries whose body
+--     carries "proposed": who proposed it and on what evidence. Private
+--     entries are shown to their side and never counted (phase 3), and a
+--     proposal can never be shared as it is;
+--   * nora_adopt_case_proposal writes the shared statement in one
+--     transaction and withdraws the proposal, which stays on the record.
+--
+-- No analysis result is stored: it is computed from the file each time.
+
+alter table public.nora_case_documents
+  drop constraint if exists nora_case_documents_source_check;
+alter table public.nora_case_documents
+  add constraint nora_case_documents_source_check
+    check (source in ('upload', 'dropbox', 'split'));
+
+alter table public.nora_case_documents
+  drop constraint if exists nora_case_documents_split_ref;
+alter table public.nora_case_documents
+  add constraint nora_case_documents_split_ref
+    check (source <> 'split'
+           or source_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#pages=[1-9][0-9]{0,4}-[1-9][0-9]{0,4}$');
+
+-- File a document on the case under the caller's side. As phase 1, plus
+-- 'split': a part of a bundle the caller's side filed, made by the loader as
+-- a 'case_file' row, filed with the bundle's visibility.
+create or replace function public.nora_file_case_document(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_document_id uuid,
+  p_visibility text,
+  p_title text,
+  p_filed_on date,
+  p_source text,
+  p_source_ref text
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_side uuid;
+  v_doc public.documents%rowtype;
+  v_sha text;
+  v_filed uuid;
+  v_parent public.nora_case_documents%rowtype;
+begin
+  select m.side_id into v_side
+  from public.nora_case_members m
+  join public.nora_cases c on c.id = m.case_id
+  where m.case_id = p_case_id and m.user_id = p_user_id
+    and m.removed_at is null
+  for update of c;
+  if not found then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  if (select status from public.nora_cases where id = p_case_id) <> 'active' then
+    raise exception 'the case is closed' using errcode = '55000';
+  end if;
+
+  if p_source = 'split' then
+    if p_source_ref is null
+       or p_source_ref !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#pages=[1-9][0-9]{0,4}-[1-9][0-9]{0,4}$' then
+      raise exception 'a part names its bundle and pages' using errcode = '22023';
+    end if;
+    select * into v_parent from public.nora_case_documents
+    where id = split_part(p_source_ref, '#', 1)::uuid;
+    if not found
+       or v_parent.case_id <> p_case_id
+       or v_parent.side_id <> v_side
+       or v_parent.withdrawn_at is not null then
+      raise exception 'a part is cut from a live bundle your side filed'
+        using errcode = '42501';
+    end if;
+    if v_parent.visibility <> p_visibility then
+      raise exception 'a part keeps its bundle''s visibility' using errcode = '22023';
+    end if;
+  end if;
+
+  select * into v_doc from public.documents where id = p_document_id for update;
+  if not found
+     or v_doc.user_id is distinct from p_user_id
+     or v_doc.project_id is not null
+     or v_doc.workflow_id is not null
+     or v_doc.archived_at is not null
+     or v_doc.library_kind <> (case when p_source in ('dropbox', 'split') then 'case_file' else 'file' end) then
+    -- Not the caller's to file: the same answer as a document that does not
+    -- exist, so this is not an oracle for other people's documents.
+    raise exception 'no such document of yours' using errcode = '42501';
+  end if;
+  if v_doc.status <> 'ready' or v_doc.current_version_id is null then
+    raise exception 'the document is still being processed' using errcode = '55000';
+  end if;
+
+  select content_sha256 into v_sha
+  from public.document_versions
+  where id = v_doc.current_version_id and deleted_at is null;
+  if v_sha is null then
+    raise exception 'the document has no verified content' using errcode = '55000';
+  end if;
+
+  update public.documents
+  set user_id = null,
+      org_id = null,
+      folder_id = null,
+      library_folder_id = null,
+      library_kind = 'case_file',
+      updated_at = now()
+  where id = p_document_id;
+
+  insert into public.nora_case_documents
+    (case_id, side_id, document_id, added_by, visibility, title, filed_on,
+     source, source_ref, content_sha256)
+  values
+    (p_case_id, v_side, p_document_id, p_user_id, p_visibility, btrim(p_title),
+     p_filed_on, p_source, p_source_ref, v_sha)
+  returning id into v_filed;
+
+  update public.nora_cases set updated_at = now() where id = p_case_id;
+  return v_filed;
+end;
+$$;
+
+-- A proposal is a private fact or document type with its provenance, and
+-- only that. Checked on insert only: entries are never edited.
+create or replace function public.nora_case_entries_proposal_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not (new.body ? 'proposed') then
+    return new;
+  end if;
+  if new.kind not in ('case_fact', 'document_type')
+     or new.visibility <> 'side'
+     or jsonb_typeof(new.body->'proposed') <> 'object'
+     or coalesce(new.body->'proposed'->>'by', '') <> 'docket_load'
+     or coalesce(new.body->'proposed'->>'case_document_id', '')
+          !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'a proposal is a private fact or document type that says where it came from'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_proposal_guard on public.nora_case_entries;
+create trigger nora_case_entries_proposal_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_proposal_guard();
+
+-- Adopt a proposal: write what it says as the caller's side's shared
+-- statement, citing the proposal, and withdraw the proposal. Any member of
+-- the proposing side may adopt; the new statement is the caller's.
+create or replace function public.nora_adopt_case_proposal(
+  p_entry_id uuid,
+  p_user_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+  v_type public.nora_case_document_types%rowtype;
+  v_body jsonb;
+  v_new uuid;
+begin
+  select * into v_entry from public.nora_case_entries where id = p_entry_id for update;
+  if not found or not exists (
+    select 1 from public.nora_case_members m
+    where m.case_id = v_entry.case_id
+      and m.side_id = v_entry.side_id
+      and m.user_id = p_user_id
+      and m.removed_at is null
+  ) then
+    raise exception 'no such proposal on your side' using errcode = '42501';
+  end if;
+  if not (v_entry.body ? 'proposed') then
+    raise exception 'that entry is not a proposal' using errcode = '22023';
+  end if;
+  if v_entry.withdrawn_at is not null or exists (
+    select 1 from public.nora_case_entries s where s.supersedes_id = v_entry.id
+  ) then
+    raise exception 'the proposal is no longer open' using errcode = '55000';
+  end if;
+
+  v_body := (v_entry.body - 'proposed')
+            || jsonb_build_object('adopted_from', v_entry.id);
+
+  if v_entry.kind = 'case_fact' then
+    v_new := public.nora_add_case_statement(
+      v_entry.case_id, p_user_id, 'shared', 'case_fact', v_body, null);
+  else
+    select * into v_type from public.nora_case_document_types where entry_id = v_entry.id;
+    if not found then
+      raise exception 'the proposal has no document link' using errcode = '23514';
+    end if;
+    select t.entry_id into v_new
+    from public.nora_classify_case_document(
+      v_type.case_document_id, p_user_id, 'shared', v_type.pack_id,
+      v_type.document_type_id, v_type.instance_key,
+      v_body - 'case_document_id' - 'pack_id' - 'document_type_id' - 'instance_key',
+      null) t;
+  end if;
+
+  perform public.nora_withdraw_case_entry(v_entry.id, p_user_id);
+  return v_new;
+end;
+$$;
+
+revoke all on function public.nora_case_entries_proposal_guard() from public, anon, authenticated;
+revoke all on function public.nora_adopt_case_proposal(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_file_case_document(uuid, uuid, uuid, text, text, date, text, text)
+  from public, anon, authenticated;
+
+grant execute on function public.nora_adopt_case_proposal(uuid, uuid) to service_role;
+grant execute on function public.nora_file_case_document(uuid, uuid, uuid, text, text, date, text, text) to service_role;
+
+-- ============================================================================
+-- NORA report sign-offs (backend/migrations/20261210_08_nora_case_report_signoffs.sql)
+-- ============================================================================
+
+-- NORA shared case workspace, phase 6: reports, exports and scores. Design:
+-- docs/phase6-reports-scoring.md.
+--
+-- Reports, exports and scores are computed on every read from the shared
+-- record (src/modules/cases/cases.report.ts, cases.scoring.ts); nothing about
+-- them is stored. The one new statement is a side signing a report:
+--
+--   report_signoff   a side's sign-off on the case report as of a date,
+--                    naming the report's SHA-256 digest. Always shared (a
+--                    sign-off nobody else can see signs nothing), never
+--                    superseded (a side that changes its mind withdraws it
+--                    and signs again), written like any other entry.
+--
+-- The server checks the digest against the report it computes before
+-- writing; the database checks the shape.
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication', 'report_signoff'));
+
+-- Checked on insert only: entries are never edited.
+create or replace function public.nora_case_entries_signoff_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.kind = 'report_signoff' then
+    if new.visibility <> 'shared' then
+      raise exception 'a sign-off is shared' using errcode = '23514';
+    end if;
+    if coalesce(new.body->>'report_digest', '') !~ '^[0-9a-f]{64}$'
+       or coalesce(new.body->>'as_of', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or (new.body ? 'statement'
+           and char_length(coalesce(new.body->>'statement', '')) not between 1 and 2000) then
+      raise exception 'a sign-off names the report date and digest'
+        using errcode = '23514';
+    end if;
+    if new.supersedes_id is not null then
+      raise exception 'a sign-off is withdrawn, not superseded' using errcode = '23514';
+    end if;
+  elsif new.supersedes_id is not null and exists (
+    select 1 from public.nora_case_entries
+    where id = new.supersedes_id and kind = 'report_signoff'
+  ) then
+    raise exception 'a sign-off is withdrawn, not superseded' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_signoff_guard on public.nora_case_entries;
+create trigger nora_case_entries_signoff_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_signoff_guard();
+
+revoke all on function public.nora_case_entries_signoff_guard() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- NORA jurisdiction-pack drafts (backend/migrations/20261210_09_nora_pack_drafts.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA jurisdiction-pack editor (phase 6). Design: docs/jurisdiction-pack-editor.md.
+--
+-- A bundled pack version is immutable and lives in the repository
+-- (backend/src/lib/jurisdictionPacks/packs/<id>/<version>/). The editor never
+-- changes the rules a case runs on. It keeps a DRAFT of the next version: a
+-- base version plus an append-only list of edits. The draft's files are
+-- derived by replaying the edits over the base on every read and are never
+-- stored, the same way the case record keeps statements and derives state.
+-- A finished draft is exported as files and shipped as a new version
+-- directory through a pull request.
+--
+--   nora_pack_drafts        who started a draft of which pack, from which
+--                           base version, toward which new version
+--   nora_pack_draft_edits   one change to one of the three pack files, at a
+--                           JSON pointer, with the reason for it; a revert is
+--                           a new edit naming the one it takes back
+--
+-- Drafts are private to the user who started them. Only the backend (service
+-- role) reads or writes these tables, and it filters by that user.
+
+create table if not exists public.nora_pack_drafts (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references auth.users(id) on delete cascade,
+  pack_id text not null
+    constraint nora_pack_drafts_pack_format
+      check (pack_id ~ '^[a-z]{2}(-[a-z0-9]{2,12}){0,3}$'),
+  base_version text not null
+    constraint nora_pack_drafts_base_version_format
+      check (base_version ~ '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'),
+  version text not null
+    constraint nora_pack_drafts_version_format
+      check (version ~ '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'),
+  note text not null default ''
+    constraint nora_pack_drafts_note_length check (char_length(note) <= 2000),
+  discarded_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint nora_pack_drafts_new_version check (version <> base_version)
+);
+
+create index if not exists idx_nora_pack_drafts_owner
+  on public.nora_pack_drafts(owner_user_id, created_at desc);
+
+create table if not exists public.nora_pack_draft_edits (
+  id uuid primary key default gen_random_uuid(),
+  draft_id uuid not null references public.nora_pack_drafts(id) on delete cascade,
+  author_user_id uuid references auth.users(id) on delete set null,
+  file text not null
+    constraint nora_pack_draft_edits_file_check
+      check (file in ('pack', 'manifest', 'flags')),
+  op text not null
+    constraint nora_pack_draft_edits_op_check
+      check (op in ('set', 'remove', 'revert')),
+  -- RFC 6901 JSON pointer into the file; '' only for a revert.
+  path text not null
+    constraint nora_pack_draft_edits_path_format
+      check (char_length(path) <= 300 and (path = '' or path like '/%')),
+  value jsonb
+    constraint nora_pack_draft_edits_value_size
+      check (value is null or pg_column_size(value) <= 65536),
+  reverts_id uuid references public.nora_pack_draft_edits(id) on delete cascade,
+  reason text not null
+    constraint nora_pack_draft_edits_reason_length
+      check (char_length(reason) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  constraint nora_pack_draft_edits_shape check (
+    (op = 'set' and path <> '' and value is not null and reverts_id is null)
+    or (op = 'remove' and path <> '' and value is null and reverts_id is null)
+    or (op = 'revert' and path = '' and value is null and reverts_id is not null)
+  )
+);
+
+create index if not exists idx_nora_pack_draft_edits_draft
+  on public.nora_pack_draft_edits(draft_id, created_at, id);
+create unique index if not exists nora_pack_draft_edits_one_revert
+  on public.nora_pack_draft_edits(reverts_id) where reverts_id is not null;
+
+alter table public.nora_pack_drafts enable row level security;
+revoke all on public.nora_pack_drafts from public, anon, authenticated;
+grant all on public.nora_pack_drafts to service_role;
+
+alter table public.nora_pack_draft_edits enable row level security;
+revoke all on public.nora_pack_draft_edits from public, anon, authenticated;
+grant all on public.nora_pack_draft_edits to service_role;
+
+-- A draft's identity is write-once; only discarding it is a change.
+create or replace function public.nora_pack_drafts_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.id is distinct from old.id
+     or new.owner_user_id is distinct from old.owner_user_id
+     or new.pack_id is distinct from old.pack_id
+     or new.base_version is distinct from old.base_version
+     or new.version is distinct from old.version
+     or new.note is distinct from old.note
+     or new.created_at is distinct from old.created_at
+     or old.discarded_at is not null then
+    raise exception 'pack drafts are write-once; only discarding is allowed'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_pack_drafts_guard on public.nora_pack_drafts;
+create trigger nora_pack_drafts_guard
+  before update on public.nora_pack_drafts
+  for each row execute procedure public.nora_pack_drafts_guard();
+
+revoke all on function public.nora_pack_drafts_guard() from public, anon, authenticated;
+
+-- Edits are append-only: a change of mind is a revert, not an update. A
+-- revert must name an earlier edit of the same draft that is not itself a
+-- revert, and no edit is added to a discarded draft.
+create or replace function public.nora_pack_draft_edits_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_target public.nora_pack_draft_edits%rowtype;
+begin
+  if tg_op = 'UPDATE' then
+    raise exception 'pack draft edits are append-only' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.nora_pack_drafts
+             where id = new.draft_id and discarded_at is not null) then
+    raise exception 'the draft was discarded' using errcode = 'P0001';
+  end if;
+  if new.op = 'revert' then
+    select * into v_target from public.nora_pack_draft_edits where id = new.reverts_id;
+    if v_target.id is null or v_target.draft_id <> new.draft_id or v_target.op = 'revert' then
+      raise exception 'a revert must name an edit of the same draft' using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_pack_draft_edits_guard on public.nora_pack_draft_edits;
+create trigger nora_pack_draft_edits_guard
+  before insert or update on public.nora_pack_draft_edits
+  for each row execute procedure public.nora_pack_draft_edits_guard();
+
+revoke all on function public.nora_pack_draft_edits_guard() from public, anon, authenticated;
+
+-- NORA One alpha: which in-app notices each user has acknowledged.
+--
+-- The first time a user opens a case workspace they are asked to confirm
+-- that NORA is an alpha that may contain errors, is not legal advice and
+-- does not replace a lawyer. One row per user and notice records when they
+-- did, so the notice is shown once per user (not per browser). A changed
+-- notice gets a new key, so everyone sees the new wording once.
+--
+-- Only the backend (service role) reads or writes this table, and it
+-- filters by the caller's user id.
+
+create table if not exists public.nora_notice_acknowledgements (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  notice_key text not null
+    constraint nora_notice_acknowledgements_key_format
+      check (notice_key ~ '^[a-z0-9][a-z0-9-]{0,62}$'),
+  acknowledged_at timestamptz not null default now(),
+  primary key (user_id, notice_key)
+);
+
+alter table public.nora_notice_acknowledgements enable row level security;
+revoke all on public.nora_notice_acknowledgements from public, anon, authenticated;
+grant all on public.nora_notice_acknowledgements to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA case search (backend/migrations/20261211_02_nora_case_search.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA: page-cited search over a case's documents (docs/nora-case-search.md).
+-- A job (src/modules/cases/cases.search.ts) reads each filed PDF page by
+-- page and stores short passages, each with its case, document and page.
+-- Keyword matching uses Postgres full text search; when the local embedding
+-- model is switched on, each passage also carries a 384-number vector from
+-- that model and results are ranked by both (reciprocal rank fusion).
+--
+-- Passages are derived from the file and can be rebuilt, so a document's
+-- passages are replaced, never edited. Service-role only. A reader sees a
+-- passage only through nora_search_case_passages, which applies the same
+-- rule as nora_case_documents_for: the reader is a current member, and the
+-- document is shared or filed by the reader's own side, and not withdrawn.
+
+create extension if not exists vector;
+
+create table if not exists public.nora_case_document_passages (
+  id bigint generated always as identity primary key,
+  case_id uuid not null,
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  -- 1-based page numbers in the document as filed.
+  page_start integer not null
+    constraint nora_case_document_passages_page_start check (page_start >= 1),
+  page_end integer not null,
+  passage_index integer not null,
+  body text not null
+    constraint nora_case_document_passages_body_length
+      check (char_length(body) between 1 and 4000),
+  body_tsv tsvector generated always as (to_tsvector('english', body)) stored,
+  embedding vector(384),
+  -- The model that made the embedding; a query only compares embeddings
+  -- from the model it was itself embedded with.
+  embedding_model text,
+  constraint nora_case_document_passages_pages check (page_end >= page_start),
+  constraint nora_case_document_passages_embedding
+    check ((embedding is null) = (embedding_model is null)),
+  constraint nora_case_document_passages_unique
+    unique (case_document_id, passage_index)
+);
+
+create index if not exists nora_case_document_passages_case_idx
+  on public.nora_case_document_passages (case_id, case_document_id);
+create index if not exists nora_case_document_passages_tsv_idx
+  on public.nora_case_document_passages using gin (body_tsv);
+
+alter table public.nora_case_document_passages enable row level security;
+revoke all on public.nora_case_document_passages from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_passages to service_role;
+
+-- One row per indexed document: what was indexed and how.
+create table if not exists public.nora_case_document_search_index (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_id uuid not null,
+  content_sha256 text not null,
+  status text not null
+    constraint nora_case_document_search_index_status
+      check (status in ('indexed', 'no_text', 'failed')),
+  passage_count integer not null default 0,
+  embedding_model text,
+  error_kind text
+    constraint nora_case_document_search_index_error_kind
+      check (error_kind is null or char_length(error_kind) <= 80),
+  indexed_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_document_search_index_case_idx
+  on public.nora_case_document_search_index (case_id);
+
+alter table public.nora_case_document_search_index enable row level security;
+revoke all on public.nora_case_document_search_index from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_search_index to service_role;
+
+-- Replace one document's passages in a single transaction. p_passages is a
+-- JSON array of {page_start, page_end, body, embedding?} where embedding is
+-- a JSON array of numbers or null.
+create or replace function public.nora_replace_case_document_passages(
+  p_case_document_id uuid,
+  p_content_sha256 text,
+  p_status text,
+  p_embedding_model text,
+  p_error_kind text,
+  p_passages jsonb
+)
+returns integer
+language plpgsql
+set search_path = public, extensions
+as $$
+declare
+  v_case_id uuid;
+  v_count integer;
+begin
+  select case_id into v_case_id
+  from public.nora_case_documents where id = p_case_document_id;
+  if v_case_id is null then
+    raise exception 'case document not found' using errcode = '23503';
+  end if;
+
+  delete from public.nora_case_document_passages
+  where case_document_id = p_case_document_id;
+
+  insert into public.nora_case_document_passages
+    (case_id, case_document_id, page_start, page_end, passage_index, body,
+     embedding, embedding_model)
+  select v_case_id, p_case_document_id,
+         (p->>'page_start')::integer, (p->>'page_end')::integer,
+         (ord - 1)::integer, p->>'body',
+         case when jsonb_typeof(p->'embedding') = 'array'
+              then (p->>'embedding')::vector end,
+         case when jsonb_typeof(p->'embedding') = 'array'
+              then p_embedding_model end
+  from jsonb_array_elements(coalesce(p_passages, '[]'::jsonb)) with ordinality as t(p, ord);
+  get diagnostics v_count = row_count;
+
+  insert into public.nora_case_document_search_index
+    (case_document_id, case_id, content_sha256, status, passage_count,
+     embedding_model, error_kind, indexed_at)
+  values (p_case_document_id, v_case_id, p_content_sha256, p_status, v_count,
+          p_embedding_model, p_error_kind, now())
+  on conflict (case_document_id) do update
+    set content_sha256 = excluded.content_sha256,
+        status = excluded.status,
+        passage_count = excluded.passage_count,
+        embedding_model = excluded.embedding_model,
+        error_kind = excluded.error_kind,
+        indexed_at = excluded.indexed_at;
+  return v_count;
+end;
+$$;
+
+-- Search one case as one reader. Keyword ranks come from full text search;
+-- meaning ranks, when p_embedding is given, from cosine distance to
+-- passages embedded by p_embedding_model. The two lists are fused with
+-- reciprocal rank fusion (k = 60). A bundle that has been split into parts
+-- is left out in favour of its parts, so a page is not found twice.
+-- Per-case passage counts are small enough that an exact scan, narrowed by
+-- the case index, is used instead of an approximate vector index.
+create or replace function public.nora_search_case_passages(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_query text,
+  p_embedding text,
+  p_embedding_model text,
+  p_limit integer
+)
+returns table (
+  passage_id bigint,
+  case_document_id uuid,
+  title text,
+  filed_on date,
+  page_start integer,
+  page_end integer,
+  snippet text,
+  keyword_rank integer,
+  meaning_rank integer,
+  score double precision
+)
+language sql
+stable
+set search_path = public, extensions
+as $$
+  with visible as (
+    select cd.id
+    from public.nora_case_documents cd
+    join public.nora_case_members m
+      on m.case_id = cd.case_id
+     and m.user_id = p_user_id
+     and m.removed_at is null
+    where cd.case_id = p_case_id
+      and cd.withdrawn_at is null
+      and (cd.visibility = 'shared' or cd.side_id = m.side_id)
+      and not exists (
+        select 1 from public.nora_case_documents part
+        where part.case_id = cd.case_id
+          and part.source = 'split'
+          and part.withdrawn_at is null
+          and part.source_ref like cd.id::text || '#pages=%'
+      )
+  ),
+  q as (
+    -- tsq: every word (websearch syntax: "phrases", -exclusions). any_tsq:
+    -- any of them, used when there is no query embedding, so a question in
+    -- plain words still finds passages without the model. With the model,
+    -- the keyword list stays strict and meaning covers the loose matches
+    -- (measured better on scripts/case-search-eval).
+    select websearch_to_tsquery('english', coalesce(p_query, '')) as tsq,
+           coalesce(to_tsquery('english', nullif(array_to_string(array(
+             select quote_literal(lexeme)
+             from unnest(to_tsvector('english', coalesce(p_query, '')))
+           ), ' | '), '')), ''::tsquery) as any_tsq,
+           case when p_embedding is not null then p_embedding::vector end as qv
+  ),
+  keyword as (
+    select p.id,
+           row_number() over (
+             order by (p.body_tsv @@ q.tsq) desc,
+                      ts_rank_cd(p.body_tsv, q.any_tsq, 32) desc, p.id
+           )::integer as rnk
+    from public.nora_case_document_passages p
+    join visible v on v.id = p.case_document_id
+    cross join q
+    where p.case_id = p_case_id
+      and (p.body_tsv @@ q.tsq or (q.qv is null and p.body_tsv @@ q.any_tsq))
+    order by rnk
+    limit 100
+  ),
+  meaning as (
+    select p.id,
+           row_number() over (order by p.embedding <=> q.qv, p.id)::integer as rnk
+    from public.nora_case_document_passages p
+    join visible v on v.id = p.case_document_id
+    cross join q
+    where p.case_id = p_case_id
+      and q.qv is not null
+      and p.embedding_model = p_embedding_model
+      and p.embedding is not null
+    order by rnk
+    limit 100
+  ),
+  fused as (
+    select coalesce(k.id, mn.id) as id,
+           k.rnk as keyword_rank,
+           mn.rnk as meaning_rank,
+           coalesce(1.0 / (60 + k.rnk), 0) + coalesce(1.0 / (60 + mn.rnk), 0) as score
+    from keyword k
+    full join meaning mn on mn.id = k.id
+  )
+  select p.id, p.case_document_id, cd.title, cd.filed_on,
+         p.page_start, p.page_end,
+         ts_headline('english', p.body, q.any_tsq,
+           'MaxWords=40, MinWords=15, MaxFragments=2, FragmentDelimiter=" … ", StartSel=<<, StopSel=>>'),
+         f.keyword_rank, f.meaning_rank, f.score::double precision
+  from fused f
+  join public.nora_case_document_passages p on p.id = f.id
+  join public.nora_case_documents cd on cd.id = p.case_document_id
+  cross join q
+  order by f.score desc, p.id
+  limit greatest(1, least(coalesce(p_limit, 20), 50));
+$$;
+
+-- Index coverage for one reader: documents they can see, and how many of
+-- those are indexed, have no text, failed, or wait.
+create or replace function public.nora_case_search_coverage(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns table (
+  visible integer,
+  indexed integer,
+  embedded integer,
+  no_text integer,
+  failed integer
+)
+language sql
+stable
+set search_path = public
+as $$
+  select count(*)::integer,
+         count(*) filter (where i.status = 'indexed' and i.content_sha256 = cd.content_sha256)::integer,
+         count(*) filter (where i.status = 'indexed' and i.embedding_model is not null)::integer,
+         count(*) filter (where i.status = 'no_text')::integer,
+         count(*) filter (where i.status = 'failed')::integer
+  from public.nora_case_documents cd
+  join public.nora_case_members m
+    on m.case_id = cd.case_id
+   and m.user_id = p_user_id
+   and m.removed_at is null
+  left join public.nora_case_document_search_index i on i.case_document_id = cd.id
+  where cd.case_id = p_case_id
+    and cd.withdrawn_at is null
+    and (cd.visibility = 'shared' or cd.side_id = m.side_id);
+$$;
+
+revoke all on function public.nora_replace_case_document_passages(uuid, text, text, text, text, jsonb)
+  from public, anon, authenticated;
+revoke all on function public.nora_search_case_passages(uuid, uuid, text, text, text, integer)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_search_coverage(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.nora_replace_case_document_passages(uuid, text, text, text, text, jsonb) to service_role;
+grant execute on function public.nora_search_case_passages(uuid, uuid, text, text, text, integer) to service_role;
+grant execute on function public.nora_case_search_coverage(uuid, uuid) to service_role;
+
+-- NORA case enrichment (backend/migrations/20261211_03_nora_case_enrichment.sql)
+-- NORA: quote-checked enrichment of case passages, and the rows a per-case
+-- JSONL export reads (docs/nora-case-enrichment.md).
+--
+-- An enrichment item is one finding (a person, court, date, case number,
+-- citation, statute, document type or key fact) in one search passage. It
+-- carries the exact quote it rests on and where in the passage the quote
+-- starts. A trigger refuses any item whose quote is not the passage's text
+-- at that offset, so no path can store an unquoted finding. Items hang off
+-- their passage: when a document is indexed again its passages are
+-- replaced and its items go with them, until enrichment runs again.
+--
+-- Service-role only. Readers reach items through nora_case_enrichment_for,
+-- which applies the same rule as nora_search_case_passages. The export
+-- functions keep to shared documents, plus the reader's own side's private
+-- documents only when the reader opts in; never another side's.
+
+create table if not exists public.nora_case_enrichment_items (
+  id bigint generated always as identity primary key,
+  case_id uuid not null,
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  passage_id bigint not null
+    references public.nora_case_document_passages(id) on delete cascade,
+  page integer not null,
+  kind text not null
+    constraint nora_case_enrichment_items_kind
+      check (kind in ('person', 'court', 'date', 'case_number', 'citation', 'statute', 'document_type', 'key_fact')),
+  value text not null
+    constraint nora_case_enrichment_items_value check (char_length(value) between 1 and 500),
+  detail jsonb not null default '{}'::jsonb,
+  quote text not null
+    constraint nora_case_enrichment_items_quote check (char_length(quote) between 1 and 1000),
+  quote_start integer not null
+    constraint nora_case_enrichment_items_quote_start check (quote_start >= 0),
+  source text not null
+    constraint nora_case_enrichment_items_source check (source in ('rules', 'model')),
+  method text not null
+    constraint nora_case_enrichment_items_method check (char_length(method) between 1 and 80),
+  model text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_enrichment_items_case_idx
+  on public.nora_case_enrichment_items (case_id, case_document_id);
+create index if not exists nora_case_enrichment_items_passage_idx
+  on public.nora_case_enrichment_items (passage_id);
+
+-- The quote check, in the database. The item takes its case, document and
+-- page from its passage, so they cannot disagree.
+create or replace function public.nora_case_enrichment_items_check_quote()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_passage record;
+begin
+  select case_id, case_document_id, page_start, body into v_passage
+  from public.nora_case_document_passages where id = new.passage_id;
+  if not found then
+    raise exception 'enrichment passage not found' using errcode = '23503';
+  end if;
+  if v_passage.case_document_id <> new.case_document_id then
+    raise exception 'enrichment item names another document than its passage' using errcode = '23514';
+  end if;
+  if substr(v_passage.body, new.quote_start + 1, char_length(new.quote)) is distinct from new.quote then
+    raise exception 'enrichment quote is not in its passage' using errcode = '23514';
+  end if;
+  new.case_id := v_passage.case_id;
+  new.page := v_passage.page_start;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_enrichment_items_check_quote on public.nora_case_enrichment_items;
+create trigger nora_case_enrichment_items_check_quote
+  before insert or update on public.nora_case_enrichment_items
+  for each row execute function public.nora_case_enrichment_items_check_quote();
+
+alter table public.nora_case_enrichment_items enable row level security;
+revoke all on public.nora_case_enrichment_items from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_enrichment_items to service_role;
+revoke all on function public.nora_case_enrichment_items_check_quote() from public, anon, authenticated;
+
+-- One row per document and pass: what was enriched, from which bytes, and
+-- how many findings were kept and refused.
+create table if not exists public.nora_case_document_enrichment_index (
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  source text not null
+    constraint nora_case_document_enrichment_index_source check (source in ('rules', 'model')),
+  case_id uuid not null,
+  content_sha256 text not null,
+  version text not null,
+  model text,
+  accepted integer not null default 0,
+  rejected integer not null default 0,
+  enriched_at timestamptz not null default now(),
+  primary key (case_document_id, source)
+);
+
+create index if not exists nora_case_document_enrichment_index_case_idx
+  on public.nora_case_document_enrichment_index (case_id);
+
+alter table public.nora_case_document_enrichment_index enable row level security;
+revoke all on public.nora_case_document_enrichment_index from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_enrichment_index to service_role;
+
+-- New passages make old findings stale: replacing a document's passages
+-- drops its items (by cascade) and its enrichment index rows (here), so the
+-- next enrichment run does the work again instead of skipping it.
+create or replace function public.nora_case_passages_drop_enrichment_index()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  delete from public.nora_case_document_enrichment_index e
+  using (select distinct case_document_id from gone) g
+  where e.case_document_id = g.case_document_id;
+  return null;
+end;
+$$;
+
+drop trigger if exists nora_case_passages_drop_enrichment_index on public.nora_case_document_passages;
+create trigger nora_case_passages_drop_enrichment_index
+  after delete on public.nora_case_document_passages
+  referencing old table as gone
+  for each statement execute function public.nora_case_passages_drop_enrichment_index();
+revoke all on function public.nora_case_passages_drop_enrichment_index() from public, anon, authenticated;
+
+-- Replace one document's items from one pass. p_items is a JSON array of
+-- {passage_id, kind, value, detail?, quote, quote_start, method}. Items
+-- whose passage is not this document's, or whose quote is not in it, are
+-- left out and counted with p_rejected (what the caller already refused).
+-- Returns the number kept.
+create or replace function public.nora_replace_case_document_enrichment(
+  p_case_document_id uuid,
+  p_source text,
+  p_content_sha256 text,
+  p_version text,
+  p_model text,
+  p_rejected integer,
+  p_items jsonb
+)
+returns integer
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_case_id uuid;
+  v_total integer;
+  v_count integer;
+begin
+  select case_id into v_case_id
+  from public.nora_case_documents where id = p_case_document_id;
+  if v_case_id is null then
+    raise exception 'case document not found' using errcode = '23503';
+  end if;
+
+  delete from public.nora_case_enrichment_items
+  where case_document_id = p_case_document_id and source = p_source;
+
+  select count(*) into v_total from jsonb_array_elements(coalesce(p_items, '[]'::jsonb));
+
+  insert into public.nora_case_enrichment_items
+    (case_id, case_document_id, passage_id, page, kind, value, detail, quote, quote_start, source, method, model)
+  select v_case_id, p_case_document_id, p.id, p.page_start,
+         i->>'kind', i->>'value', coalesce(i->'detail', '{}'::jsonb),
+         i->>'quote', (i->>'quote_start')::integer, p_source, i->>'method',
+         case when p_source = 'model' then p_model end
+  from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) as t(i)
+  join public.nora_case_document_passages p
+    on p.id = (i->>'passage_id')::bigint
+   and p.case_document_id = p_case_document_id
+  where i->>'kind' in ('person', 'court', 'date', 'case_number', 'citation', 'statute', 'document_type', 'key_fact')
+    and char_length(coalesce(i->>'value', '')) between 1 and 500
+    and char_length(coalesce(i->>'quote', '')) between 1 and 1000
+    and (i->>'quote_start')::integer >= 0
+    and substr(p.body, (i->>'quote_start')::integer + 1, char_length(i->>'quote')) = i->>'quote';
+  get diagnostics v_count = row_count;
+
+  insert into public.nora_case_document_enrichment_index
+    (case_document_id, source, case_id, content_sha256, version, model, accepted, rejected, enriched_at)
+  values (p_case_document_id, p_source, v_case_id, p_content_sha256, p_version, p_model,
+          v_count, coalesce(p_rejected, 0) + (v_total - v_count), now())
+  on conflict (case_document_id, source) do update
+    set case_id = excluded.case_id,
+        content_sha256 = excluded.content_sha256,
+        version = excluded.version,
+        model = excluded.model,
+        accepted = excluded.accepted,
+        rejected = excluded.rejected,
+        enriched_at = excluded.enriched_at;
+  return v_count;
+end;
+$$;
+
+-- The documents one reader may see on one case: the rule of
+-- nora_case_documents_for and nora_search_case_passages. With p_shared_only,
+-- only shared documents, whichever side filed them.
+create or replace function public.nora_case_visible_documents(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_shared_only boolean
+)
+returns table (id uuid)
+language sql
+stable
+set search_path = public
+as $$
+  select cd.id
+  from public.nora_case_documents cd
+  join public.nora_case_members m
+    on m.case_id = cd.case_id
+   and m.user_id = p_user_id
+   and m.removed_at is null
+  where cd.case_id = p_case_id
+    and cd.withdrawn_at is null
+    and (cd.visibility = 'shared' or (not coalesce(p_shared_only, true) and cd.side_id = m.side_id))
+    and not exists (
+      select 1 from public.nora_case_documents part
+      where part.case_id = cd.case_id
+        and part.source = 'split'
+        and part.withdrawn_at is null
+        and part.source_ref like cd.id::text || '#pages=%'
+    );
+$$;
+
+-- Enrichment items one reader may see.
+create or replace function public.nora_case_enrichment_for(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_shared_only boolean
+)
+returns table (
+  id bigint,
+  case_document_id uuid,
+  passage_id bigint,
+  page integer,
+  kind text,
+  value text,
+  detail jsonb,
+  quote text,
+  quote_start integer,
+  source text,
+  method text,
+  model text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select i.id, i.case_document_id, i.passage_id, i.page, i.kind, i.value, i.detail,
+         i.quote, i.quote_start, i.source, i.method, i.model
+  from public.nora_case_enrichment_items i
+  join public.nora_case_visible_documents(p_case_id, p_user_id, p_shared_only) v
+    on v.id = i.case_document_id
+  where i.case_id = p_case_id
+  order by i.case_document_id, i.page, i.quote_start, i.id;
+$$;
+
+-- For the export: the documents one reader may export, and their passages.
+-- Shared documents always; the reader's own side's private documents only
+-- when p_include_own_private is true (the person ticks it at export time).
+-- Another side's private documents never.
+create or replace function public.nora_case_export_documents(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_include_own_private boolean
+)
+returns table (
+  id uuid,
+  title text,
+  filed_on date,
+  side_id uuid,
+  visibility text,
+  content_sha256 text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select cd.id, cd.title, cd.filed_on, cd.side_id, cd.visibility::text, cd.content_sha256
+  from public.nora_case_documents cd
+  join public.nora_case_visible_documents(p_case_id, p_user_id, not coalesce(p_include_own_private, false)) v
+    on v.id = cd.id
+  order by cd.id;
+$$;
+
+create or replace function public.nora_case_export_passages(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_include_own_private boolean
+)
+returns table (
+  id bigint,
+  case_document_id uuid,
+  page_start integer,
+  page_end integer,
+  passage_index integer,
+  body text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select p.id, p.case_document_id, p.page_start, p.page_end, p.passage_index, p.body
+  from public.nora_case_document_passages p
+  join public.nora_case_visible_documents(p_case_id, p_user_id, not coalesce(p_include_own_private, false)) v
+    on v.id = p.case_document_id
+  where p.case_id = p_case_id
+  order by p.id;
+$$;
+
+revoke all on function public.nora_replace_case_document_enrichment(uuid, text, text, text, text, integer, jsonb) from public, anon, authenticated;
+revoke all on function public.nora_case_visible_documents(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.nora_case_enrichment_for(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.nora_case_export_documents(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.nora_case_export_passages(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.nora_replace_case_document_enrichment(uuid, text, text, text, text, integer, jsonb) to service_role;
+grant execute on function public.nora_case_visible_documents(uuid, uuid, boolean) to service_role;
+grant execute on function public.nora_case_enrichment_for(uuid, uuid, boolean) to service_role;
+grant execute on function public.nora_case_export_documents(uuid, uuid, boolean) to service_role;
+grant execute on function public.nora_case_export_passages(uuid, uuid, boolean) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA case types (backend/migrations/20261211_04_nora_case_types.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA case types. Design: docs/nora-case-types.md.
+--
+-- Until now every case was a Wisconsin CHIPS case in all but name: the
+-- jurisdiction pack, the visitation/permanency/barrier/assistance tracks and
+-- the scoring all assumed it. A case now says what kind of matter it is, so
+-- the workspace can offer the CHIPS pack and tracks only to CHIPS cases and
+-- the generic parts (documents, orders and requirements, communications,
+-- flags) to every case.
+--
+-- No behaviour change for existing cases: every row that exists when this
+-- runs is a CHIPS case, and the column default gives it 'chips'. The default
+-- also keeps callers that do not yet send a case type working as before.
+
+alter table public.nora_cases
+  add column if not exists case_type text not null default 'chips';
+
+-- list: case_type (cases.caseTypes.ts CASE_TYPES; noraCaseTypes.migration.test.ts keeps them in step)
+alter table public.nora_cases
+  drop constraint if exists nora_cases_case_type_check;
+alter table public.nora_cases
+  add constraint nora_cases_case_type_check
+    check (case_type in ('chips', 'family', 'housing_eviction', 'school_accommodations',
+                         'public_benefits', 'general_civil'));
+
+-- Create a case with its type. The old seven-argument form is dropped rather
+-- than overloaded, so there is one way in; p_case_type defaults to 'chips'.
+drop function if exists public.nora_create_case(uuid, text, text, text, text, text, text);
+
+create or replace function public.nora_create_case(
+  p_user_id uuid,
+  p_title text,
+  p_jurisdiction text,
+  p_case_number text,
+  p_side_kind text,
+  p_side_label text,
+  p_role text,
+  p_case_type text default 'chips'
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_case uuid;
+  v_side uuid;
+begin
+  insert into public.nora_cases (title, jurisdiction, case_number, case_type, created_by)
+  values (p_title, coalesce(p_jurisdiction, 'us-federal'), p_case_number,
+          coalesce(p_case_type, 'chips'), p_user_id)
+  returning id into v_case;
+
+  insert into public.nora_case_sides (case_id, kind, label, created_by)
+  values (v_case, p_side_kind, p_side_label, p_user_id)
+  returning id into v_side;
+
+  insert into public.nora_case_members (case_id, side_id, user_id, role, is_admin)
+  values (v_case, v_side, p_user_id, p_role, true);
+
+  return v_case;
+end;
+$$;
+
+-- The membership gate now also returns the case type (last column, so the
+-- existing columns keep their positions). A changed result type needs a drop.
+drop function if exists public.nora_case_memberships(uuid, uuid);
+
+create or replace function public.nora_case_memberships(
+  p_user_id uuid,
+  p_case_id uuid default null
+)
+returns table (
+  case_id uuid,
+  title text,
+  jurisdiction text,
+  case_number text,
+  status text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  member_id uuid,
+  side_id uuid,
+  side_kind text,
+  side_label text,
+  role text,
+  is_admin boolean,
+  case_type text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select c.id, c.title, c.jurisdiction, c.case_number, c.status,
+         c.created_at, c.updated_at,
+         m.id, s.id, s.kind, s.label, m.role, m.is_admin, c.case_type
+  from public.nora_case_members m
+  join public.nora_cases c on c.id = m.case_id
+  join public.nora_case_sides s on s.id = m.side_id
+  where m.user_id = p_user_id
+    and m.removed_at is null
+    and (p_case_id is null or m.case_id = p_case_id)
+  order by c.updated_at desc, c.id;
+$$;
+
+revoke all on function public.nora_create_case(uuid, text, text, text, text, text, text, text)
+  from public, anon, authenticated;
+revoke all on function public.nora_case_memberships(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.nora_create_case(uuid, text, text, text, text, text, text, text) to service_role;
+grant execute on function public.nora_case_memberships(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA court record status (backend/migrations/20261211_08_nora_case_record_status.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA court record status. Design: docs/nora-record-status.md.
+--
+-- A filed case document says nothing, on its own, about what the court did
+-- with it. A proposed order is not an order; a declined proposed order shows
+-- only what was asked for and refused; an appeal does not stay anything.
+-- Each of those steps is now a statement a side makes about a case document:
+-- a `record_event` entry ("this order was entered on 2026-03-02"), with a
+-- write-once structure row naming the document, the event and its dates.
+--
+-- The document's status (proposed, declined, signed, entered, stayed,
+-- vacated, superseded) and whether it is operative are derived from the
+-- events the reader can see, in cases.recordStatus.ts, never stored. The
+-- rules apply to every case type: nothing here reads a jurisdiction pack.
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication', 'report_signoff',
+                    'record_event'));
+
+-- ---------------------------------------------------------------------------
+-- Table
+-- ---------------------------------------------------------------------------
+
+-- One side's statement that a court record step happened to a filed case
+-- document on a given day.
+create table if not exists public.nora_case_record_events (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null
+    references public.nora_cases(id) on delete cascade,
+  case_document_id uuid not null
+    references public.nora_case_documents(id) on delete cascade,
+  entry_id uuid not null
+    references public.nora_case_entries(id) on delete cascade,
+  -- list: record_event (cases.recordStatus.ts RECORD_EVENTS; noraCaseRecordStatus.migration.test.ts keeps them in step)
+  event text not null
+    constraint nora_case_record_events_event_check
+      check (event in ('filed', 'proposed', 'declined', 'signed', 'entered',
+                       'served', 'stayed', 'stay_lifted', 'vacated',
+                       'superseded', 'appealed', 'mandate_issued')),
+  occurred_on date not null,
+  -- Only an entered order may say when its terms take effect.
+  effective_on date,
+  -- The other document the step points at: the order that vacated or
+  -- replaced this one, the stay order, the notice of appeal, the mandate.
+  related_document_id uuid
+    references public.nora_case_documents(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint nora_case_record_events_entry_unique unique (entry_id),
+  constraint nora_case_record_events_effective_only_entered
+    check (effective_on is null or event = 'entered'),
+  constraint nora_case_record_events_not_self
+    check (related_document_id is distinct from case_document_id)
+);
+
+create index if not exists idx_nora_case_record_events_case
+  on public.nora_case_record_events(case_id, case_document_id, occurred_on, created_at, id);
+
+alter table public.nora_case_record_events enable row level security;
+revoke all on public.nora_case_record_events from public, anon, authenticated;
+grant all on public.nora_case_record_events to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Guards
+-- ---------------------------------------------------------------------------
+
+-- Write-once, like every other structure row.
+drop trigger if exists nora_case_record_events_structure_guard on public.nora_case_record_events;
+create trigger nora_case_record_events_structure_guard
+  before update or delete on public.nora_case_record_events
+  for each row execute procedure public.nora_case_structure_guard();
+
+-- A record event row points at a live record_event entry of the same case,
+-- and names documents of that case.
+create or replace function public.nora_case_record_events_entry_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_entry public.nora_case_entries%rowtype;
+begin
+  select * into v_entry from public.nora_case_entries where id = new.entry_id;
+  if not found or v_entry.case_id <> new.case_id or v_entry.kind <> 'record_event'
+     or v_entry.withdrawn_at is not null then
+    raise exception 'a record event needs a live record_event entry of the same case'
+      using errcode = '23514';
+  end if;
+  if not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.case_document_id and d.case_id = new.case_id
+  ) then
+    raise exception 'a record event names a document of the same case'
+      using errcode = '23514';
+  end if;
+  if new.related_document_id is not null and not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.related_document_id and d.case_id = new.case_id
+  ) then
+    raise exception 'a record event names a document of the same case'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_record_events_entry_guard on public.nora_case_record_events;
+create trigger nora_case_record_events_entry_guard
+  before insert on public.nora_case_record_events
+  for each row execute procedure public.nora_case_record_events_entry_guard();
+
+-- A record event is corrected only by a record event: neither side of a
+-- supersession may change kind.
+create or replace function public.nora_case_entries_record_event_kind_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_prior_kind text;
+begin
+  if new.supersedes_id is null then
+    return new;
+  end if;
+  select kind into v_prior_kind
+  from public.nora_case_entries where id = new.supersedes_id;
+  if (new.kind = 'record_event' or v_prior_kind = 'record_event')
+     and v_prior_kind is distinct from new.kind then
+    raise exception 'an entry is superseded by an entry of the same kind'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_record_event_kind_guard on public.nora_case_entries;
+create trigger nora_case_entries_record_event_kind_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_record_event_kind_guard();
+
+-- At commit: a record_event entry has its structure row. This is what stops
+-- the generic entry route from writing one.
+create or replace function public.nora_case_entries_record_event_link_check()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.kind <> 'record_event' then
+    return null;
+  end if;
+  if not exists (select 1 from public.nora_case_entries where id = new.id) then
+    return null;
+  end if;
+  if not exists (
+    select 1 from public.nora_case_record_events where entry_id = new.id
+  ) then
+    raise exception 'a record event entry is written with its event'
+      using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_record_event_link_check on public.nora_case_entries;
+create constraint trigger nora_case_entries_record_event_link_check
+  after insert on public.nora_case_entries
+  deferrable initially deferred
+  for each row execute procedure public.nora_case_entries_record_event_link_check();
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+-- Record that a court record step happened to a filed document. A shared
+-- statement needs shared documents; a correction supersedes the side's
+-- earlier statement about the same document.
+create or replace function public.nora_add_case_record_event(
+  p_case_document_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_event text,
+  p_occurred_on date,
+  p_effective_on date,
+  p_related_document_id uuid,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns table (record_event_id uuid, entry_id uuid)
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc public.nora_case_documents%rowtype;
+  v_prior public.nora_case_record_events%rowtype;
+  v_entry uuid;
+  v_row uuid;
+begin
+  select * into v_doc from public.nora_case_documents where id = p_case_document_id;
+  if not found then
+    raise exception 'no such document on this case' using errcode = '42501';
+  end if;
+  perform public.nora_case_check_document(v_doc.case_id, p_visibility,
+                                          p_case_document_id, p_user_id);
+  if v_doc.withdrawn_at is not null then
+    raise exception 'the document is withdrawn' using errcode = '55000';
+  end if;
+  if p_related_document_id is not null then
+    perform public.nora_case_check_document(v_doc.case_id, p_visibility,
+                                            p_related_document_id, p_user_id);
+  end if;
+  if p_supersedes_id is not null then
+    select r.* into v_prior from public.nora_case_record_events r
+    where r.entry_id = p_supersedes_id;
+    if not found or v_prior.case_document_id <> p_case_document_id then
+      raise exception 'a record event is corrected for the same document'
+        using errcode = '23514';
+    end if;
+  end if;
+  v_entry := public.nora_add_case_entry(
+    v_doc.case_id, p_user_id, p_visibility, 'record_event',
+    coalesce(p_body, '{}'::jsonb) || jsonb_strip_nulls(jsonb_build_object(
+      'case_document_id', p_case_document_id,
+      'event', p_event,
+      'occurred_on', p_occurred_on,
+      'effective_on', p_effective_on,
+      'related_document_id', p_related_document_id)),
+    p_supersedes_id);
+  insert into public.nora_case_record_events
+    (case_id, case_document_id, entry_id, event, occurred_on, effective_on,
+     related_document_id)
+  values (v_doc.case_id, p_case_document_id, v_entry, p_event, p_occurred_on,
+          p_effective_on, p_related_document_id)
+  returning id into v_row;
+  return query select v_row, v_entry;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Read path
+-- ---------------------------------------------------------------------------
+
+-- Record events whose entry the reader may see, about documents the reader
+-- may see, and pointing only at documents the reader may see. A removed
+-- member reads nothing.
+create or replace function public.nora_case_record_events_for(p_case_id uuid, p_user_id uuid)
+returns setof public.nora_case_record_events
+language sql
+stable
+set search_path = public
+as $$
+  select r.* from public.nora_case_record_events r
+  join public.nora_case_entries e on e.id = r.entry_id
+  join public.nora_case_documents d on d.id = r.case_document_id
+  join public.nora_case_members m
+    on m.case_id = r.case_id and m.user_id = p_user_id and m.removed_at is null
+  left join public.nora_case_documents rd on rd.id = r.related_document_id
+  where r.case_id = p_case_id
+    and (e.visibility = 'shared' or e.side_id = m.side_id)
+    and (d.visibility = 'shared' or d.side_id = m.side_id)
+    and (rd.id is null or rd.visibility = 'shared' or rd.side_id = m.side_id)
+  order by r.case_document_id, r.occurred_on, r.created_at, r.id;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_record_events_entry_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_record_event_kind_guard() from public, anon, authenticated;
+revoke all on function public.nora_case_entries_record_event_link_check() from public, anon, authenticated;
+revoke all on function public.nora_add_case_record_event(uuid, uuid, text, text, date, date, uuid, jsonb, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_record_events_for(uuid, uuid) from public, anon, authenticated;
+
+grant execute on function public.nora_add_case_record_event(uuid, uuid, text, text, date, date, uuid, jsonb, uuid) to service_role;
+grant execute on function public.nora_case_record_events_for(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- NORA records request gaps (backend/migrations/20261211_09_nora_case_request_gaps.sql)
+-- ---------------------------------------------------------------------------
+
+-- NORA shared case workspace: what a records request asked for against what
+-- came back. Design: docs/nora-request-gaps.md.
+--
+-- Phase 3 gave a side a way to record a request to another side ("we asked
+-- the department for the visit logs on ..."), and the manifest shows it as
+-- waiting until that side answers. It did not say what the request asked
+-- for, or what arrived. This migration adds both, as entries like every
+-- other statement on the record:
+--
+--   request           may now list `expected` items: what the request asked
+--                     for, one category each ("visit_logs", "case_notes").
+--                     A side adds or changes items by superseding its own
+--                     request, as before.
+--   request_receipt   "On 2026-02-03 we received, for request R: visit logs
+--                     (document D), case notes (no copy filed)". Any side
+--                     that can see the request may record one; the side
+--                     that answered can record what it sent, the side that
+--                     asked can record what it got. Another side disputes it
+--                     through the phase 0 responses.
+--
+-- The gap between the two is computed on every read
+-- (src/modules/cases/cases.requestGaps.ts) and stored nowhere. It always
+-- carries its limit: a category not seen in what came back does not show
+-- that the record never existed or was withheld.
+--
+-- Requirement fields (authority, control, implementation owner, funding,
+-- completion proof) ride in the requirement terms body that phase 2 already
+-- defines, so they need no change here.
+
+-- ---------------------------------------------------------------------------
+-- Entry kinds
+-- ---------------------------------------------------------------------------
+
+alter table public.nora_case_entries
+  drop constraint if exists nora_case_entries_kind_check;
+alter table public.nora_case_entries
+  add constraint nora_case_entries_kind_check
+    check (kind in ('note', 'statement', 'event', 'requirement', 'barrier',
+                    'assistance', 'finding', 'order_version', 'stage_claim',
+                    'case_fact', 'document_type', 'flag_resolution', 'request',
+                    'visit', 'visitation_change', 'permanency_goal',
+                    'assistance_outcome', 'communication', 'report_signoff',
+                    'record_event', 'request_receipt'));
+
+-- ---------------------------------------------------------------------------
+-- Shape and visibility guard (insert only: entries are never edited)
+-- ---------------------------------------------------------------------------
+
+-- Expected items on a request, and the whole of a receipt, are checked here
+-- so the generic entry route cannot write a malformed or leaking one. The
+-- service validates them in full before any query.
+create or replace function public.nora_case_entries_request_gap_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_item jsonb;
+  v_request public.nora_case_entries%rowtype;
+  v_prior public.nora_case_entries%rowtype;
+  v_doc public.nora_case_documents%rowtype;
+  v_doc_id text;
+begin
+  if new.kind = 'request' and new.body ? 'expected' then
+    if jsonb_typeof(new.body->'expected') <> 'array'
+       or jsonb_array_length(new.body->'expected') > 100 then
+      raise exception 'expected items are a list of at most 100'
+        using errcode = '23514';
+    end if;
+    for v_item in select value from jsonb_array_elements(new.body->'expected') loop
+      if jsonb_typeof(v_item) <> 'object'
+         or coalesce(v_item->>'category', '') !~ '^[a-z0-9_]{1,80}$'
+         or char_length(btrim(coalesce(v_item->>'label', ''))) not between 1 and 300 then
+        raise exception 'an expected item has a category and a label'
+          using errcode = '23514';
+      end if;
+    end loop;
+    if (select count(distinct value->>'category')
+        from jsonb_array_elements(new.body->'expected'))
+       <> jsonb_array_length(new.body->'expected') then
+      raise exception 'each expected category is listed once' using errcode = '23514';
+    end if;
+  end if;
+
+  if new.kind = 'request_receipt' then
+    if coalesce(new.body->>'request_entry_id', '') !~ '^[0-9a-f-]{36}$'
+       or coalesce(new.body->>'received_on', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       or coalesce(new.body->>'completeness', '') not in ('said_complete', 'said_partial', 'not_said')
+       or jsonb_typeof(coalesce(new.body->'items', 'null'::jsonb)) <> 'array'
+       or jsonb_array_length(new.body->'items') > 200
+       or (new.body ? 'responder_statement'
+           and char_length(coalesce(new.body->>'responder_statement', '')) not between 1 and 2000) then
+      raise exception 'a receipt names its request, the day it came and what came'
+        using errcode = '23514';
+    end if;
+
+    select * into v_request
+    from public.nora_case_entries where id = (new.body->>'request_entry_id')::uuid;
+    if not found or v_request.case_id <> new.case_id or v_request.kind <> 'request' then
+      raise exception 'a receipt answers a request on the same case'
+        using errcode = '23514';
+    end if;
+    -- A private request belongs to its side: only that side may record what
+    -- came back for it, and only privately, or the receipt would show it.
+    if v_request.visibility <> 'shared'
+       and (v_request.side_id <> new.side_id or new.visibility = 'shared') then
+      raise exception 'a private request takes only its own side''s private receipts'
+        using errcode = '23514';
+    end if;
+
+    for v_item in select value from jsonb_array_elements(new.body->'items') loop
+      if jsonb_typeof(v_item) <> 'object'
+         or coalesce(v_item->>'category', '') !~ '^[a-z0-9_]{1,80}$'
+         or (v_item ? 'description'
+             and char_length(coalesce(v_item->>'description', '')) not between 1 and 2000) then
+        raise exception 'a received item has a category' using errcode = '23514';
+      end if;
+      v_doc_id := v_item->>'case_document_id';
+      if v_doc_id is not null then
+        if v_doc_id !~ '^[0-9a-f-]{36}$' then
+          raise exception 'a received item names a case document' using errcode = '23514';
+        end if;
+        select * into v_doc from public.nora_case_documents where id = v_doc_id::uuid;
+        if not found or v_doc.case_id <> new.case_id
+           or (v_doc.visibility <> 'shared' and v_doc.side_id <> new.side_id) then
+          raise exception 'no such document on this case' using errcode = '42501';
+        end if;
+        if new.visibility = 'shared' and v_doc.visibility <> 'shared' then
+          raise exception 'a shared receipt cannot cite a private document'
+            using errcode = '23514';
+        end if;
+      end if;
+    end loop;
+  end if;
+
+  if new.supersedes_id is not null then
+    select * into v_prior from public.nora_case_entries where id = new.supersedes_id;
+    if found and (v_prior.kind = 'request_receipt' or new.kind = 'request_receipt') then
+      if v_prior.kind is distinct from new.kind then
+        raise exception 'an entry is superseded by an entry of the same kind'
+          using errcode = '23514';
+      end if;
+      if v_prior.body->>'request_entry_id' is distinct from new.body->>'request_entry_id' then
+        raise exception 'a receipt is corrected by a receipt for the same request'
+          using errcode = '23514';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists nora_case_entries_request_gap_guard on public.nora_case_entries;
+create trigger nora_case_entries_request_gap_guard
+  before insert on public.nora_case_entries
+  for each row execute procedure public.nora_case_entries_request_gap_guard();
+
+-- ---------------------------------------------------------------------------
+-- Writing
+-- ---------------------------------------------------------------------------
+
+-- Phase 3's statement writer, now also for receipts. Unchanged otherwise:
+-- a shared statement may cite only shared documents of the case. A receipt's
+-- item documents are checked by the guard above.
+create or replace function public.nora_add_case_statement(
+  p_case_id uuid,
+  p_user_id uuid,
+  p_visibility text,
+  p_kind text,
+  p_body jsonb,
+  p_supersedes_id uuid
+)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_doc text;
+begin
+  if p_kind not in ('case_fact', 'flag_resolution', 'request', 'request_receipt') then
+    raise exception 'not a statement kind' using errcode = '22023';
+  end if;
+  if public.nora_case_seat(p_case_id, p_user_id) is null then
+    raise exception 'not on this case' using errcode = '42501';
+  end if;
+  for v_doc in
+    select value->>'case_document_id'
+    from jsonb_array_elements(coalesce(p_body->'evidence', '[]'::jsonb))
+  loop
+    if v_doc is null or v_doc !~ '^[0-9a-f-]{36}$' then
+      raise exception 'evidence names a case document' using errcode = '22023';
+    end if;
+    perform public.nora_case_check_document(p_case_id, p_visibility,
+                                            v_doc::uuid, p_user_id);
+  end loop;
+  return public.nora_add_case_entry(p_case_id, p_user_id, p_visibility, p_kind,
+                                    p_body, p_supersedes_id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Privileges
+-- ---------------------------------------------------------------------------
+
+revoke all on function public.nora_case_entries_request_gap_guard() from public, anon, authenticated;
+revoke all on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) from public, anon, authenticated;
+grant execute on function public.nora_add_case_statement(uuid, uuid, text, text, jsonb, uuid) to service_role;
+
+-- NORA ingestion hygiene (backend/migrations/20261211_10_nora_case_ingest_hygiene.sql)
+-- NORA ingestion hygiene. Design: docs/nora-ingest-hygiene.md.
+--
+-- 1. Input hashes. Each derived row (a document's search index, its
+--    case-number check, each enrichment pass) records one hash of every
+--    input that decided it: the bytes, the settings that mattered and the
+--    version of the code (src/lib/ingest/inputHash.ts). A job compares the
+--    hash before doing any work, so re-running a stage, re-importing a
+--    docket or backfilling touches only rows whose inputs changed. Rows made
+--    before this migration have no hash and count as stale once.
+--
+-- 2. Page signatures. The search index job also stores a MinHash signature
+--    per page with text (src/lib/ingest/nearDuplicates.ts). Near-duplicate
+--    and attached-copy findings are computed when read, over the documents
+--    the reader may see, so they never reveal another side's private
+--    documents and never go stale.
+--
+-- 3. Dropbox sources. The Dropbox content hash of the bytes each document
+--    was imported from, kept beside the append-only filing record. An
+--    import of a file the side already holds, unchanged, is then answered
+--    without downloading it, and a dry run can say what an import would do.
+--
+-- All three are derived and service-role only; none changes the record.
+
+alter table public.nora_case_document_search_index
+  add column if not exists input_hash text;
+alter table public.nora_case_document_checks
+  add column if not exists input_hash text;
+alter table public.nora_case_document_enrichment_index
+  add column if not exists input_hash text;
+
+alter table public.nora_case_document_search_index
+  drop constraint if exists nora_case_document_search_index_input_hash;
+alter table public.nora_case_document_search_index
+  add constraint nora_case_document_search_index_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+alter table public.nora_case_document_checks
+  drop constraint if exists nora_case_document_checks_input_hash;
+alter table public.nora_case_document_checks
+  add constraint nora_case_document_checks_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+alter table public.nora_case_document_enrichment_index
+  drop constraint if exists nora_case_document_enrichment_index_input_hash;
+alter table public.nora_case_document_enrichment_index
+  add constraint nora_case_document_enrichment_index_input_hash
+    check (input_hash is null or input_hash ~ '^[0-9a-f]{64}$');
+
+-- ---------------------------------------------------------------------------
+-- Page signatures
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_case_document_signatures (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_id uuid not null,
+  content_sha256 text not null,
+  method text not null
+    constraint nora_case_document_signatures_method_length
+      check (char_length(method) between 1 and 80),
+  page_count integer not null default 0
+    constraint nora_case_document_signatures_page_count check (page_count >= 0),
+  -- [{"page": 1, "shingles": 120, "sig": [64 unsigned 32-bit integers]}, ...]
+  -- for the pages with enough text to compare.
+  pages jsonb not null default '[]'::jsonb
+    constraint nora_case_document_signatures_pages_array
+      check (jsonb_typeof(pages) = 'array'),
+  signed_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_document_signatures_case_idx
+  on public.nora_case_document_signatures (case_id);
+
+alter table public.nora_case_document_signatures enable row level security;
+revoke all on public.nora_case_document_signatures from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_signatures to service_role;
+
+-- The signatures of the live documents a reader may see: the same rule as
+-- the document list (nora_case_documents_for).
+create or replace function public.nora_case_document_signatures_for(
+  p_case_id uuid,
+  p_user_id uuid
+)
+returns table (
+  case_document_id uuid,
+  content_sha256 text,
+  method text,
+  page_count integer,
+  pages jsonb
+)
+language sql
+stable
+set search_path = public
+as $$
+  select s.case_document_id, d.content_sha256, s.method, s.page_count, s.pages
+  from public.nora_case_documents_for(p_case_id, p_user_id) d
+  join public.nora_case_document_signatures s
+    on s.case_document_id = d.id and s.content_sha256 = d.content_sha256
+  where d.withdrawn_at is null;
+$$;
+
+revoke all on function public.nora_case_document_signatures_for(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function public.nora_case_document_signatures_for(uuid, uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Dropbox sources
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.nora_case_document_sources (
+  case_document_id uuid primary key
+    references public.nora_case_documents(id) on delete cascade,
+  case_id uuid not null,
+  side_id uuid not null,
+  -- Dropbox's own content hash (SHA-256 over 4 MiB block digests), checked
+  -- against the bytes when they were downloaded.
+  dropbox_content_hash text not null
+    constraint nora_case_document_sources_hash_format
+      check (dropbox_content_hash ~ '^[0-9a-f]{64}$'),
+  recorded_at timestamptz not null default now()
+);
+
+create index if not exists nora_case_document_sources_side_idx
+  on public.nora_case_document_sources (case_id, side_id, dropbox_content_hash);
+
+alter table public.nora_case_document_sources enable row level security;
+revoke all on public.nora_case_document_sources from public, anon, authenticated;
+grant select, insert, update, delete on public.nora_case_document_sources to service_role;
+
+-- A source row belongs to its document's own case and side.
+create or replace function public.nora_case_document_sources_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.nora_case_documents d
+    where d.id = new.case_document_id
+      and d.case_id = new.case_id
+      and d.side_id = new.side_id
+      and d.source = 'dropbox'
+  ) then
+    raise exception 'a Dropbox source must match its Dropbox case document'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.nora_case_document_sources_guard() from public, anon, authenticated;
+
+drop trigger if exists nora_case_document_sources_guard on public.nora_case_document_sources;
+create trigger nora_case_document_sources_guard
+  before insert or update on public.nora_case_document_sources
+  for each row execute function public.nora_case_document_sources_guard();
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -12632,5 +17737,22 @@ insert into public.schema_migrations (filename) values
   ('20261116_01_tabular_cache_revisions.sql'),
   ('20261118_01_connector_write_approval_default.sql'),
   ('20261123_01_org_workspace_preferences.sql'),
-  ('20261124_01_word_chat_workspaces.sql')
+  ('20261124_01_word_chat_workspaces.sql'),
+  ('20261209_01_nora_cases.sql'),
+  ('20261210_01_nora_case_documents.sql'),
+  ('20261210_02_dropbox_connections.sql'),
+  ('20261210_03_nora_case_requirements.sql'),
+  ('20261210_04_nora_case_document_checks.sql'),
+  ('20261210_05_nora_case_manifest.sql'),
+  ('20261210_06_nora_case_tracks.sql'),
+  ('20261210_07_nora_case_docket_load.sql'),
+  ('20261210_08_nora_case_report_signoffs.sql'),
+  ('20261210_09_nora_pack_drafts.sql'),
+  ('20261211_01_nora_notice_acknowledgements.sql'),
+  ('20261211_02_nora_case_search.sql'),
+  ('20261211_03_nora_case_enrichment.sql'),
+  ('20261211_04_nora_case_types.sql'),
+  ('20261211_08_nora_case_record_status.sql'),
+  ('20261211_09_nora_case_request_gaps.sql'),
+  ('20261211_10_nora_case_ingest_hygiene.sql')
 on conflict (filename) do nothing;

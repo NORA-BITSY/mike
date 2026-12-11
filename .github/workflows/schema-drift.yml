@@ -177,6 +177,45 @@ jobs:
       - name: Chat list parity with the per-chat access verdict
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/modules/chat/__tests__/chat.overview.sql
 
+      - name: Case sides stay apart (NORA cases isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-cases.isolation.sql
+
+      - name: Case documents keep to their side (NORA case documents isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-documents.isolation.sql
+
+      - name: Orders, requirements and stage claims keep to their side (NORA case requirements isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-requirements.isolation.sql
+
+      - name: Manifest statements keep to their side (NORA case manifest isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-manifest.isolation.sql
+
+      - name: Track statements keep to their side (NORA case tracks isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-tracks.isolation.sql
+
+      - name: Proposals keep to their side and parts to their bundle (NORA case docket isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-docket.isolation.sql
+
+      - name: Report sign-offs are shared and never superseded (NORA case report isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-report.isolation.sql
+
+      - name: Search finds only what the reader may see (NORA case search isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-search.isolation.sql
+
+      - name: Findings and exports keep to case and side (NORA case enrichment isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-enrichment.isolation.sql
+
+      - name: Court record events keep to their side (NORA case record status isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-record-status.isolation.sql
+
+      - name: Request receipts keep to case and side (NORA records request gaps isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-request-gaps.isolation.sql
+
+      - name: Signatures and Dropbox sources keep to case and side (NORA ingestion hygiene isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-ingest.isolation.sql
+
+      - name: Existing cases stay CHIPS cases after the case-type migration
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-types.upgrade.sql
+
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs
 

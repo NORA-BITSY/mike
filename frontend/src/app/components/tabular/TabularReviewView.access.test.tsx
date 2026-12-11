@@ -29,6 +29,7 @@ vi.mock("@/app/lib/mikeApi", () => ({
     // mount; the mock has to answer or every render throws before the gate
     // this file is about is even reached.
     getConfiguredModels: vi.fn(async () => []),
+    getConfiguredCatalog: vi.fn(async () => ({ models: [], managed: false })),
     clearTabularCells: vi.fn(),
     deleteTabularReview: vi.fn(),
     getTabularReview: vi.fn(),

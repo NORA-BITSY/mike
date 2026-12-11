@@ -1,5 +1,6 @@
 "use client";
 
+import { useManagedModels } from "@/app/hooks/useConfiguredModels";
 import { useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -164,6 +165,8 @@ export default function SettingsLayout({
     const scope = useWorkspaceSettingsScope().kind;
     const hideGoverned = scope !== "personal" && scope !== "organization";
     const hidePersonalOnly = scope !== "personal";
+    // NORA provides the models, so there are no provider keys to enter.
+    const hideApiKeys = useManagedModels();
     const visibleGroups = useMemo(
         () =>
             GROUPS.map((group) => ({
@@ -171,6 +174,7 @@ export default function SettingsLayout({
                 sections: group.sections.filter(
                     (section) =>
                         !(hidePrivacyData && section.id === "privacy-data") &&
+                        !(hideApiKeys && section.id === "byok") &&
                         !(hideGoverned && GOVERNED_TAB_IDS.has(section.id)) &&
                         !(
                             hidePersonalOnly &&
@@ -178,7 +182,7 @@ export default function SettingsLayout({
                         ),
                 ),
             })),
-        [hideGoverned, hidePersonalOnly, hidePrivacyData],
+        [hideApiKeys, hideGoverned, hidePersonalOnly, hidePrivacyData],
     );
     // Search only what is listed: an entry on a hidden tab would open a page
     // the person is not offered.

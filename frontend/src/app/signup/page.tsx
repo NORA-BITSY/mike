@@ -14,7 +14,7 @@ import {
 } from "@mike/ui";
 import Link from "next/link";
 import { SiteLogo } from "@/app/components/site-logo";
-import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
+import { AlphaBanner } from "@/app/components/alpha/AlphaBanner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { cn } from "@/app/lib/utils";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
@@ -301,7 +301,8 @@ function SignupContent() {
 
                         <div className="space-y-3 pt-2">
                             <div className="text-center text-xs text-gray-500">
-                                By signing up, you agree to our{" "}
+                                By signing up, you confirm you are 18 or older
+                                and agree to our{" "}
                                 <Link
                                     href="https://norafoundation.io/terms"
                                     target="_blank"
@@ -312,9 +313,7 @@ function SignupContent() {
                                 </Link>{" "}
                                 and{" "}
                                 <Link
-                                    href="https://norafoundation.io/privacy"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    href="/privacy"
                                     className="text-blue-600 hover:underline"
                                 >
                                     Privacy Policy
@@ -381,7 +380,7 @@ export default function SignupPage() {
             <Suspense fallback={null}>
                 <SignupContent />
             </Suspense>
-            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
+            <AlphaBanner className="absolute inset-x-0 bottom-0" />
         </div>
     );
 }

@@ -39,6 +39,11 @@ vi.mock("@/app/lib/mikeApi", () => ({
 // What Privacy & Data may do in the active workspace; everything unless a
 // test says otherwise.
 const dataActions = vi.hoisted(() => ({ canExport: true, canDelete: true }));
+let managedModelsMode = false;
+vi.mock("@/app/hooks/useConfiguredModels", () => ({
+    useManagedModels: () => managedModelsMode,
+}));
+
 vi.mock("@/app/hooks/useMemberDataActions", () => ({
     useMemberDataActions: () => dataActions,
 }));
@@ -90,6 +95,18 @@ describe("SettingsLayout", () => {
     it("shows the caller's own keys in Personal", () => {
         renderOverview();
         expect(sectionNames("Workspace")).toEqual(WORKSPACE_SECTIONS);
+    });
+
+    it("hides API Keys when NORA manages the models", () => {
+        managedModelsMode = true;
+        try {
+            renderOverview();
+            expect(sectionNames("Workspace")).toEqual(
+                WORKSPACE_SECTIONS.filter((section) => section !== "API Keys"),
+            );
+        } finally {
+            managedModelsMode = false;
+        }
     });
 
     it("shows the organization's Features and Model Preferences to its owners and admins, but not its keys", () => {

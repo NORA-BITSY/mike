@@ -86,6 +86,19 @@ describe("version text extraction", () => {
     const fake = scriptedDb([{ table: "document_versions", data: { ...version, content_sha256: "different" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }]);
     await expect(handleDocumentExtractText(fake.db, job)).rejects.toThrow("source_changed"); expect(mocks.docx).not.toHaveBeenCalled(); fake.done();
   });
+  it("indexes a scanned PDF's OCR copy while checking the hash of the file as uploaded", async () => {
+    const original = new TextEncoder().encode("%PDF original scan").buffer;
+    const searchable = new TextEncoder().encode("%PDF with text layer").buffer;
+    mocks.download.mockImplementation(async (key: string) => (key === "copy.pdf" ? searchable : original));
+    mocks.pdf.mockResolvedValue({ text: "ORDER FOR TEMPORARY PHYSICAL CUSTODY", textlessPageCount: 0 });
+    const pdfVersion = { ...version, file_type: "pdf", storage_path: "source.pdf", pdf_storage_path: "copy.pdf",
+      content_sha256: createHash("sha256").update(Buffer.from(original)).digest("hex") };
+    const fake = scriptedDb([{ table: "document_versions", data: pdfVersion }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { rpc: "publish_document_text", data: true }]);
+    await handleDocumentExtractText(fake.db, job);
+    expect(Buffer.from(mocks.pdf.mock.calls[0][0] as ArrayBuffer).toString()).toBe("%PDF with text layer");
+    expect(fake.calls[2].args).toMatchObject({ p_sha256: pdfVersion.content_sha256, p_textless_pages: 0 });
+    fake.done();
+  });
   it("preserves successful empty extraction and OCR coverage", async () => {
     mocks.pdf.mockResolvedValue({ text: "", textlessPageCount: 4 });
     const fake = scriptedDb([{ table: "document_versions", data: { ...version, file_type: "pdf" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { rpc: "publish_document_text", data: true }]);

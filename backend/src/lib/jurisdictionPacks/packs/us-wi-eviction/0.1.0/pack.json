@@ -1,0 +1,312 @@
+{
+  "id": "us-wi-eviction",
+  "version": "0.1.0",
+  "status": "draft",
+  "jurisdiction": {
+    "country": "US",
+    "state": "WI",
+    "caseType": "housing_eviction",
+    "chapter": "Wis. Stat. ch. 799 (small claims) and ch. 704 (landlord and tenant)"
+  },
+  "lawCheckedOn": "2026-12-11",
+  "verificationLevels": {
+    "verified": "Read in full on the official site (wicourts.gov or docs.legis.wisconsin.gov) on the date given.",
+    "partial": "Matched against the official site through a search index: form number, title and revision, or a statute excerpt. The full official text was not opened.",
+    "unverified": "Not yet checked against an official source. Every entry in this skeleton is unverified."
+  },
+  "settings": {
+    "clockWarningDays": 7,
+    "unconfirmedAfterDays": 14,
+    "pendingAfterDays": 14
+  },
+  "decisions": {
+    "manifest": "manifest.jdm.json",
+    "flags": "flags.jdm.json"
+  },
+  "stages": [
+    "notice",
+    "filing",
+    "return_date",
+    "judgment",
+    "any"
+  ],
+  "scopes": {
+    "case": null
+  },
+  "facts": [
+    {
+      "id": "terminationNoticeGiven",
+      "type": "boolean",
+      "title": "A written notice ending the tenancy was given",
+      "stage": "notice"
+    },
+    {
+      "id": "summonsIssuedOn",
+      "type": "date",
+      "title": "Date the eviction summons was issued",
+      "stage": "filing"
+    },
+    {
+      "id": "returnDate",
+      "type": "date",
+      "title": "Return date named in the summons",
+      "stage": "return_date"
+    },
+    {
+      "id": "returnDateHeld",
+      "type": "boolean",
+      "title": "The return-date hearing has taken place",
+      "stage": "return_date"
+    },
+    {
+      "id": "judgmentEntered",
+      "type": "boolean",
+      "title": "The court has entered a judgment",
+      "stage": "judgment"
+    }
+  ],
+  "collections": {},
+  "flagTypes": [
+    {
+      "id": "missing",
+      "title": "Missing",
+      "implemented": true,
+      "description": "A required document is absent, or a conditional one whose condition is met. Also: a suspension of visitation with no order named or no written notice recorded, and an out-of-home case with no permanency goal on record."
+    },
+    {
+      "id": "unfinished",
+      "title": "Unfinished",
+      "implemented": true,
+      "description": "A classified document has not been confirmed by another side within the pack's confirmation window, or a requirement shows a later stage done while an earlier one is open. Also: visits missed in the visit window for a reason that is not the parent's."
+    },
+    {
+      "id": "pending",
+      "title": "Pending",
+      "implemented": true,
+      "description": "A request, or a proposed order, requirement or stage claim, has had no response from another side for longer than the pack's pending window. Also: a barrier with no assistance offered, accepted assistance not provided, and a communication that asked for a reply."
+    },
+    {
+      "id": "clock",
+      "title": "Clock",
+      "implemented": true,
+      "description": "A statutory, order-based or requirement deadline is within the warning window or has passed and is not satisfied."
+    },
+    {
+      "id": "unverified_authority",
+      "title": "Unverified authority",
+      "implemented": true,
+      "description": "A pack entry applied to this case has not been checked against official text."
+    },
+    {
+      "id": "contradictory",
+      "title": "Contradictory",
+      "implemented": true,
+      "description": "Sides state different values for the same fact or document type, or a stage claim or requirement term is disputed."
+    },
+    {
+      "id": "unclear",
+      "title": "Unclear",
+      "implemented": true,
+      "description": "A live requirement has no measurable standard, due date or verifier, or its clause changed in a later order."
+    }
+  ],
+  "documents": [
+    {
+      "id": "termination_notice",
+      "stage": "notice",
+      "title": "Notice ending the tenancy (for example a notice to pay rent or vacate)",
+      "level": "conditional",
+      "condition": "A written notice ending the tenancy was given",
+      "responsibleRole": "any",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 704.17",
+          "verification": {
+            "status": "unverified",
+            "method": "search-index-excerpt-only",
+            "checkedOn": "2026-12-11",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/704/17"
+            ],
+            "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "search-index-excerpt-only",
+        "checkedOn": "2026-12-11",
+        "sources": [],
+        "note": "Skeleton entry: listed because an eviction file usually holds this document, not because a rule was read that requires it. Needs attorney or court-rule verification before this pack is used for anyone's case."
+      },
+      "recognize": {
+        "titles": [
+          "notice (to|of) (terminat|vacate|pay rent)",
+          "(5|five|14|fourteen|28|thirty|30)[- ]day notice"
+        ]
+      }
+    },
+    {
+      "id": "summons_and_complaint",
+      "stage": "filing",
+      "title": "Eviction summons and complaint",
+      "level": "required",
+      "condition": null,
+      "responsibleRole": "any",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. § 799.05",
+          "verification": {
+            "status": "unverified",
+            "method": "search-index-excerpt-only",
+            "checkedOn": "2026-12-11",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/799/05/3/b"
+            ],
+            "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+          }
+        },
+        {
+          "cite": "Wis. Stat. § 799.41",
+          "verification": {
+            "status": "unverified",
+            "method": "search-index-excerpt-only",
+            "checkedOn": "2026-12-11",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/799/41"
+            ],
+            "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "search-index-excerpt-only",
+        "checkedOn": "2026-12-11",
+        "sources": [],
+        "note": "Skeleton entry: listed because an eviction file usually holds this document, not because a rule was read that requires it. Needs attorney or court-rule verification before this pack is used for anyone's case."
+      },
+      "recognize": {
+        "titles": [
+          "eviction summons",
+          "summons.*eviction",
+          "complaint.*eviction"
+        ]
+      }
+    },
+    {
+      "id": "proof_of_service",
+      "stage": "filing",
+      "title": "Proof of service of the summons and complaint",
+      "level": "required",
+      "condition": null,
+      "responsibleRole": "any",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. ch. 799",
+          "verification": {
+            "status": "unverified",
+            "method": "search-index-excerpt-only",
+            "checkedOn": "2026-12-11",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/799"
+            ],
+            "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "search-index-excerpt-only",
+        "checkedOn": "2026-12-11",
+        "sources": [],
+        "note": "Skeleton entry: listed because an eviction file usually holds this document, not because a rule was read that requires it. Needs attorney or court-rule verification before this pack is used for anyone's case."
+      },
+      "recognize": {
+        "titles": [
+          "affidavit of service",
+          "proof of service",
+          "certificate of service"
+        ]
+      }
+    },
+    {
+      "id": "judgment",
+      "stage": "judgment",
+      "title": "Judgment",
+      "level": "conditional",
+      "condition": "The court has entered a judgment",
+      "responsibleRole": "any",
+      "forms": [],
+      "authorities": [
+        {
+          "cite": "Wis. Stat. ch. 799",
+          "verification": {
+            "status": "unverified",
+            "method": "search-index-excerpt-only",
+            "checkedOn": "2026-12-11",
+            "sources": [
+              "https://docs.legis.wisconsin.gov/statutes/statutes/799"
+            ],
+            "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+          }
+        }
+      ],
+      "requirement": {
+        "status": "unverified",
+        "method": "search-index-excerpt-only",
+        "checkedOn": "2026-12-11",
+        "sources": [],
+        "note": "Skeleton entry: listed because an eviction file usually holds this document, not because a rule was read that requires it. Needs attorney or court-rule verification before this pack is used for anyone's case."
+      },
+      "recognize": {
+        "titles": [
+          "judgment.*eviction",
+          "eviction.*judgment",
+          "judgment for (restitution|possession)"
+        ]
+      }
+    }
+  ],
+  "recognizeNote": "Heading patterns written for this skeleton from common document names, not from filed Wisconsin eviction papers. No form numbers are listed because none was checked.",
+  "clocks": [
+    {
+      "id": "return_date",
+      "title": "Return date named in the summons",
+      "responsibleRole": "any",
+      "appliesWhen": [
+        "returnDate"
+      ],
+      "satisfiedBy": {
+        "fact": "returnDateHeld"
+      },
+      "due": {
+        "combine": "earliest",
+        "candidates": [
+          {
+            "anchor": "returnDate",
+            "add": {
+              "days": 0
+            }
+          }
+        ]
+      },
+      "note": "Shows the date the summons itself names. The pack does not compute or check the return date.",
+      "authority": {
+        "cite": "Wis. Stat. § 799.05(3)(b)",
+        "verification": {
+          "status": "unverified",
+          "method": "search-index-excerpt-only",
+          "checkedOn": "2026-12-11",
+          "sources": [
+            "https://docs.legis.wisconsin.gov/statutes/statutes/799/05/3/b"
+          ],
+          "note": "Seen only as a search-index excerpt of docs.legis.wisconsin.gov on 2026-12-11; the official text was not opened (the host is blocked in the build environment) and the current version in force was not confirmed. Needs attorney or court-rule verification before this pack is used for anyone's case."
+        }
+      }
+    }
+  ]
+}

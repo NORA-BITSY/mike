@@ -28,6 +28,8 @@ export type {
 
 import type { Db } from "../../lib/supabase";
 import { ollamaAuthHeaders as authHeaders } from "../../lib/llm/providers";
+import { managedModelSummaries, managedModelsEnabled } from "../../lib/llm/managed";
+export { managedModelsEnabled };
 import { isSupportedOpenCodeGoModel } from "../../lib/llm/models";
 import { configuredEndpointSummaries } from "../../lib/llm/registry";
 import { getEffectiveApiKeys, getUserApiKeys } from "../../lib/providerCredentials/index";
@@ -108,7 +110,23 @@ export async function listConfiguredModels(
     userId: string,
 ): Promise<ConfiguredCatalogModel[]> {
     const apiKeys = await getUserApiKeys(userId, db);
-    return configuredEndpointSummaries(apiKeys).flatMap((model) =>
+    // NORA managed models first: with them on, they are the whole catalog
+    // a person chooses from (vendor models are hidden with the keys).
+    const managed = managedModelSummaries().flatMap((model) =>
+        model.available
+            ? [
+                  {
+                      id: model.id,
+                      label: model.label,
+                      group: "NORA",
+                      location: "cloud" as const,
+                      source: "Configured" as const,
+                      description: model.description,
+                  },
+              ]
+            : [],
+    );
+    return [...managed, ...configuredEndpointSummaries(apiKeys).flatMap((model) =>
         model.available
             ? [
                   {
@@ -120,7 +138,7 @@ export async function listConfiguredModels(
                   },
               ]
             : [],
-    );
+    )];
 }
 
 /**

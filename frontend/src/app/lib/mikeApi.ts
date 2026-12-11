@@ -1190,7 +1190,10 @@ export interface OllamaModelOption {
 export interface ConfiguredModelOption {
     id: string;
     label: string;
-    group: "Configured";
+    /** "NORA" for NORA's managed models, "Configured" for declared endpoints. */
+    group: "Configured" | "NORA";
+    /** NORA managed models only: what the model is for. */
+    description?: string;
     location: "cloud" | "local";
     source: "Configured";
 }
@@ -1214,10 +1217,22 @@ export async function getOllamaModels(): Promise<OllamaModelOption[]> {
 }
 
 export async function getConfiguredModels(): Promise<ConfiguredModelOption[]> {
-    const { models } = await apiRequest<{ models: ConfiguredModelOption[] }>(
-        "settings.keys", "/models/configured",
-    );
-    return models;
+    return (await getConfiguredCatalog()).models;
+}
+
+/**
+ * The deployment's models, and whether NORA manages them (`managed`): then
+ * people choose only among NORA's models and never enter provider keys.
+ */
+export async function getConfiguredCatalog(): Promise<{
+    models: ConfiguredModelOption[];
+    managed: boolean;
+}> {
+    const { models, managed } = await apiRequest<{
+        models: ConfiguredModelOption[];
+        managed?: boolean;
+    }>("settings.keys", "/models/configured");
+    return { models, managed: managed === true };
 }
 
 /**
@@ -4728,4 +4743,1763 @@ export async function deletePlaybook(playbookId: string): Promise<void> {
     return apiRequest("playbooks.save", `/playbooks/${encodeURIComponent(playbookId)}`, {
         method: "DELETE",
     });
+}
+
+// ---------------------------------------------------------------------------
+// Cases (docs/cases.md): a record shared by opposing sides. The server
+// decides what each side may see; these calls only carry the caller's ask.
+// ---------------------------------------------------------------------------
+
+export type CaseSideKind = "parent" | "agency" | "child" | "court";
+export type CaseRole =
+    | "party"
+    | "counsel"
+    | "staff"
+    | "supervisor"
+    | "advocate"
+    | "judicial_officer"
+    | "clerk";
+
+/** What kind of matter a case is (docs/nora-case-types.md). Older cases are "chips". */
+export type CaseType =
+    | "chips"
+    | "family"
+    | "housing_eviction"
+    | "school_accommodations"
+    | "public_benefits"
+    | "general_civil";
+
+/** Groups of track statements; "communications" is generic, the rest belong to a case type. */
+export type CaseTrackGroup = "communications" | "visitation" | "permanency" | "barriers" | "assistance";
+
+/** The caller's seat on one case: the case, their side, their role. */
+export interface CaseMembership {
+    case_id: string;
+    title: string;
+    jurisdiction: string;
+    case_number: string | null;
+    status: "active" | "closed";
+    created_at: string;
+    updated_at: string;
+    member_id: string;
+    side_id: string;
+    side_kind: CaseSideKind;
+    side_label: string;
+    role: CaseRole;
+    is_admin: boolean;
+    /** Absent only from a backend older than case types; read it as "chips". */
+    case_type?: CaseType;
+}
+
+export interface CaseSide {
+    id: string;
+    kind: CaseSideKind;
+    label: string;
+    created_at: string;
+}
+
+export interface CaseMember {
+    id: string;
+    side_id: string;
+    user_id: string;
+    role: CaseRole;
+    is_admin: boolean;
+    created_at: string;
+}
+
+export interface CaseInvitation {
+    id: string;
+    case_id: string;
+    side_id: string;
+    email: string;
+    role: CaseRole;
+    is_admin: boolean;
+    invited_by: string | null;
+    status: "pending" | "accepted" | "declined" | "cancelled";
+    expires_at: string;
+    created_at: string;
+}
+
+export interface CaseDetail {
+    case: CaseMembership;
+    sides: CaseSide[];
+    members: CaseMember[];
+    /** Pending invitations to the caller's side, and those the caller sent. */
+    invitations: CaseInvitation[];
+}
+
+export interface MyCaseInvitation {
+    id: string;
+    case_id: string;
+    case_title: string;
+    side_label: string;
+    side_kind: CaseSideKind;
+    role: CaseRole;
+    expires_at: string;
+}
+
+export interface CreateCaseInput {
+    title: string;
+    jurisdiction?: string;
+    case_number?: string | null;
+    case_type?: CaseType;
+    side_kind: CaseSideKind;
+    side_label: string;
+    role: CaseRole;
+}
+
+/**
+ * Invite to the caller's own side (neither `side_id` nor `new_side`), to a
+ * side nobody is on yet (`side_id`), or to a new side (`new_side`).
+ */
+export interface InviteToCaseInput {
+    email: string;
+    role: CaseRole;
+    is_admin?: boolean;
+    side_id?: string;
+    new_side?: { kind: CaseSideKind; label: string };
+}
+
+function casePath(caseId: string, rest = ""): string {
+    return `/cases/${encodeURIComponent(caseId)}${rest}`;
+}
+
+export async function listCases(): Promise<CaseMembership[]> {
+    return apiRequest<CaseMembership[]>("cases.list", "/cases");
+}
+
+export async function createCase(input: CreateCaseInput): Promise<CaseMembership> {
+    return apiRequest<CaseMembership>("cases.create", "/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function getCaseDetail(caseId: string): Promise<CaseDetail> {
+    return apiRequest<CaseDetail>("cases.get", casePath(caseId));
+}
+
+export async function inviteToCase(
+    caseId: string,
+    input: InviteToCaseInput,
+): Promise<{ id: string }> {
+    return apiRequest<{ id: string }>("cases.invite", casePath(caseId, "/invitations"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function cancelCaseInvitation(
+    caseId: string,
+    invitationId: string,
+): Promise<void> {
+    await apiRequest(
+        "cases.invite",
+        casePath(caseId, `/invitations/${encodeURIComponent(invitationId)}`),
+        { method: "DELETE" },
+    );
+}
+
+export async function listMyCaseInvitations(): Promise<MyCaseInvitation[]> {
+    return apiRequest<MyCaseInvitation[]>("cases.invitations", "/cases/invitations");
+}
+
+export async function acceptCaseInvitation(
+    invitationId: string,
+): Promise<CaseMembership> {
+    return apiRequest<CaseMembership>(
+        "cases.invitations",
+        `/cases/invitations/${encodeURIComponent(invitationId)}/accept`,
+        { method: "POST" },
+    );
+}
+
+export async function declineCaseInvitation(invitationId: string): Promise<void> {
+    await apiRequest(
+        "cases.invitations",
+        `/cases/invitations/${encodeURIComponent(invitationId)}/decline`,
+        { method: "POST" },
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Case documents (docs/cases.md, "Documents"). What a side may see is decided
+// by the server; the client shows what it is sent.
+// ---------------------------------------------------------------------------
+
+export type CaseDocumentVisibility = "shared" | "side";
+
+export interface CaseDocument {
+    id: string;
+    case_id: string;
+    side_id: string;
+    document_id: string;
+    added_by: string | null;
+    visibility: CaseDocumentVisibility;
+    title: string;
+    filed_on: string | null;
+    source: "upload" | "dropbox" | "split";
+    source_ref: string | null;
+    content_sha256: string;
+    withdrawn_at: string | null;
+    withdrawn_by: string | null;
+    created_at: string;
+    version_id: string | null;
+    filename: string | null;
+    file_type: string | null;
+    size_bytes: number | null;
+    page_count: number | null;
+    textless_page_count: number | null;
+    has_searchable_copy: boolean;
+    /** Whether the case's number was found in the file; null until checked. */
+    case_number_check: CaseNumberCheck | null;
+}
+
+export interface CaseNumberCheck {
+    status: "matched" | "corrected" | "not_found";
+    /** What OCR read in place of the case number, for "corrected". */
+    found: string | null;
+    engine: "text_layer" | "paddleocr";
+    checked_at: string;
+}
+
+export interface CaseImportStatus {
+    id: string;
+    file_id: string;
+    status: "pending" | "running" | "done" | "failed";
+    outcome: string | null;
+    error: string | null;
+    created_at: string;
+    finished_at: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Case orders, requirements and stages (docs/phase2-requirements.md)
+// ---------------------------------------------------------------------------
+
+export type CaseVisibility = "shared" | "side";
+export type CaseOrderKind =
+    | "temporary_custody"
+    | "dispositional"
+    | "permanency"
+    | "revision"
+    | "change_of_placement"
+    | "visitation"
+    | "other";
+export type CaseRequirementBasis = "order" | "case_plan" | "statute" | "agreement" | "other";
+export type CaseRequirementCategory =
+    | "condition_for_return"
+    | "service"
+    | "visitation"
+    | "testing"
+    | "assessment"
+    | "communication"
+    | "court_action"
+    | "other";
+export type CaseStage = "required" | "communicated" | "enabled" | "attempted" | "completed" | "verified";
+export type CaseClaimStage = Exclude<CaseStage, "required">;
+export type CaseClaimValue = "met" | "partly_met" | "not_met" | "not_applicable";
+export type CaseStanding =
+    | "draft"
+    | "proposed"
+    | "agreed"
+    | "entered"
+    | "contested"
+    | "withdrawn"
+    | "superseded";
+export type CaseStageState =
+    | "open"
+    | "claimed"
+    | "confirmed"
+    | "verified"
+    | "partly_met"
+    | "not_met"
+    | "not_applicable"
+    | "disputed";
+export type CaseRequirementStatus = "live" | "pending_order" | "removed_by_order" | "withdrawn";
+
+export interface CaseEntryResponse {
+    id: string;
+    entry_id: string;
+    side_id: string;
+    author_user_id: string | null;
+    response: "confirm" | "dispute" | "comment";
+    body: { text?: string };
+    created_at: string;
+}
+
+/** One statement on the record, with what the other sides said about it. */
+export interface CaseRecordStatement {
+    entry_id: string;
+    side_id: string;
+    author_user_id: string | null;
+    visibility: CaseVisibility;
+    created_at: string;
+    withdrawn_at: string | null;
+    standing: CaseStanding;
+    stances: Record<string, "confirm" | "dispute">;
+    responses: CaseEntryResponse[];
+}
+
+export interface CaseOrderClause {
+    id: string;
+    clause_key: string;
+    position: number;
+    text: string;
+    change: "added" | "changed" | "unchanged" | "removed";
+    prior_clause_id: string | null;
+}
+
+export interface CaseOrderVersion extends CaseRecordStatement {
+    id: string;
+    version_no: number;
+    prior_version_id: string | null;
+    signed_on: string | null;
+    effective_on: string | null;
+    case_document_id: string | null;
+    clauses: CaseOrderClause[];
+}
+
+export interface CaseOrder {
+    id: string;
+    order_kind: CaseOrderKind;
+    title: string;
+    created_at: string;
+    operative_version_id: string | null;
+    versions: CaseOrderVersion[];
+}
+
+export interface CaseRequirementTerms {
+    action: string;
+    obligor_kind: CaseSideKind;
+    obligor_side_id?: string;
+    standard?: string;
+    verifier_side_kind?: CaseSideKind;
+    due?:
+        | { kind: "date"; on: string }
+        | { kind: "relative"; days: number; after: string }
+        | { kind: "ongoing" };
+    recurrence?: string;
+    clause_quote?: string;
+    notes?: string;
+    authority_ref?: string;
+    control?: CaseRequirementControl;
+    implementation_owner?: string;
+    funding?: string;
+    completion_proof?: string;
+}
+
+export const CASE_REQUIREMENT_CONTROLS = ["obligor", "other_side", "shared", "third_party", "unknown"] as const;
+export type CaseRequirementControl = (typeof CASE_REQUIREMENT_CONTROLS)[number];
+
+export interface CaseRequirementDetailGap {
+    code:
+        | "authority_not_recorded"
+        | "benchmark_missing"
+        | "control_not_recorded"
+        | "implementation_owner_missing"
+        | "completion_proof_not_defined"
+        | "completion_claimed_without_evidence";
+    field: string;
+    message: string;
+}
+
+export interface CaseStageCell {
+    stage: CaseStage;
+    state: CaseStageState;
+    entry_ids: string[];
+    draft_entry_ids: string[];
+}
+
+export interface CaseStageClaim extends CaseRecordStatement {
+    id: string;
+    stage: CaseClaimStage;
+    claim: CaseClaimValue;
+    occurrence: string;
+    as_of: string | null;
+    detail: string | null;
+    evidence: Array<{ case_document_id: string; page?: number; note?: string }>;
+    supersedes_id: string | null;
+}
+
+export interface CaseRequirement {
+    id: string;
+    clause_id: string | null;
+    order_id: string | null;
+    basis: CaseRequirementBasis;
+    category: CaseRequirementCategory;
+    created_at: string;
+    status: CaseRequirementStatus;
+    clause_changed: boolean;
+    terms: CaseRecordStatement & { body: CaseRequirementTerms };
+    prior_terms_entry_ids: string[];
+    stages: CaseStageCell[];
+    reached: CaseStage | null;
+    gaps: CaseStage[];
+    occurrences: Array<{
+        occurrence: string;
+        stages: CaseStageCell[];
+        reached: CaseStage | null;
+        gaps: CaseStage[];
+    }>;
+    claims: CaseStageClaim[];
+    detail_gaps: CaseRequirementDetailGap[];
+}
+
+export interface CaseBoard {
+    case: CaseMembership;
+    sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+    orders: CaseOrder[];
+    requirements: CaseRequirement[];
+}
+
+export interface RecordCaseOrderInput {
+    visibility: CaseVisibility;
+    order_kind: CaseOrderKind;
+    title: string;
+    signed_on?: string | null;
+    effective_on?: string | null;
+    case_document_id?: string | null;
+    clauses: Array<{ clause_key: string; text: string }>;
+}
+
+export interface ReviseCaseOrderInput {
+    visibility: CaseVisibility;
+    prior_version_id: string;
+    signed_on?: string | null;
+    effective_on?: string | null;
+    case_document_id?: string | null;
+    clauses: Array<{ clause_key: string; text: string; prior_clause_key?: string }>;
+}
+
+export interface RecordCaseRequirementInput {
+    visibility: CaseVisibility;
+    basis: CaseRequirementBasis;
+    category: CaseRequirementCategory;
+    clause_id?: string | null;
+    terms: CaseRequirementTerms;
+}
+
+export interface AddCaseStageClaimInput {
+    visibility: CaseVisibility;
+    stage: CaseClaimStage;
+    claim: CaseClaimValue;
+    as_of?: string | null;
+    detail?: string | null;
+    occurrence?: string | null;
+    evidence?: Array<{ case_document_id: string; page?: number; note?: string }>;
+    supersedes_id?: string | null;
+}
+
+function postJson<T>(operation: string, path: string, body: unknown): Promise<T> {
+    return apiRequest<T>(operation, path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+}
+
+export async function getCaseBoard(caseId: string): Promise<CaseBoard> {
+    return apiRequest<CaseBoard>("cases.board", casePath(caseId, "/board"));
+}
+
+export async function recordCaseOrder(
+    caseId: string,
+    input: RecordCaseOrderInput,
+): Promise<{ order_id: string; version_id: string; entry_id: string }> {
+    return postJson("cases.orders", casePath(caseId, "/orders"), input);
+}
+
+export async function reviseCaseOrder(
+    caseId: string,
+    orderId: string,
+    input: ReviseCaseOrderInput,
+): Promise<{ version_id: string; entry_id: string }> {
+    return postJson(
+        "cases.orders",
+        casePath(caseId, `/orders/${encodeURIComponent(orderId)}/versions`),
+        input,
+    );
+}
+
+export async function recordCaseRequirement(
+    caseId: string,
+    input: RecordCaseRequirementInput,
+): Promise<{ requirement_id: string; entry_id: string }> {
+    return postJson("cases.requirements", casePath(caseId, "/requirements"), input);
+}
+
+export async function reviseCaseRequirementTerms(
+    caseId: string,
+    requirementId: string,
+    terms: CaseRequirementTerms,
+): Promise<{ entry_id: string }> {
+    return postJson(
+        "cases.requirements",
+        casePath(caseId, `/requirements/${encodeURIComponent(requirementId)}/terms`),
+        { terms },
+    );
+}
+
+export async function addCaseStageClaim(
+    caseId: string,
+    requirementId: string,
+    input: AddCaseStageClaimInput,
+): Promise<{ claim_id: string; entry_id: string }> {
+    return postJson(
+        "cases.requirements",
+        casePath(caseId, `/requirements/${encodeURIComponent(requirementId)}/claims`),
+        input,
+    );
+}
+
+/** Confirm, dispute or comment on another side's shared entry. */
+export async function respondToCaseEntry(
+    caseId: string,
+    entryId: string,
+    input: { response: "confirm" | "dispute" | "comment"; text?: string },
+): Promise<{ id: string }> {
+    return postJson(
+        "cases.entries",
+        casePath(caseId, `/entries/${encodeURIComponent(entryId)}/responses`),
+        input,
+    );
+}
+
+export async function listCaseDocuments(caseId: string): Promise<CaseDocument[]> {
+    const result = await apiRequest<{ documents: CaseDocument[] }>(
+        "cases.documents",
+        casePath(caseId, "/documents"),
+    );
+    return result.documents;
+}
+
+export async function fileCaseDocument(
+    caseId: string,
+    input: {
+        document_id: string;
+        visibility: CaseDocumentVisibility;
+        title?: string;
+        filed_on?: string | null;
+    },
+): Promise<{ id: string }> {
+    return apiRequest<{ id: string }>("cases.documents", casePath(caseId, "/documents"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export async function withdrawCaseDocument(caseId: string, caseDocumentId: string): Promise<void> {
+    await apiRequest(
+        "cases.documents",
+        casePath(caseId, `/documents/${encodeURIComponent(caseDocumentId)}/withdraw`),
+        { method: "POST" },
+    );
+}
+
+export async function getCaseDocumentFile(
+    caseId: string,
+    caseDocumentId: string,
+    rendition: "original" | "searchable" = "original",
+): Promise<{ blob: Blob; filename: string | null }> {
+    return apiBlobRequest(
+        "cases.documents",
+        casePath(
+            caseId,
+            `/documents/${encodeURIComponent(caseDocumentId)}/file${rendition === "searchable" ? "?rendition=searchable" : ""}`,
+        ),
+    );
+}
+
+export async function startCaseDropboxImport(
+    caseId: string,
+    input: { file_ids: string[]; visibility: CaseDocumentVisibility; filed_on?: string | null },
+): Promise<{ queued: number }> {
+    return apiRequest<{ queued: number }>(
+        "cases.documents",
+        casePath(caseId, "/documents/dropbox-import"),
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(input),
+        },
+    );
+}
+
+// Ingestion hygiene (docs/nora-ingest-hygiene.md): what a Dropbox import
+// would do, without doing it, and possible copies among the documents.
+
+export type DropboxDryRunVerdict =
+    | "new"
+    | "changed_since_import"
+    | "previously_imported"
+    | "already_filed"
+    | "same_bytes_filed"
+    | "repeat_in_selection"
+    | "unsupported_type"
+    | "too_large";
+
+export interface DropboxDryRunFile {
+    id: string;
+    name: string;
+    path: string;
+    size: number | null;
+    verdict: DropboxDryRunVerdict;
+    name_problems: string[];
+}
+
+export interface DropboxDryRun {
+    files: DropboxDryRunFile[];
+    totals: {
+        files: number;
+        bytes: number;
+        would_import: number;
+        would_import_bytes: number;
+        by_verdict: Record<DropboxDryRunVerdict, number>;
+        by_extension: Record<string, number>;
+        name_problems: number;
+    };
+    import_file_ids: string[];
+    over_batch_limit: boolean;
+    truncated: boolean;
+    batch_limit: number;
+}
+
+export async function dryRunCaseDropboxImport(
+    caseId: string,
+    input: { file_ids: string[] } | { folder: string; recursive?: boolean },
+): Promise<DropboxDryRun> {
+    return apiRequest<DropboxDryRun>("cases.documents", casePath(caseId, "/imports/dropbox/dry-run"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+}
+
+export type CaseDuplicateFinding =
+    | { kind: "same_bytes"; documents: [string, string] }
+    | { kind: "near_duplicate"; documents: [string, string]; similarity: number }
+    | {
+          kind: "contained";
+          part: string;
+          within: string;
+          pages: { from: number; to: number };
+          matchedPages: number;
+          partPages: number;
+          similarity: number;
+      };
+
+export interface CaseDuplicatesView {
+    findings: CaseDuplicateFinding[];
+    documents: number;
+    signed: number;
+    method: string;
+}
+
+export async function getCaseDuplicates(caseId: string): Promise<CaseDuplicatesView> {
+    return apiRequest<CaseDuplicatesView>("cases.documents", casePath(caseId, "/duplicates"));
+}
+
+export async function listCaseImports(caseId: string): Promise<CaseImportStatus[]> {
+    const result = await apiRequest<{ imports: CaseImportStatus[] }>(
+        "cases.documents",
+        casePath(caseId, "/imports"),
+    );
+    return result.imports;
+}
+
+// Phase 3: the manifest and flags of a case (docs/phase3-manifest-flags.md).
+// Everything here is derived on the server from the record; the client only
+// shows it and writes the four statements that feed it.
+
+export type CaseFactType = "boolean" | "date" | "dates" | "number" | "enum" | "text";
+export type CaseFlagSeverity = "high" | "medium" | "low";
+export type CaseFlagRole = "parent" | "agency" | "attorney" | "court" | "any";
+
+export interface CaseManifestStatement {
+    entry_id: string;
+    side_id: string;
+    visibility: CaseVisibility;
+    created_at: string;
+    stances: Record<string, "confirm" | "dispute">;
+}
+
+export interface CaseFactStatement extends CaseManifestStatement {
+    value: unknown;
+    detail: string | null;
+}
+
+export interface CaseResolvedFact {
+    key: string;
+    fact: string;
+    collection: string | null;
+    item_key: string | null;
+    value: unknown;
+    source: "stated" | "derived" | null;
+    statements: CaseFactStatement[];
+    drafts: CaseFactStatement[];
+    conflict: boolean;
+}
+
+export interface CaseFactDefinition {
+    id: string;
+    type: CaseFactType;
+    title: string;
+    stage?: string;
+    values?: string[];
+    derivedFrom?: string;
+}
+
+export interface CaseManifestFlag {
+    key: string;
+    type: string;
+    severity: CaseFlagSeverity;
+    ruleId: string;
+    target: { kind: string; id: string; instanceKey: string | null };
+    owner: CaseFlagRole;
+    title: string;
+    clearedBy: string;
+    evidence: Record<string, unknown>;
+    state: "open" | "not_applicable" | "resolved";
+    resolutionReason?: string;
+    resolution_entry_ids: string[];
+}
+
+export interface CaseManifestDocument {
+    documentTypeId: string;
+    instanceKey: string | null;
+    level: "required" | "conditional" | "optional";
+    title: string;
+    stage: string;
+    expectedForms: string[];
+    present: boolean;
+    confirmed: boolean;
+    ruleId: string;
+    case_document_ids: string[];
+}
+
+export interface CaseClassification extends CaseManifestStatement {
+    case_document_id: string;
+    document_type_id: string;
+    instance_key: string;
+    confirmed: boolean;
+}
+
+export interface CaseFlagResolution extends CaseManifestStatement {
+    flag_key: string;
+    state: "not_applicable" | "resolved";
+    reason: string;
+    applied: boolean;
+}
+
+export interface CaseRequestView extends CaseManifestStatement {
+    title: string;
+    sent_on: string;
+    to_side_id: string | null;
+    responded_on: string | null;
+    source: "request" | "order_version" | "requirement" | "stage_claim";
+}
+
+export interface CaseManifest {
+    case: CaseMembership;
+    pack: { id: string; version: string; status: string; title: string } | null;
+    as_of: string;
+    facts: Array<CaseFactDefinition & { resolved: CaseResolvedFact | null; derived_value: unknown }>;
+    collections: Array<{
+        name: string;
+        title: string;
+        fields: CaseFactDefinition[];
+        from_requirements: string | null;
+        items: Array<{ key: string; title: string | null; fields: Record<string, unknown> }>;
+    }>;
+    item_facts: CaseResolvedFact[];
+    document_types: Array<{
+        id: string;
+        title: string;
+        stage: string;
+        level: string;
+        forms: string[];
+        collection: string | null;
+    }>;
+    documents: CaseManifestDocument[];
+    classifications: CaseClassification[];
+    classification_drafts: CaseClassification[];
+    clocks: Array<{
+        clockId: string;
+        instanceKey: string | null;
+        title: string;
+        dueOn: string;
+        daysRemaining: number;
+        satisfied: boolean;
+    }>;
+    flags: CaseManifestFlag[];
+    resolutions: CaseFlagResolution[];
+    resolution_drafts: CaseFlagResolution[];
+    requests: CaseRequestView[];
+}
+
+export async function getCaseManifest(caseId: string, asOf?: string): Promise<CaseManifest> {
+    const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+    return apiRequest<CaseManifest>("cases.manifest", casePath(caseId, `/manifest${query}`));
+}
+
+export async function recordCaseFact(
+    caseId: string,
+    input: {
+        visibility: CaseVisibility;
+        fact: string;
+        value: unknown;
+        collection?: string;
+        item_key?: string;
+        detail?: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/facts"), input);
+}
+
+export async function classifyCaseDocument(
+    caseId: string,
+    caseDocumentId: string,
+    input: {
+        visibility: CaseVisibility;
+        document_type_id: string;
+        instance_key?: string;
+        detail?: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ document_type_row_id: string; entry_id: string }> {
+    return postJson(
+        "cases.manifest",
+        casePath(caseId, `/documents/${encodeURIComponent(caseDocumentId)}/type`),
+        input,
+    );
+}
+
+export async function resolveCaseFlag(
+    caseId: string,
+    input: {
+        visibility: CaseVisibility;
+        flag_key: string;
+        state: "not_applicable" | "resolved";
+        reason: string;
+        supersedes_id?: string | null;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/flag-resolutions"), input);
+}
+
+export async function recordCaseRequest(
+    caseId: string,
+    input: {
+        visibility: CaseVisibility;
+        title: string;
+        sent_on?: string;
+        to_side_id?: string;
+        detail?: string;
+        expected?: Array<{ label: string; category?: string; basis?: string }>;
+        supersedes_id?: string;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.manifest", casePath(caseId, "/requests"), input);
+}
+
+// Records requests: what a side asked for against what came back
+// (docs/nora-request-gaps.md). Computed on the server for the caller's own
+// side's requests; every report carries its inference limit.
+
+export type CaseReceiptCompleteness = "said_complete" | "said_partial" | "not_said";
+
+export interface CaseExpectedItem {
+    category: string;
+    label: string;
+    basis?: string;
+}
+
+export interface CaseReceivedItem {
+    category: string;
+    case_document_id?: string;
+    description?: string;
+}
+
+export interface CaseRequestReceipt {
+    entry_id: string;
+    side_id: string;
+    visibility: CaseVisibility;
+    received_on: string;
+    completeness: CaseReceiptCompleteness;
+    responder_statement: string | null;
+    items: CaseReceivedItem[];
+    stances: Record<string, "confirm" | "dispute">;
+    disputed: boolean;
+    draft: boolean;
+}
+
+export type CaseRequestGapStatus = "no_expected_items" | "nothing_recorded" | "gaps" | "all_expected_seen";
+
+export interface CaseRequestGap {
+    entry_id: string;
+    entry_ids: string[];
+    visibility: CaseVisibility;
+    title: string;
+    sent_on: string | null;
+    to_side_id: string | null;
+    expected: CaseExpectedItem[];
+    received_categories: string[];
+    missing: CaseExpectedItem[];
+    unlisted: string[];
+    receipts: CaseRequestReceipt[];
+    responder_said: CaseReceiptCompleteness | null;
+    status: CaseRequestGapStatus;
+}
+
+export interface CaseRequestGapReport {
+    side_id: string;
+    inference_limit: string;
+    requests: CaseRequestGap[];
+    counts: Record<CaseRequestGapStatus, number>;
+}
+
+export async function getCaseRequestGaps(caseId: string): Promise<CaseRequestGapReport> {
+    return apiRequest<CaseRequestGapReport>("cases.requestGaps", casePath(caseId, "/request-gaps"));
+}
+
+export async function recordCaseRequestReceipt(
+    caseId: string,
+    requestEntryId: string,
+    input: {
+        visibility: CaseVisibility;
+        received_on: string;
+        completeness?: CaseReceiptCompleteness;
+        responder_statement?: string;
+        items: CaseReceivedItem[];
+        supersedes_id?: string;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson(
+        "cases.requestGaps",
+        casePath(caseId, `/requests/${encodeURIComponent(requestEntryId)}/receipts`),
+        input,
+    );
+}
+
+// Phase 4: the tracks of a case (docs/phase4-tracks.md): visitation,
+// permanency, barriers, assistance and communications. Derived on the server
+// from track entries; the client shows them and writes the statements.
+
+export interface CaseTrackStatement extends CaseManifestStatement {
+    root_id: string;
+    evidence_count: number;
+    detail: string | null;
+}
+
+export interface CaseVisitStatement extends CaseTrackStatement {
+    status: "held" | "partly_held" | "cancelled" | "no_show";
+    cause: string | null;
+    minutes_scheduled: number | null;
+    minutes_held: number | null;
+    supervision: string | null;
+    requirement_id: string | null;
+}
+
+export interface CaseVisitTotals {
+    recorded: number;
+    held: number;
+    partly_held: number;
+    missed_parent: number;
+    missed_agency_side: number;
+    missed_other: number;
+    disputed: number;
+    minutes_held: number;
+}
+
+export interface CaseVisitationChange extends CaseTrackStatement {
+    change: "suspended" | "restricted" | "expanded" | "reinstated";
+    effective_on: string;
+    ends_on: string | null;
+    reason: string | null;
+    authority: string;
+    order_id: string | null;
+    notice_given_on: string | null;
+    disputed: boolean;
+}
+
+export interface CasePermanencyGoal extends CaseTrackStatement {
+    goal: string;
+    concurrent_goal: string | null;
+    set_on: string;
+    source: string;
+    order_id: string | null;
+}
+
+export interface CaseBarrier extends CaseTrackStatement {
+    category: string;
+    text: string;
+    raised_on: string;
+    status: "open" | "resolved";
+    requirement_ids: string[];
+    assistance_needed: string | null;
+    substantiation: "confirmed" | "evidenced" | "asserted" | "disputed";
+    assistance_ids: string[];
+    addressed: boolean;
+    days_open: number;
+}
+
+export interface CaseAssistanceOutcome extends CaseTrackStatement {
+    outcome: "accepted" | "declined" | "provided" | "not_provided" | "unusable";
+    on: string;
+    reason: string | null;
+}
+
+export interface CaseAssistance extends CaseTrackStatement {
+    category: string;
+    text: string;
+    offered_on: string;
+    to_side_id: string | null;
+    barrier_ids: string[];
+    requirement_ids: string[];
+    offer: "confirmed" | "disputed" | "unanswered";
+    outcomes: CaseAssistanceOutcome[];
+    outcome_drafts: CaseAssistanceOutcome[];
+    response: "accepted" | "declined" | null;
+    delivery: "provided" | "not_provided" | "unusable" | null;
+    accepted_on: string | null;
+    conflict: boolean;
+}
+
+export interface CaseCommunication extends CaseTrackStatement {
+    channel: string;
+    sent_on: string;
+    to_side_id: string | null;
+    subject: string;
+    text: string;
+    reply_requested: boolean;
+    reply_by: string | null;
+    in_reply_to: string | null;
+    requirement_ids: string[];
+    barrier_ids: string[];
+    replies: string[];
+    replied_on: string | null;
+    disputed: boolean;
+}
+
+export interface CaseTracksData {
+    as_of: string;
+    visitation: {
+        status: "active" | "suspended" | "restricted" | "not_recorded";
+        window_days: number;
+        visits: Array<{
+            visit_key: string;
+            on: string;
+            statements: CaseVisitStatement[];
+            chosen: CaseVisitStatement | null;
+            conflict: boolean;
+        }>;
+        visit_drafts: CaseVisitStatement[];
+        totals: CaseVisitTotals;
+        window: CaseVisitTotals;
+        changes: CaseVisitationChange[];
+        change_drafts: CaseVisitationChange[];
+        suspensions: Array<{
+            id: string;
+            entry_id: string;
+            started_on: string;
+            ended_on: string | null;
+            in_effect: boolean;
+            days: number;
+            reason: string | null;
+            authority: string;
+            order_id: string | null;
+            notice_given_on: string | null;
+        }>;
+        by_requirement: Array<{ requirement_id: string; action: string; totals: CaseVisitTotals }>;
+    };
+    permanency: {
+        current: CasePermanencyGoal | null;
+        history: CasePermanencyGoal[];
+        drafts: CasePermanencyGoal[];
+        conflict: boolean;
+        goal_changed_without_order: boolean;
+        out_of_home: boolean | null;
+        removed_on: string | null;
+        days_in_care_last_22_months: number | null;
+        months_in_care_last_22_months: number | null;
+        fifteen_of_22_on: string | null;
+        conditions_for_return: Array<{ requirement_id: string; action: string; reached: string | null; done: boolean }>;
+    };
+    barriers: CaseBarrier[];
+    barrier_drafts: CaseBarrier[];
+    assistance: CaseAssistance[];
+    assistance_drafts: CaseAssistance[];
+    communications: CaseCommunication[];
+    communication_drafts: CaseCommunication[];
+}
+
+export interface CaseTracks {
+    case: CaseMembership;
+    sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+    /** Track groups this case's type may record; absent from an older backend (all groups). */
+    track_groups?: CaseTrackGroup[];
+    pack: { id: string; version: string; status: string } | null;
+    as_of: string;
+    tracks: CaseTracksData;
+    flags: CaseManifestFlag[];
+    requirements: Array<{ id: string; action: string; category: string; visibility: CaseVisibility }>;
+    orders: Array<{ id: string; title: string; order_kind: string }>;
+}
+
+export type CaseTrackRoute =
+    | "visits"
+    | "visitation-changes"
+    | "permanency-goals"
+    | "barriers"
+    | "assistance"
+    | "assistance-outcomes"
+    | "communications";
+
+// Phase 5: loading a docket (docs/phase5-docket-loading.md). The server
+// splits, types and reads each filed PDF and proposes what it found as the
+// side's private statements; a person adopts each one to share it.
+
+export interface CaseDocketLoad {
+    id: string;
+    case_document_id: string;
+    status: "pending" | "running" | "done" | "failed";
+    outcome: string | null;
+    summary: Partial<
+        Record<
+            | "pages"
+            | "segments"
+            | "parts_filed"
+            | "types_proposed"
+            | "facts_proposed"
+            | "already_on_record"
+            | "unsigned_orders"
+            | "unclassified"
+            | "undecided_pairs"
+            | "model_decided",
+            number
+        >
+    > | null;
+    error: string | null;
+    created_at: string;
+    finished_at: string | null;
+}
+
+export interface CaseProposal {
+    entry_id: string;
+    kind: "case_fact" | "document_type";
+    text: string;
+    case_document_id: string;
+    document_title: string | null;
+    page: number | null;
+    quote: string | null;
+    fact: string | null;
+    collection: string | null;
+    item_key: string | null;
+    value: unknown;
+    document_type_id: string | null;
+    confidence: number | null;
+    method: string | null;
+    created_at: string;
+}
+
+export async function startCaseDocketLoad(
+    caseId: string,
+    input: { case_document_ids?: string[] } = {},
+): Promise<{ queued: number }> {
+    return postJson("cases.docket", casePath(caseId, "/docket/load"), input);
+}
+
+export async function listCaseDocketLoads(caseId: string): Promise<CaseDocketLoad[]> {
+    const result = await apiRequest<{ loads: CaseDocketLoad[] }>("cases.docket", casePath(caseId, "/docket/loads"));
+    return result.loads;
+}
+
+export interface CaseSearchResult {
+    case_document_id: string;
+    title: string;
+    filed_on: string | null;
+    /** 1-based page in the document as filed. */
+    page: number;
+    page_end: number;
+    /** Plain text; matched words are wrapped in << and >>. */
+    snippet: string;
+    matched: Array<"words" | "meaning">;
+    score: number;
+}
+
+export interface CaseSearchView {
+    query: string;
+    mode: "hybrid" | "keyword";
+    results: CaseSearchResult[];
+    coverage: { visible: number; indexed: number; embedded: number; no_text: number; failed: number };
+}
+
+export async function searchCaseDocuments(caseId: string, query: string, limit?: number): Promise<CaseSearchView> {
+    const params = new URLSearchParams({ q: query });
+    if (limit !== undefined) params.set("limit", String(limit));
+    return apiRequest<CaseSearchView>("cases.search", casePath(caseId, `/search?${params.toString()}`));
+}
+
+export async function listCaseProposals(caseId: string): Promise<CaseProposal[]> {
+    const result = await apiRequest<{ proposals: CaseProposal[] }>("cases.docket", casePath(caseId, "/proposals"));
+    return result.proposals;
+}
+
+export async function adoptCaseProposal(caseId: string, entryId: string): Promise<{ entry_id: string }> {
+    return postJson("cases.docket", casePath(caseId, `/proposals/${encodeURIComponent(entryId)}/adopt`), {});
+}
+
+export async function getCaseTracks(caseId: string, asOf?: string): Promise<CaseTracks> {
+    const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+    return apiRequest<CaseTracks>("cases.tracks", casePath(caseId, `/tracks${query}`));
+}
+
+export async function recordCaseTrackEntry(
+    caseId: string,
+    track: CaseTrackRoute,
+    input: Record<string, unknown> & { visibility: CaseVisibility; supersedes_id?: string | null },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.tracks", casePath(caseId, `/tracks/${encodeURIComponent(track)}`), input);
+}
+
+/** Withdraw one of your side's entries. It stays on the record, marked withdrawn. */
+export async function withdrawCaseEntry(caseId: string, entryId: string): Promise<void> {
+    await apiRequest(
+        "cases.entries",
+        casePath(caseId, `/entries/${encodeURIComponent(entryId)}/withdraw`),
+        { method: "POST" },
+    );
+}
+
+// Scores, reports and exports (phase 6). Mirrors backend
+// src/modules/cases/cases.scoring.ts and cases.report.ts.
+
+export type CaseScoreSubject = "agency" | "parent" | "record";
+export type CaseScoreMeasure =
+    | "requirements_settled"
+    | "requirements_enabled"
+    | "visits_not_missed"
+    | "barriers_addressed"
+    | "help_delivered"
+    | "replies_on_time"
+    | "documents_present";
+export type CaseRequirementBasisKind = "order" | "case_plan" | "statute" | "agreement" | "other";
+
+export interface CaseScoreBasis {
+    kind: "requirement" | "visit" | "barrier" | "assistance" | "communication" | "document";
+    id: string;
+    label: string;
+    outcome: "met" | "unmet" | "disputed" | "pending";
+    note: string | null;
+}
+
+export interface CaseScoreItem {
+    id: string;
+    title: string;
+    description: string;
+    measure: CaseScoreMeasure;
+    subject: CaseScoreSubject;
+    weight: number;
+    reference: {
+        source: string;
+        item: string;
+        verification: {
+            status: "verified" | "partial" | "unverified";
+            method: string;
+            checkedOn: string;
+            sources: string[];
+            note: string;
+        };
+    } | null;
+    met: number;
+    counted: number;
+    disputed: number;
+    pending: number;
+    score: number | null;
+    basis: CaseScoreBasis[];
+    by_basis: Partial<Record<CaseRequirementBasisKind, { met: number; counted: number }>> | null;
+}
+
+export interface CaseSubjectScore {
+    subject: CaseScoreSubject;
+    score: number | null;
+    items_scored: number;
+    items_total: number;
+}
+
+export interface CaseScoring {
+    as_of: string;
+    title: string;
+    disclaimer: string;
+    items: CaseScoreItem[];
+    subjects: CaseSubjectScore[];
+}
+
+export type CaseReportPack = { id: string; version: string; status: string } | null;
+
+export interface CaseScoresView {
+    case: { id: string; title: string };
+    pack: CaseReportPack;
+    as_of: string;
+    scoring: CaseScoring | null;
+}
+
+export type CaseReportStageState =
+    | "open"
+    | "claimed"
+    | "confirmed"
+    | "verified"
+    | "partly_met"
+    | "not_met"
+    | "not_applicable"
+    | "disputed";
+
+export interface CaseReportRequirement {
+    id: string;
+    action: string;
+    obligor_kind: CaseSideKind;
+    basis: string;
+    category: string;
+    status: string;
+    standing: string;
+    reached: string | null;
+    gaps: string[];
+    stages: Record<string, CaseReportStageState>;
+}
+
+export interface CaseReportFlag {
+    key: string;
+    type: string;
+    severity: CaseFlagSeverity;
+    ruleId: string;
+    owner: CaseFlagRole;
+    title: string;
+    clearedBy: string;
+    state: "open" | "not_applicable" | "resolved";
+    target: { kind: string; id: string; instanceKey: string | null };
+    resolution_reason: string | null;
+}
+
+export interface CaseReport {
+    format: "nora-case-report-v2";
+    as_of: string;
+    case: { id: string; title: string; case_number: string | null; jurisdiction: string; status: string };
+    pack: CaseReportPack;
+    sides: Array<{ id: string; label: string; kind: CaseSideKind }>;
+    orders: Array<{ id: string; title: string; order_kind: string; versions: number; operative_version_id: string | null }>;
+    requirements: CaseReportRequirement[];
+    documents: Array<{
+        document_type_id: string;
+        instance_key: string | null;
+        title: string;
+        level: string;
+        present: boolean;
+        confirmed: boolean;
+    }>;
+    clocks: Array<{
+        clock_id: string;
+        instance_key: string | null;
+        title: string;
+        due_on: string;
+        days_remaining: number;
+        satisfied: boolean;
+    }>;
+    flags: CaseReportFlag[];
+    tracks: {
+        visitation: {
+            status: string;
+            totals: Record<string, number>;
+            suspensions: Array<{
+                id: string;
+                started_on: string;
+                ended_on: string | null;
+                days: number;
+                authority: string;
+                order_id: string | null;
+            }>;
+        };
+        permanency: {
+            current_goal: string | null;
+            concurrent_goal: string | null;
+            goals_recorded: number;
+            conflict: boolean;
+            goal_changed_without_order: boolean;
+            out_of_home: boolean | null;
+            removed_on: string | null;
+            months_in_care_last_22_months: number | null;
+            fifteen_of_22_on: string | null;
+        };
+        barriers: Array<{
+            id: string;
+            category: string;
+            text: string;
+            raised_on: string;
+            status: string;
+            substantiation: string;
+            addressed: boolean;
+        }>;
+        assistance: Array<{
+            id: string;
+            category: string;
+            text: string;
+            offered_on: string;
+            response: string | null;
+            delivery: string | null;
+            conflict: boolean;
+        }>;
+        communications: { total: number; awaiting_reply: number; replied: number };
+    };
+    scoring: CaseScoring | null;
+    timeline: CaseTimeline;
+    proof: CaseProofReport;
+    digest: { algorithm: "sha256"; value: string };
+    signature: { algorithm: "ed25519"; key_id: string; public_key: string; value: string } | null;
+}
+
+export interface CaseReportSignoff {
+    entry_id: string;
+    side_id: string;
+    side_label: string;
+    side_kind: CaseSideKind;
+    as_of: string;
+    report_digest: string;
+    statement: string | null;
+    signed_at: string;
+    matches: boolean;
+}
+
+export interface CaseReportView {
+    report: CaseReport;
+    signoffs: CaseReportSignoff[];
+    signed_side_ids: string[];
+    reader: { side_id: string; side_kind: CaseSideKind; can_sign: boolean };
+}
+
+// Phase D: timeline, supported / not yet proven, safety flags
+// (docs/nora-case-timeline-proof.md).
+
+export interface CaseCitation {
+    case_document_id: string;
+    title: string | null;
+    page: number | null;
+    note: string | null;
+    usable: boolean;
+}
+
+export interface CaseTimelineEvent {
+    key: string;
+    on: string;
+    source: "entry" | "document" | "order";
+    kind: string;
+    title: string;
+    side_id: string;
+    visibility: "shared" | "side";
+    standing: string | null;
+    date_from: string;
+    entry_id: string | null;
+    case_document_id: string | null;
+    order_id: string | null;
+    citations: CaseCitation[];
+}
+
+export interface CaseTimeline {
+    events: CaseTimelineEvent[];
+    undated: Array<{ entry_id: string; kind: string; title: string; side_id: string; visibility: "shared" | "side" }>;
+    limit: string;
+}
+
+export type CaseSafetyCategory =
+    | "threat_or_harassment"
+    | "no_contact_order"
+    | "self_incrimination"
+    | "unsupported_accusation"
+    | "accusation_wording"
+    | "legal_conclusion"
+    | "overclaim_from_absence"
+    | "money_and_child_contact"
+    | "confidential_detail";
+
+export interface CaseSafetyFlag {
+    category: CaseSafetyCategory;
+    severity: "critical" | "high" | "medium";
+    matched: string[];
+    note: string;
+}
+
+export type CaseProofReason =
+    | "no_document_cited"
+    | "no_page_cited"
+    | "cited_document_not_available"
+    | "page_beyond_document"
+    | "disputed";
+
+export interface CaseProofLine {
+    entry_id: string;
+    kind: string;
+    text: string;
+    side_id: string;
+    on: string | null;
+    standing: string;
+    status: "supported" | "not_yet_proven";
+    reasons: CaseProofReason[];
+    disputed_by: string[];
+    citations: CaseCitation[];
+    safety: CaseSafetyFlag[];
+}
+
+export interface CaseProofReport {
+    supported: CaseProofLine[];
+    not_yet_proven: CaseProofLine[];
+    safety_counts: Partial<Record<CaseSafetyCategory, number>>;
+    limits: { supported: string; not_yet_proven: string };
+}
+
+export async function getCaseTimeline(caseId: string): Promise<{ case: { id: string; title: string }; timeline: CaseTimeline }> {
+    return apiRequest("cases.reports", casePath(caseId, "/timeline"));
+}
+
+export async function checkCaseSafety(
+    caseId: string,
+    input: { text: string; cited?: boolean },
+): Promise<{ flags: CaseSafetyFlag[]; clear: boolean }> {
+    return postJson("cases.reports", casePath(caseId, "/safety-check"), input);
+}
+
+export type CaseExportFormat = "json" | "csv";
+
+const asOfQuery = (asOf?: string) => (asOf ? `?as_of=${encodeURIComponent(asOf)}` : "");
+
+export async function getCaseScores(caseId: string, asOf?: string): Promise<CaseScoresView> {
+    return apiRequest<CaseScoresView>("cases.reports", casePath(caseId, `/scores${asOfQuery(asOf)}`));
+}
+
+export async function getCaseReport(caseId: string, asOf?: string): Promise<CaseReportView> {
+    return apiRequest<CaseReportView>("cases.reports", casePath(caseId, `/report${asOfQuery(asOf)}`));
+}
+
+export async function signCaseReport(
+    caseId: string,
+    input: { as_of: string; report_digest: string; statement?: string },
+): Promise<{ entry_id: string }> {
+    return postJson("cases.reports", casePath(caseId, "/report/signoffs"), input);
+}
+
+export async function exportCaseRecord(
+    caseId: string,
+    input: { asOf: string; format: CaseExportFormat },
+): Promise<{ blob: Blob; filename: string | null }> {
+    const query = new URLSearchParams({ as_of: input.asOf, format: input.format });
+    return apiBlobRequest("cases.reports", casePath(caseId, `/export?${query.toString()}`));
+}
+
+// Dropbox connection (read-only), used to import files into a case.
+
+export interface DropboxStatus {
+    configured: boolean;
+    connected: boolean;
+    connectedAt: string | null;
+    redirectUri: string | null;
+}
+
+export interface DropboxEntry {
+    kind: "file" | "folder";
+    id: string;
+    name: string;
+    path: string;
+    size: number | null;
+    contentHash: string | null;
+    modifiedAt: string | null;
+}
+
+export async function getDropboxStatus(): Promise<DropboxStatus> {
+    return apiRequest<DropboxStatus>("dropbox", "/user/integrations/dropbox");
+}
+
+export async function startDropboxOAuth(): Promise<{ authorizationUrl: string }> {
+    return apiRequest<{ authorizationUrl: string }>(
+        "dropbox",
+        "/user/integrations/dropbox/oauth/start",
+        { method: "POST" },
+    );
+}
+
+export async function disconnectDropbox(): Promise<void> {
+    await apiRequest("dropbox", "/user/integrations/dropbox", { method: "DELETE" });
+}
+
+export async function listDropboxFolder(input: {
+    path?: string;
+    cursor?: string;
+}): Promise<{ entries: DropboxEntry[]; cursor: string; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    if (input.path) params.set("path", input.path);
+    if (input.cursor) params.set("cursor", input.cursor);
+    const query = params.toString();
+    return apiRequest(
+        "dropbox",
+        `/user/integrations/dropbox/folder${query ? `?${query}` : ""}`,
+    );
+}
+
+// Jurisdiction-pack editor (docs/jurisdiction-pack-editor.md). Drafts are
+// private to their author; the bundled packs never change from here.
+
+export type PackFile = "pack" | "manifest" | "flags";
+
+export interface JurisdictionPackSummary {
+    id: string;
+    version: string;
+    status: string;
+}
+
+export interface PackDraft {
+    id: string;
+    pack_id: string;
+    base_version: string;
+    version: string;
+    note: string;
+    discarded_at: string | null;
+    created_at: string;
+}
+
+export interface PackProblem {
+    check: string;
+    message: string;
+}
+
+export interface PackDraftEdit {
+    id: string;
+    file: PackFile;
+    op: "set" | "remove" | "revert";
+    path: string;
+    value: unknown;
+    reverts_id: string | null;
+    reason: string;
+    created_at: string;
+    state: "applied" | "rejected" | "reverted" | "revert";
+}
+
+export interface PackDraftView {
+    draft: PackDraft;
+    edits: PackDraftEdit[];
+    rejected: Array<{ edit_id: string; message: string }>;
+    files: Record<PackFile, unknown>;
+    problems: PackProblem[];
+    base_problems: number;
+}
+
+export interface PackFlagSummary {
+    key: string;
+    type: string;
+    severity: string;
+    title: string;
+    state: string;
+}
+
+export interface PackDiffPart<T> {
+    added: T[];
+    removed: T[];
+    changed: Array<{ before: T; after: T }>;
+    unchanged: number;
+}
+
+export interface PackDraftPreview {
+    case_id: string;
+    as_of: string;
+    diff: {
+        flags: PackDiffPart<PackFlagSummary>;
+        documents: PackDiffPart<{ documentTypeId: string; instanceKey: string | null; title: string; level: string }>;
+        clocks: PackDiffPart<{ clockId: string; instanceKey: string | null; title: string; dueOn: string; satisfied: boolean }>;
+    };
+}
+
+export interface PackDraftExport {
+    directory: string;
+    files: Array<{ name: string; content: string }>;
+    registry_note: string;
+}
+
+const packDraftPath = (draftId: string, suffix = "") =>
+    `/jurisdiction-packs/drafts/${encodeURIComponent(draftId)}${suffix}`;
+
+export async function listJurisdictionPacks(): Promise<JurisdictionPackSummary[]> {
+    const result = await apiRequest<{ packs: JurisdictionPackSummary[] }>("packs.list", "/jurisdiction-packs");
+    return result.packs;
+}
+
+export async function listPackDrafts(): Promise<PackDraft[]> {
+    const result = await apiRequest<{ drafts: PackDraft[] }>("packs.drafts", "/jurisdiction-packs/drafts");
+    return result.drafts;
+}
+
+export async function createPackDraft(input: {
+    pack_id: string;
+    base_version: string;
+    version: string;
+    note?: string;
+}): Promise<PackDraft> {
+    return postJson("packs.drafts", "/jurisdiction-packs/drafts", input);
+}
+
+export async function getPackDraft(draftId: string): Promise<PackDraftView> {
+    return apiRequest<PackDraftView>("packs.draft", packDraftPath(draftId));
+}
+
+export async function addPackDraftEdit(
+    draftId: string,
+    input: { file: PackFile; op: "set" | "remove"; path: string; value?: unknown; reason: string },
+): Promise<{ edit_id: string; problems: PackProblem[] }> {
+    return postJson("packs.draft", packDraftPath(draftId, "/edits"), input);
+}
+
+export async function revertPackDraftEdit(draftId: string, editId: string, reason?: string): Promise<{ edit_id: string }> {
+    return postJson("packs.draft", packDraftPath(draftId, `/edits/${encodeURIComponent(editId)}/revert`), { reason });
+}
+
+export async function discardPackDraft(draftId: string): Promise<{ discarded: true }> {
+    return postJson("packs.draft", packDraftPath(draftId, "/discard"), {});
+}
+
+export async function previewPackDraft(
+    draftId: string,
+    input: { case_id: string; as_of?: string },
+): Promise<PackDraftPreview> {
+    return postJson("packs.preview", packDraftPath(draftId, "/preview"), input);
+}
+
+export async function exportPackDraft(draftId: string): Promise<PackDraftExport> {
+    return apiRequest<PackDraftExport>("packs.export", packDraftPath(draftId, "/export"));
+}
+
+// ── In-app notices acknowledged once per user (NORA One alpha) ──────────────
+
+export type NoticeKey = "nora-alpha-v1";
+
+export interface NoticeAcknowledgement {
+    notice_key: NoticeKey;
+    acknowledged_at: string | null;
+}
+
+export async function getNoticeAcknowledgement(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return apiRequest<NoticeAcknowledgement>(
+        "notices.get",
+        `/notices/${encodeURIComponent(noticeKey)}`,
+    );
+}
+
+export async function acknowledgeNotice(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return postJson(
+        "notices.acknowledge",
+        `/notices/${encodeURIComponent(noticeKey)}/acknowledge`,
+        {},
+    );
 }

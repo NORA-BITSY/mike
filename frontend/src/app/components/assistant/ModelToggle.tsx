@@ -23,8 +23,10 @@ import {
   useWorkspace,
 } from "@/app/contexts/WorkspaceContext";
 import { useOllamaModels } from "@/app/hooks/useOllamaModels";
-import { useConfiguredModels } from "@/app/hooks/useConfiguredModels";
-import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
+import {
+  useConfiguredModels,
+  useManagedModels,
+} from "@/app/hooks/useConfiguredModels";
 
 export type { ReasoningLevel };
 
@@ -83,6 +85,7 @@ export function ModelToggle({
 }: Props) {
   const ollamaModels = useOllamaModels();
   const configuredModels = useConfiguredModels();
+  const managed = useManagedModels();
   const models = mergeConfiguredModelOptions(configuredModels, [
     ...MODELS,
     ...allRouterModelOptions(routerSelections),
@@ -93,6 +96,8 @@ export function ModelToggle({
     })),
   ]);
   const availableModels = models.filter((model) => {
+    // NORA-managed deployments offer only NORA's own functional models.
+    if (managed) return model.group === "NORA";
     if (model.source === "Configured") return true;
     if (model.group === "Local") return true;
     if (apiKeysLoading) return false; // nothing offered until known
@@ -123,8 +128,15 @@ export function ModelToggle({
   const { workspaceId } = useWorkspace();
   const inOrganization =
     workspaceId !== null && workspaceId !== PERSONAL_WORKSPACE;
-  const emptyReason = noModelsReason(apiKeys, routerSelections, inOrganization);
-  if (isManagedRoutingEnabled()) return null;
+  const emptyReason: NoModelsReason = managed
+    ? "managed-unavailable"
+    : noModelsReason(apiKeys, routerSelections, inOrganization);
+  // With managed models, a person who has never chosen one starts on the
+  // first (NORA's general drafting model) instead of an empty picker.
+  const firstManaged = managed ? availableModels[0]?.id : undefined;
+  useEffect(() => {
+    if (firstManaged && !selected && !apiKeysLoading) onChange(firstManaged);
+  }, [apiKeysLoading, firstManaged, onChange, selected]);
   return (
     <ModelToggleUI
       value={value}

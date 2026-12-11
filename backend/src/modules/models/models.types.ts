@@ -13,6 +13,8 @@ export type LocalModel = { id: string; label: string; group: string };
 export type ConfiguredCatalogModel = LocalModel & {
     location: "cloud" | "local";
     source: "Configured";
+    /** NORA managed models only: what the model is for. */
+    description?: string;
 };
 export type CatalogFailure =
     | { ok: false; kind: "missing_api_key"; code: string; detail: string }

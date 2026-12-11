@@ -91,6 +91,31 @@ export const ACTION_LABELS: Record<string, string> = {
   "export.account": "Account data exported",
   "export.tabular": "Review exported",
   "export.memory": "Memory exported",
+  "case.created": "Case opened",
+  "case.invite.created": "Case invitation created",
+  "case.invite.accepted": "Case invitation accepted",
+  "case.invite.declined": "Case invitation declined",
+  "case.invite.cancelled": "Case invitation cancelled",
+  "case.member.removed": "Case member removed",
+  "case.member.left": "Left case",
+  "case.entry.added": "Case entry added",
+  "case.entry.withdrawn": "Case entry withdrawn",
+  "case.entry.responded": "Responded to case entry",
+  "case.order.recorded": "Court order recorded",
+  "case.order.revised": "Court order revision recorded",
+  "case.requirement.recorded": "Case requirement recorded",
+  "case.requirement.revised": "Case requirement terms revised",
+  "case.stage.claimed": "Requirement stage claimed",
+  "case.fact.recorded": "Case fact stated",
+  "case.document.typed": "Case document type stated",
+  "case.flag.resolved": "Case flag resolved",
+  "case.request.recorded": "Case request recorded",
+  "case.track.recorded": "Case track statement recorded",
+  "case.docket.load_started": "Case docket load started",
+  "case.docket.loaded": "Case document loaded from docket",
+  "case.proposal.adopted": "Case proposal adopted",
+  "case.report.signed": "Case report signed",
+  "case.report.exported": "Case record exported",
 };
 
 export const SURFACE_LABELS: Record<string, string> = {
@@ -102,6 +127,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   workflows: "Workflows",
   account: "Account",
   organization: "Organization",
+  case: "Cases",
 };
 
 export function auditLabel(value: string): string {
@@ -179,6 +205,7 @@ export function auditSubject(event: AuditEvent) {
     type = "Review";
   else if (action.startsWith("playbook.run")) type = "Playbook run";
   else if (action.startsWith("playbook.")) type = "Playbook";
+  else if (action.startsWith("case.")) type = "Case";
   else if (action === "export.chats") type = "Chats";
   else if (action === "export.account") type = "Account";
   else if (action === "export.memory") type = "Memory";

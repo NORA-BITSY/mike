@@ -13,6 +13,7 @@ import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import { useContentAreaInsets } from "@/app/hooks/useContentAreaInsets";
 import { preloadSidebarIcons } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
+import { AlphaBanner } from "@/app/components/alpha/AlphaBanner";
 import { HeaderButtonUI, HeaderButtonsUI } from "@mike/ui";
 import { cn } from "@/app/lib/utils";
 
@@ -101,8 +102,8 @@ export default function MikeLayout({
             <ChatHistoryProvider>
                 <PageChromeContext.Provider value={pageChromeValue}>
                     <SidebarContext.Provider value={sidebarValue}>
-                        <div className="h-dvh flex flex-col bg-app-background">
-                            <div className="flex-1 flex min-w-0 overflow-visible">
+                        <div className="h-dvh flex flex-col bg-app-background print:h-auto print:bg-white">
+                            <div className="flex-1 flex min-w-0 overflow-visible print:block print:[&>:not([data-slot=content-area])]:hidden">
                                 <AppSidebar
                                     isOpen={isSidebarOpen}
                                     onToggle={handleSidebarToggle}
@@ -110,13 +111,13 @@ export default function MikeLayout({
                                 <div
                                     ref={contentAreaRef}
                                     data-slot="content-area"
-                                    className="flex-1 flex flex-col h-dvh md:overflow-hidden relative w-full"
+                                    className="flex-1 flex flex-col h-dvh md:overflow-hidden relative w-full print:h-auto print:overflow-visible"
                                 >
                                     {/* Mobile header */}
                                     <div
                                         data-slot="mobile-header"
                                         className={cn(
-                                            "z-30 flex items-center gap-3 overflow-visible px-4 md:hidden",
+                                            "z-30 flex items-center gap-3 overflow-visible px-4 md:hidden print:hidden",
                                             isChatPage
                                                 ? "pointer-events-none fixed inset-x-0 top-0 bg-transparent pb-2 pt-3"
                                                 : "relative shrink-0 pb-2 pt-3",
@@ -161,9 +162,10 @@ export default function MikeLayout({
                                             className="pointer-events-auto ml-auto flex min-w-0 flex-1 items-center justify-end [[data-slot=mobile-title]:not(:empty)~&]:flex-initial"
                                         />
                                     </div>
-                                    <main className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden">
+                                    <main className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden print:h-auto print:overflow-visible">
                                         {children}
                                     </main>
+                                    <AlphaBanner />
                                 </div>
                             </div>
                         </div>

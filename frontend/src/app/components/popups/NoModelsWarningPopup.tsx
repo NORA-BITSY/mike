@@ -10,7 +10,6 @@ import {
     type NoModelsReason,
 } from "@mike/client";
 import { WarningPopup } from "./WarningPopup";
-import { isManagedRoutingEnabled } from "@/app/lib/managedRouting";
 
 export function NoModelsWarningPopup({
     reason,
@@ -19,7 +18,6 @@ export function NoModelsWarningPopup({
     reason: NoModelsReason | null;
     onClose: () => void;
 }) {
-    if (isManagedRoutingEnabled()) return null;
     if (!reason) return null;
 
     return <VisibleNoModelsWarning reason={reason} onClose={onClose} />;
@@ -55,7 +53,10 @@ function VisibleNoModelsWarning({
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
             }
             primaryAction={
-                settingsHref
+                // NORA manages its models: there is no key for anyone to add.
+                reason === "managed-unavailable"
+                    ? undefined
+                    : settingsHref
                     ? {
                           label: "Open Organization Settings",
                           onClick: () => {

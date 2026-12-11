@@ -16,7 +16,7 @@ export async function handleDocumentExtractText(db: Db, job: DbJob): Promise<voi
   try {
     await withBackgroundExtraction({ waitMs: job.status === "running" ? 60_000 : undefined }, async (extract) => {
       const { data: version, error } = await db.from("document_versions")
-        .select("id,storage_path,file_type,filename,content_sha256,text_revision,size_bytes")
+        .select("id,storage_path,pdf_storage_path,file_type,filename,content_sha256,text_revision,size_bytes")
         .eq("id", versionId).eq("text_revision", revision).is("deleted_at", null).maybeSingle();
       if (error) throw error;
       if (!version?.storage_path) return; // superseded/deleted work is a successful no-op
@@ -36,9 +36,16 @@ export async function handleDocumentExtractText(db: Db, job: DbJob): Promise<voi
       if (!raw) throw new Error("document_text_source_unavailable");
       const hash = createHash("sha256").update(Buffer.from(raw)).digest("hex");
       if (version.content_sha256 && version.content_sha256 !== hash) throw new Error("document_text_source_changed");
+      // A scanned PDF that the upload worker ran OCR on carries a searchable
+      // copy as its rendition; index that copy's text. The hash above stays
+      // the hash of the uploaded bytes, which are still the file of record.
+      let textSource = raw;
+      if (fileType === "pdf" && version.pdf_storage_path && version.pdf_storage_path !== version.storage_path) {
+        textSource = (await downloadFile(version.pdf_storage_path)) ?? raw;
+      }
       let extracted: { text: string; textlessPageCount: number | null };
       try {
-        extracted = await extract("documentText", raw, { fileType });
+        extracted = await extract("documentText", textSource, { fileType });
       } catch (err) {
         // The source hash matched, so the parser saw the same bytes it will
         // see on every retry: an unreadable file fails once, not three times.
