@@ -16,8 +16,10 @@ vi.mock("@/app/hooks/useSelectedModel", () => ({
     useSelectedModel: () => ["claude-sonnet-4-6", vi.fn()],
     useSelectedReasoning: () => ["high", vi.fn()],
 }));
+const managedModelsMode: boolean = false;
 vi.mock("@/app/hooks/useConfiguredModels", () => ({
     useConfiguredModels: () => [],
+    useManagedModels: () => managedModelsMode,
 }));
 
 vi.mock("@/app/contexts/UserProfileContext", () => ({

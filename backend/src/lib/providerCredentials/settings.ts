@@ -16,15 +16,20 @@ import {
     normalizeProviderSettings,
     saveApiKeyFor,
     updateApiKeySettings,
+    ignoresSavedKey,
 } from "./store";
 import type { Db } from "../supabase";
 import { AppError } from "../appError";
+export const MANAGED_MODELS_DETAIL =
+    "NORA provides its models for you, so provider API keys can't be added here.";
+
 export type SaveApiKeyResult =
     | { ok: true; status: ApiKeyStatus }
     | { ok: false; kind: "invalid_settings"; detail: string }
     | { ok: false; kind: "invalid_key"; detail: string }
     | { ok: false; kind: "no_saved_key"; detail: string }
     | { ok: false; kind: "key_required"; detail: string }
+    | { ok: false; kind: "managed_models"; detail: string }
     | { ok: false; kind: "save_failed"; error: unknown };
 const SETTINGS_REQUIREMENT: Record<SettingsApiKeyProvider, string> = {
     bedrock: "A valid AWS region (for example us-east-1) is required with an Amazon Bedrock key.",
@@ -78,6 +83,14 @@ export async function saveApiKeyForOwner(
 ): Promise<SaveApiKeyResult> {
     const { owner, provider, apiKey, savedBy } = params;
     const key = apiKey?.trim() || null;
+    // Managed models run only on the deployment's keys. Removing a key that
+    // was saved before is still allowed, so old secrets can be cleared.
+    if (
+        ignoresSavedKey(provider) &&
+        (key || (params.settings !== undefined && params.settings !== null))
+    ) {
+        return { ok: false, kind: "managed_models", detail: MANAGED_MODELS_DETAIL };
+    }
     // A Vertex "key" is a structured file; reject anything else up front
     // instead of storing a value that fails on first use.
     if (provider === "vertex" && key && !parseVertexServiceAccount(key)) {

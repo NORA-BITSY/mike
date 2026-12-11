@@ -54,6 +54,7 @@ import type {
   UserApiKeys,
 } from "./types";
 import { REASONING_LEVELS } from "./types";
+import { getManagedModel, runnableMembers } from "./managed";
 import { vertexAuthClient } from "./vertexAuth";
 import { UserFacingError } from "../userFacingError";
 import { log, tpl } from "../log";
@@ -817,9 +818,88 @@ async function buildProviderAdapter(
   };
 }
 
+/**
+ * The members a NORA managed model may run on, in fallback order, or null
+ * for any other model id. Throws when none of them can run here.
+ */
+function managedChain(model: string): string[] | null {
+  const managed = getManagedModel(model);
+  if (!managed) return null;
+  const members = runnableMembers(managed);
+  if (members.length === 0) {
+    throw new ProviderConfigurationError(
+      `${managed.label} is not available right now. Please try again later or contact support.`,
+    );
+  }
+  return members;
+}
+
+/**
+ * Run a managed model down its chain. A member that fails before any
+ * output reached the person hands the request to the next one; once output
+ * has streamed, a retry would show it twice, so the error stands. Members
+ * always run on the deployment's own keys (`apiKeys` undefined), never on
+ * keys a person or organization saved.
+ */
+async function runManagedChain<T>(
+  model: string,
+  members: string[],
+  abortSignal: AbortSignal | undefined,
+  attempt: (member: string, markStreamed: () => void) => Promise<T>,
+): Promise<T> {
+  let lastError: unknown;
+  for (const [index, member] of members.entries()) {
+    let streamed = false;
+    try {
+      return await attempt(member, () => {
+        streamed = true;
+      });
+    } catch (error) {
+      if (streamed || abortSignal?.aborted || index === members.length - 1) {
+        throw error;
+      }
+      lastError = error;
+      log.warn(
+        tpl`[llm] managed model ${model} member ${index + 1} failed; trying the next`,
+      );
+    }
+  }
+  throw lastError;
+}
+
 export async function streamWithProvider(
   params: StreamChatParams,
 ): Promise<StreamChatResult> {
+  const managedMembers = managedChain(params.model);
+  if (managedMembers) {
+    return runManagedChain(
+      params.model,
+      managedMembers,
+      params.abortSignal,
+      (member, markStreamed) => {
+        const mark =
+          <A extends unknown[]>(callback?: (...args: A) => void) =>
+          (...args: A) => {
+            markStreamed();
+            callback?.(...args);
+          };
+        const callbacks = params.callbacks;
+        return streamWithProvider({
+          ...params,
+          model: member,
+          apiKeys: undefined,
+          callbacks: callbacks && {
+            ...callbacks,
+            onContentDelta: mark(callbacks.onContentDelta),
+            onReasoningDelta: mark(callbacks.onReasoningDelta),
+            onToolInputStart: mark(callbacks.onToolInputStart),
+            onToolCallStart: mark(callbacks.onToolCallStart),
+            onWebSearch: mark(callbacks.onWebSearch),
+          },
+        });
+      },
+    );
+  }
   const normalizedParams = {
     ...params,
     reasoning: normalizeReasoningLevelForModel(
@@ -953,6 +1033,12 @@ export function fallbackReasoningLevelFromProviderError(
 export async function completeWithProvider(
   params: CompleteProviderParams,
 ): Promise<string> {
+  const managedMembers = managedChain(params.model);
+  if (managedMembers) {
+    return runManagedChain(params.model, managedMembers, params.abortSignal, (member) =>
+      completeWithProvider({ ...params, model: member, apiKeys: undefined }),
+    );
+  }
   return completeAiSdkText(
     params,
     await createProviderAdapter(params.model, params.apiKeys),

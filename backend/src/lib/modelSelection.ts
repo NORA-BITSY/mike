@@ -25,6 +25,12 @@ import {
     vertexCredentials,
 } from "./llm/cloudProviders";
 import {
+    isManagedModel,
+    managedLightModel,
+    managedModelAvailable,
+    managedModelsEnabled,
+} from "./llm/managed";
+import {
     apiKeyForConfiguredModel,
     configuredModelRequiresApiKey,
     getConfiguredModel,
@@ -95,6 +101,9 @@ export function hasApiKeyForModel(
     model: string,
     apiKeys: UserApiKeys,
 ): boolean {
+    // With managed models on, a person can run only NORA's managed models,
+    // which use the deployment's keys and nothing the person saved.
+    if (managedModelsEnabled()) return managedModelAvailable(model);
     const provider = providerForModel(model);
     if (apiKeys.disabledProviders?.includes(provider)) return false;
     if (provider === "ollama") return true;
@@ -242,6 +251,9 @@ export function titleModelForChat(
     const resolvedChatModel = resolveModel(chatModel, "");
     if (!resolvedChatModel) {
         throw new Error("A supported chat model is required for title generation");
+    }
+    if (isManagedModel(resolvedChatModel)) {
+        return managedLightModel() ?? resolvedChatModel;
     }
 
     switch (providerForModel(resolvedChatModel)) {

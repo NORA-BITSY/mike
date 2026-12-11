@@ -25,6 +25,7 @@ import {
     normalizeCustomBaseUrl,
     normalizeVertexLocation,
 } from "../llm/cloudProviders";
+import { managedModelsEnabled } from "../llm/managed";
 import { WEB_SEARCH_BACKENDS } from "../webSearch";
 import {
     type ConnectorOwner,
@@ -36,6 +37,32 @@ const OWNER_TABLE = {
     user: { table: "user_api_keys", column: "user_id" },
     org: { table: "org_api_keys", column: "org_id" },
 } as const;
+
+/**
+ * Model-provider keys. With NORA managed models on, saved keys for these are
+ * ignored (and cannot be saved): every model call runs on the deployment's
+ * environment keys. CourtListener and web-search keys are unaffected.
+ */
+export const MANAGED_MODEL_KEY_PROVIDERS: ReadonlySet<ApiKeyProvider> = new Set<ApiKeyProvider>([
+    "claude",
+    "gemini",
+    "openai",
+    "mistral",
+    "openrouter",
+    "vercel",
+    "opencode-go",
+    "bedrock",
+    "azure",
+    "azure-foundry",
+    "vertex",
+    "xai",
+    "custom",
+]);
+
+/** Whether a saved key for `provider` is ignored because models are managed. */
+export function ignoresSavedKey(provider: ApiKeyProvider): boolean {
+    return managedModelsEnabled() && MANAGED_MODEL_KEY_PROVIDERS.has(provider);
+}
 
 export const userKeyOwner = (userId: string): ApiKeyOwner => ({
     kind: "user",
@@ -359,7 +386,11 @@ function envApiKeyStatus(): ApiKeyStatus {
         enabled: {},
     };
 
+    const managed = managedModelsEnabled();
     for (const provider of PROVIDERS) {
+        // Managed models hide the deployment's model keys: people choose
+        // NORA's managed models, not the vendors behind them.
+        if (managed && MANAGED_MODEL_KEY_PROVIDERS.has(provider)) continue;
         if (hasEnvApiKey(provider)) {
             status[provider] = true;
             status.sources[provider] = "env";
@@ -376,7 +407,7 @@ function overlayStatusRows(
 ): void {
     for (const row of rows) {
         const provider = normalizeApiKeyProvider(String(row.provider));
-        if (!provider) continue;
+        if (!provider || ignoresSavedKey(provider)) continue;
         status.enabled[provider] = row.enabled !== false;
         // This owner's row is the newer answer: an earlier layer's setting
         // for the provider does not describe the key that will run.
@@ -527,7 +558,7 @@ function overlayKeyRows(
     const keySources = (apiKeys.keySources ??= {});
     for (const row of rows) {
         const provider = normalizeApiKeyProvider(row.provider);
-        if (!provider) continue;
+        if (!provider || ignoresSavedKey(provider)) continue;
         if (row.enabled === false) {
             apiKeys[provider] = null;
             delete keySources[provider];
