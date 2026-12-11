@@ -48,6 +48,8 @@ import {
 
 export {
   CASE_DOCUMENT_CHECK_JOB,
+  CASE_SEARCH_INDEX_JOB,
+  queueCaseSearchIndex,
   CASE_DOCUMENT_VISIBILITIES,
   DROPBOX_IMPORT_JOB,
   fileCaseDocument,
@@ -63,6 +65,15 @@ export {
 } from "./cases.documents";
 
 export { handleCaseDocumentCheck } from "./cases.checks";
+
+export {
+  backfillCaseSearch,
+  handleCaseSearchIndex,
+  searchCase,
+  type CaseSearchCoverage,
+  type CaseSearchResult,
+  type CaseSearchView,
+} from "./cases.search";
 
 export {
   DOCKET_LOAD_JOB,

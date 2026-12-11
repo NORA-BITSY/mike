@@ -44,7 +44,7 @@ import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
 import { createDocumentVersion } from "../documents/documents.service";
 import { auditCaseAction } from "./cases.audit";
-import { queueCaseDocumentCheck, readCaseDocuments, type CaseDocumentRow } from "./cases.documents";
+import { queueCaseDocumentCheck, queueCaseSearchIndex, readCaseDocuments, type CaseDocumentRow } from "./cases.documents";
 import { factValueOf, seatWithPack, typeCollections } from "./cases.manifest";
 import { isRecord, mapRefusal, type CaseMembership } from "./cases.shared";
 
@@ -62,7 +62,7 @@ const DOCUMENT_NOT_FOUND = "Document not found";
 
 type PdfSource = { bytes: Buffer; searchable: Buffer | null };
 
-async function readPdf(row: CaseDocumentRow): Promise<PdfSource | null> {
+export async function readPdf(row: Pick<CaseDocumentRow, "storage_path" | "pdf_storage_path">): Promise<PdfSource | null> {
   if (!row.storage_path) return null;
   const original = await downloadFile(row.storage_path);
   if (!original) return null;
@@ -78,7 +78,7 @@ function arrayBufferOf(buf: Buffer): ArrayBuffer {
 }
 
 /** Page texts from the searchable copy when there is one. */
-async function pageTexts(source: PdfSource): Promise<string[] | null> {
+export async function pageTexts(source: PdfSource): Promise<string[] | null> {
   return extractPdfPageTexts(arrayBufferOf(source.searchable ?? source.bytes));
 }
 
@@ -638,6 +638,7 @@ async function fileSplitPart(
     throw fileError;
   }
   await queueCaseDocumentCheck(db, { caseId: ctx.caseId, userId: ctx.userId, caseDocumentId: caseDocumentId as string });
+  await queueCaseSearchIndex(db, { caseId: ctx.caseId, caseDocumentId: caseDocumentId as string });
   return caseDocumentId as string;
 }
 

@@ -42,6 +42,7 @@
 //   POST   /cases/:caseId/docket/load                  queue the docket load for the caller's side's PDFs
 //   GET    /cases/:caseId/docket/loads                 the caller's docket loads on the case
 //   GET    /cases/:caseId/proposals                    the caller's side's open proposals
+//   GET    /cases/:caseId/search?q=&limit=             page-cited search over the documents the caller may see
 //   POST   /cases/:caseId/proposals/:entryId/adopt     make a proposal the side's shared statement
 //   GET    /cases/:caseId/scores                       the pack's scores over the shared record (?as_of=)
 //   GET    /cases/:caseId/report                       the sealed shared-record report and its sign-offs (?as_of=)
@@ -64,6 +65,7 @@ import {
   analyzeCaseDocument,
   listCaseDocketLoads,
   listCaseProposals,
+  searchCase,
   startCaseDocketLoad,
   addCaseEntry,
   addCaseStageClaim,
@@ -640,6 +642,21 @@ casesRouter.get(
     const result = await listCaseDocketLoads(createServerSupabase(), {
       userId: res.locals.userId as string,
       caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/search",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await searchCase(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      query: req.query.q,
+      limit: req.query.limit,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
