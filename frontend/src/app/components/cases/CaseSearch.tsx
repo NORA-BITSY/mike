@@ -57,12 +57,15 @@ export function coverageNote(view: CaseSearchView): string | null {
     return `${waiting} of ${visible} ${visible === 1 ? "document is" : "documents are"} not searchable yet. Scanned pages without text, and files still being read, are left out.`;
 }
 
-/** Open the document as filed, at the cited page. */
-async function openAtPage(caseId: string, result: CaseSearchResult) {
+/**
+ * Open a case document as filed, at a page. Call it straight from a click:
+ * the new tab is opened before the file is fetched so browsers allow it.
+ */
+export async function openCaseDocumentAtPage(caseId: string, caseDocumentId: string, page: number) {
     const tab = window.open("about:blank", "_blank");
     try {
-        const { blob } = await getCaseDocumentFile(caseId, result.case_document_id, "original");
-        const url = `${URL.createObjectURL(blob)}#page=${result.page}`;
+        const { blob } = await getCaseDocumentFile(caseId, caseDocumentId, "original");
+        const url = `${URL.createObjectURL(blob)}#page=${page}`;
         if (tab) tab.location.href = url;
         else window.location.assign(url);
         setTimeout(() => URL.revokeObjectURL(url.split("#")[0]), 60_000);
@@ -101,7 +104,7 @@ export function CaseSearch({ caseId }: { caseId: string }) {
     async function open(result: CaseSearchResult) {
         setError(null);
         try {
-            await openAtPage(caseId, result);
+            await openCaseDocumentAtPage(caseId, result.case_document_id, result.page);
         } catch (err) {
             setError(userFacingApiError(err, "Could not open that document."));
         }

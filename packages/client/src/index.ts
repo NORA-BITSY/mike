@@ -32,3 +32,6 @@ export * from "./sentryEvent";
 export * from "./sentryPrivacy";
 
 export * from "./sentryVolume";
+
+// NORA One case actions shared by the workbench and its assistant
+export * from "./caseActions";
