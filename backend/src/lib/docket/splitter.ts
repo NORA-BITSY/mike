@@ -6,7 +6,10 @@
 // through e-filing (agency packets, mailed or scanned paper) have no stamp;
 // there the weaker signals decide where they can, and the rest are left
 // open. Stage 2, when a boundary model is configured, decides the open
-// pairs; without one an open pair continues the document it follows.
+// pairs; without one an open pair continues the document it follows. A pair
+// the stamps decide never goes to the model: an exhibit filed as its own
+// docket entry is its own document, and one attached inside a filing is not,
+// and only the stamp can tell those apart.
 //
 // Measured on the hard test set built from the 2024JC000051 docket
 // (/mnt/project-files/splitter-test-set): see the doc for the numbers.
@@ -16,6 +19,7 @@ import { pageSignals, type PageSignals } from "./pageSignals";
 export type BoundaryReason =
   | "first_page"
   | "stamp_docno"
+  | "stamp_presence"
   | "page_one_of"
   | "caption"
   | "form_changed"
@@ -112,6 +116,13 @@ export function decidePair(prev: PageSignals, cur: PageSignals): PairDecision | 
     return intersects(prev.stampDocNos, cur.stampDocNos)
       ? rule(false, "stamp_docno", 0.99)
       : rule(true, "stamp_docno", 0.99);
+  }
+  // 1b. One page carries the clerk's stamp and the next does not (or the
+  // reverse). E-filing stamps every page of a filing, so the stack moved
+  // between a court filing and an item that was never e-filed. A blank page
+  // has no text to carry a stamp, so it is left to the rules below.
+  if (!prev.blank && !cur.blank && (prev.stampDocNos.length > 0) !== (cur.stampDocNos.length > 0)) {
+    return rule(true, "stamp_presence", 0.9);
   }
   // 2. "Page k of n" right after "Page k-1 of n".
   const continues = cur.pageOf.some(
