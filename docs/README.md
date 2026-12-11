@@ -9,6 +9,8 @@ decisions taken or still open.
   workbench for self-represented litigants in every practice area; CHIPS is
   one use case. Read before designing or naming anything.
 - [Cases](cases.md) — the shared, two-sided case record at the core
+- [Parties and practice areas](nora-case-parties.md) — party roles, parties
+  without accounts, case types for every practice area
 - [Phase 2: requirements](phase2-requirements.md) — orders, clauses and stage claims
 - [Phase 3: manifest and flags](phase3-manifest-flags.md)
 - [Phase 4: tracks](phase4-tracks.md) — visitation, permanency, barriers, assistance, communications

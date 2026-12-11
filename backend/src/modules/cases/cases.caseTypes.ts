@@ -8,8 +8,9 @@
 // jurisdiction pack applies to a case only when it was written for that case
 // type (registry.packForJurisdiction).
 //
-// migrations/20261211_04_nora_case_types.sql checks the same id list;
-// noraCaseTypes.migration.test.ts keeps the two in step.
+// migrations/20261211_12_nora_case_parties.sql checks the same id list (the
+// first six came with 20261211_04_nora_case_types.sql);
+// noraCaseParties.migration.test.ts keeps the two in step.
 
 export const CASE_TYPES = [
   "chips",
@@ -18,6 +19,15 @@ export const CASE_TYPES = [
   "school_accommodations",
   "public_benefits",
   "general_civil",
+  "consumer",
+  "criminal_defense",
+  "probate",
+  "employment",
+  "civil_rights",
+  "small_claims",
+  "administrative",
+  "appeal",
+  "post_judgment",
 ] as const;
 export type CaseType = (typeof CASE_TYPES)[number];
 
@@ -89,11 +99,109 @@ export const CASE_TYPE_DEFINITIONS: Record<CaseType, CaseTypeDefinition> = {
   },
   general_civil: {
     id: "general_civil",
-    label: "Civil matter (contract, injury, consumer, other)",
-    description: "Any other case you are handling yourself: a contract or consumer dispute, an injury, debt collection, employment, civil rights, small claims, an appeal, or a matter after judgment.",
+    label: "Civil matter (contract, injury, other)",
+    description: "A contract dispute, an injury or property claim, or any other civil case you are handling yourself.",
+    extraTrackGroups: [],
+  },
+  consumer: {
+    id: "consumer",
+    label: "Consumer protection",
+    description: "Debt collection, predatory lending, foreclosure, repossession or consumer fraud.",
+    extraTrackGroups: [],
+  },
+  criminal_defense: {
+    id: "criminal_defense",
+    label: "Criminal defense",
+    description: "A criminal charge you are facing: discovery, evidence and motions.",
+    extraTrackGroups: [],
+  },
+  probate: {
+    id: "probate",
+    label: "Probate, guardianship or conservatorship",
+    description: "An estate, a will, a guardianship or a conservatorship.",
+    extraTrackGroups: [],
+  },
+  employment: {
+    id: "employment",
+    label: "Employment",
+    description: "Discrimination, wrongful termination, unpaid wages or another dispute with an employer.",
+    extraTrackGroups: [],
+  },
+  civil_rights: {
+    id: "civil_rights",
+    label: "Civil rights",
+    description: "A constitutional or statutory civil rights claim.",
+    extraTrackGroups: [],
+  },
+  small_claims: {
+    id: "small_claims",
+    label: "Small claims",
+    description: "A claim for a limited amount of money or property in small claims court.",
+    extraTrackGroups: [],
+  },
+  administrative: {
+    id: "administrative",
+    label: "Agency decision or hearing",
+    description: "A licensing, regulatory or other agency determination, hearing or appeal.",
+    extraTrackGroups: [],
+  },
+  appeal: {
+    id: "appeal",
+    label: "Appeal, writ or petition for review",
+    description: "Asking a higher court to review a decision in an earlier case.",
+    extraTrackGroups: [],
+  },
+  post_judgment: {
+    id: "post_judgment",
+    label: "After judgment",
+    description: "Enforcing, modifying or seeking relief from a judgment or order already entered.",
     extraTrackGroups: [],
   },
 };
+
+/**
+ * Practice areas NORA One serves (docs/nora-product-scope.md). A case type
+ * belongs to exactly one; the area decides the suggested party roles and,
+ * later, which practice-area module applies.
+ */
+export const PRACTICE_AREAS = [
+  "civil",
+  "family",
+  "child_welfare",
+  "criminal",
+  "consumer",
+  "housing",
+  "administrative",
+  "probate",
+  "employment",
+  "civil_rights",
+  "small_claims",
+  "appellate",
+  "post_judgment",
+] as const;
+export type PracticeArea = (typeof PRACTICE_AREAS)[number];
+
+export const PRACTICE_AREA_OF: Readonly<Record<CaseType, PracticeArea>> = {
+  chips: "child_welfare",
+  family: "family",
+  housing_eviction: "housing",
+  school_accommodations: "administrative",
+  public_benefits: "administrative",
+  general_civil: "civil",
+  consumer: "consumer",
+  criminal_defense: "criminal",
+  probate: "probate",
+  employment: "employment",
+  civil_rights: "civil_rights",
+  small_claims: "small_claims",
+  administrative: "administrative",
+  appeal: "appellate",
+  post_judgment: "post_judgment",
+};
+
+export function practiceAreaOf(caseType: CaseType): PracticeArea {
+  return PRACTICE_AREA_OF[caseType];
+}
 
 export function isCaseType(value: unknown): value is CaseType {
   return typeof value === "string" && (CASE_TYPES as readonly string[]).includes(value);

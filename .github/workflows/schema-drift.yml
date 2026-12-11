@@ -212,12 +212,17 @@ jobs:
 
       - name: Signatures and Dropbox sources keep to case and side (NORA ingestion hygiene isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-ingest.isolation.sql
+      - name: Parties and side roles keep to case and side (NORA case parties isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-parties.isolation.sql
 
       - name: Assistant conversations stay server-side and end when a person leaves (NORA case assistant isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-assistant.isolation.sql
 
       - name: Existing cases stay CHIPS cases after the case-type migration
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-types.upgrade.sql
+
+      - name: Existing cases keep their seats after the case-parties migration
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-parties.upgrade.sql
 
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs

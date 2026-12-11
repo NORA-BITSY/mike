@@ -19,6 +19,7 @@ import {
     type CaseRole,
     type CaseSideKind,
     type CaseType,
+    type PartyRole,
     type MyCaseInvitation,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
@@ -30,6 +31,8 @@ import {
     ROLES_FOR_SIDE,
     ROLE_LABELS,
     SIDE_KIND_LABELS,
+    PARTY_ROLE_LABELS,
+    partyRoleOptions,
 } from "./caseLabels";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
@@ -277,6 +280,7 @@ export function NewCaseForm({
     const [sideKind, setSideKind] = useState<CaseSideKind>("parent");
     const [sideLabel, setSideLabel] = useState(DEFAULT_SIDE_LABEL.parent);
     const [role, setRole] = useState<CaseRole>("party");
+    const [partyRole, setPartyRole] = useState<PartyRole | "">("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -304,6 +308,7 @@ export function NewCaseForm({
                 side_kind: sideKind,
                 side_label: sideLabel.trim(),
                 role,
+                party_role: partyRole || null,
             });
             onCreated(created);
         } catch (failure) {
@@ -346,6 +351,20 @@ export function NewCaseForm({
                     <p className={`mt-1 ${MUTED_TEXT_CLASS}`}>
                         This sets which checklists and tracks the case offers. It cannot be changed later.
                     </p>
+                </div>
+                <div>
+                    <FieldLabel as="p" id="case-party-role-label">Your part in the case (optional)</FieldLabel>
+                    <ModalSelect
+                        id="case-party-role"
+                        aria-label="Your part in the case"
+                        value={partyRole}
+                        placeholder="Not sure yet"
+                        options={partyRoleOptions(caseType || "general_civil").map((value) => ({
+                            value,
+                            label: PARTY_ROLE_LABELS[value],
+                        }))}
+                        onChange={(value) => setPartyRole(value as PartyRole)}
+                    />
                 </div>
                 <div className="grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2">
                     <div>

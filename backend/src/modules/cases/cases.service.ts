@@ -32,6 +32,7 @@ import {
 } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
 import { CASE_TYPES, DEFAULT_CASE_TYPE, isCaseType } from "./cases.caseTypes";
+import { optionalPartyRole, type PartyRole } from "./cases.parties";
 import {
   CASE_NOT_FOUND,
   CASE_ROLES,
@@ -80,7 +81,23 @@ export {
   trackGroupsFor,
   type CaseType,
   type TrackGroup,
+  PRACTICE_AREAS,
+  practiceAreaOf,
+  type PracticeArea,
 } from "./cases.caseTypes";
+export {
+  PARTY_ENTITIES,
+  PARTY_ROLES,
+  SUGGESTED_PARTY_ROLES,
+  addCaseParty,
+  listCaseParties,
+  removeCaseParty,
+  setCaseSideRole,
+  type CaseParties,
+  type CaseParty,
+  type PartyEntity,
+  type PartyRole,
+} from "./cases.parties";
 
 export {
   CASE_ENRICH_JOB,
@@ -267,6 +284,8 @@ export type CaseSide = {
   id: string;
   kind: CaseSideKind;
   label: string;
+  /** What the side is in the proceeding (docs/nora-case-parties.md); null if never set. */
+  party_role: PartyRole | null;
   created_at: string;
 };
 
@@ -391,6 +410,8 @@ export async function createCase(
   }
   const side = validateSideAndRole(input.body.side_kind, input.body.side_label, input.body.role);
   if (!side.ok) return side;
+  const partyRole = optionalPartyRole(input.body.party_role);
+  if (!partyRole.ok) return partyRole;
 
   const created = await db.rpc("nora_create_case", {
     p_user_id: input.userId,
@@ -409,6 +430,18 @@ export async function createCase(
     });
   }
   const seat = await requireMembership(db, input.userId, created.data as string);
+  if (seat.ok && partyRole.data !== null) {
+    // The creator is the side's only member, so the database accepts the
+    // role. Should this fail, the case still exists and its side reads by
+    // its kind until the role is set, so the failure is reported, not hidden.
+    const roleSet = await db.rpc("nora_set_case_side_role", {
+      p_user_id: input.userId,
+      p_case_id: seat.data.case_id,
+      p_side_id: seat.data.side_id,
+      p_party_role: partyRole.data,
+    });
+    if (roleSet.error) return internalFailure(roleSet.error);
+  }
   if (seat.ok) {
     await auditCaseAction(db, {
       userId: input.userId,
@@ -460,7 +493,7 @@ export async function getCase(
 
   const sides = await db
     .from("nora_case_sides")
-    .select("id, kind, label, created_at")
+    .select("id, kind, label, party_role, created_at")
     .eq("case_id", input.caseId)
     .order("created_at", { ascending: true });
   if (sides.error) return internalFailure(sides.error);

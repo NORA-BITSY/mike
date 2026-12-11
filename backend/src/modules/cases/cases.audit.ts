@@ -56,6 +56,9 @@ export const CASE_AUDIT_ACTIONS = [
   "case.assistant.action_confirmed",
   "case.assistant.action_declined",
   "case.assistant.cleared",
+  "case.party.added",
+  "case.party.removed",
+  "case.side.role_set",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 
@@ -65,6 +68,7 @@ export type CaseAuditDetail = {
   side_id?: string | null;
   member_id?: string | null;
   invitation_id?: string | null;
+  party_id?: string | null;
   entry_id?: string | null;
   supersedes_id?: string | null;
   response_id?: string | null;
