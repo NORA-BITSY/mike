@@ -16654,7 +16654,6 @@ insert into public.schema_migrations (filename) values
   ('20261210_07_nora_case_docket_load.sql'),
   ('20261210_08_nora_case_report_signoffs.sql'),
   ('20261210_09_nora_pack_drafts.sql'),
-  ('20261211_01_nora_notice_acknowledgements.sql')
-
+  ('20261211_01_nora_notice_acknowledgements.sql'),
   ('20261211_02_nora_case_search.sql')
 on conflict (filename) do nothing;
