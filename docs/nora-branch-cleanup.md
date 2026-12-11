@@ -25,19 +25,21 @@ against `feat/nora-case-parties`.
    already in the integration branch.
 5. **Delete `feat/nora-case-parties`** once nothing targets it.
 6. **Clean up branches** as listed below: delete groups 1 and 3, settle
-   group 2 one by one, tag then delete group 4.
+   group 2 one by one, delete group 4 (already archived, see below).
 
-For group 4, archive before deleting so every commit stays reachable:
+Group 4 is archived on one branch, `archive/pre-nora-branches` (pushed
+11 December 2026). Its single commit has the last commit of every group 4
+branch as a parent and lists each branch name with its commit id in the
+message, so every commit stays reachable after the branches are deleted. To
+bring one back:
 
 ```bash
-for b in <branches>; do
-  git push origin "refs/remotes/origin/$b:refs/tags/archive/$b"
-  git push origin --delete "$b"
-done
+git push origin <commit id>:refs/heads/<branch name>
 ```
 
-A deleted branch can also be restored from its last commit id for a while,
-but the tags make it permanent and visible.
+The deletes themselves (groups 1 and 4) are a script that only removes a
+branch if it still points at the commit recorded on 11 December, so anything
+pushed since is left alone.
 
 ## Branches
 
@@ -113,7 +115,7 @@ Delete them. Dependabot opens fresh ones against `main` on its next run.
 
 ### 4. Upstream-era branches (83)
 
-Work from before NORA started (July to November 2026): mirrored upstream PRs (`olp-pr/`), tool-made branches (`claude/`, `codex/`), review-fix and `-restored` copies. None of it is NORA work and none is on `main`. Tag each one `archive/<branch>` first so any commit can be found again, then delete the branch.
+Work from before NORA started (July to November 2026): mirrored upstream PRs (`olp-pr/`), tool-made branches (`claude/`, `codex/`), review-fix and `-restored` copies. None of it is NORA work and none is on `main`. All are archived on `archive/pre-nora-branches`, then deleted.
 
 | Branch | Commits not in integration | Last commit |
 | --- | --- | --- |
