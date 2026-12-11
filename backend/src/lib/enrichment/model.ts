@@ -3,8 +3,9 @@
 // then it runs only on the NORA Quick managed model (PR 14's managed layer)
 // with server-held provider keys. Every proposal goes through the same
 // quote check as the rules (verify.ts); a quote the passage does not hold
-// is dropped and counted, never stored. Turning it on sends case text to
-// the model provider, so it is a decision about where case pages may go.
+// is dropped and counted, never stored. Turning it on sends case text,
+// private documents included, to the model provider; Pat allowed that only
+// once the server has a no-training provider key (docs/nora-case-enrichment.md).
 
 import { completeText } from "../llm";
 import { getManagedModel, managedModelsEnabled, runnableMembers } from "../llm/managed";

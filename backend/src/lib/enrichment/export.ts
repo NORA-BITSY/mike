@@ -26,6 +26,8 @@ export type ExportDocument = {
   title: string;
   filed_on: string | null;
   side_id: string;
+  /** "shared", or "side" for the exporting side's own private document. */
+  visibility: string;
   content_sha256: string;
 };
 
@@ -56,6 +58,12 @@ export type ExportItem = {
 export type CaseExportInput = {
   case: { id: string; case_number: string | null; title: string };
   exportedAt: string;
+  /**
+   * Set when the exporter opted in to their own side's private documents:
+   * the side they belong to. The manifest records it and every private
+   * document is marked, so the seal covers the fact.
+   */
+  ownPrivateOf?: string | null;
   documents: ExportDocument[];
   passages: ExportPassage[];
   items: ExportItem[];
@@ -75,6 +83,12 @@ function byId<T extends { id: string | number }>(a: T, b: T): number {
 
 /** The records, in file order, before the seal. */
 export function caseExportRecords(input: CaseExportInput): Rec[] {
+  if (!input.ownPrivateOf && input.documents.some((d) => d.visibility !== "shared")) {
+    throw new Error("private document in a shared-only export");
+  }
+  if (input.ownPrivateOf && input.documents.some((d) => d.visibility !== "shared" && d.side_id !== input.ownPrivateOf)) {
+    throw new Error("another side's private document in an export");
+  }
   const docIds = new Set(input.documents.map((d) => d.id));
   const passages = input.passages.filter((p) => docIds.has(p.case_document_id));
   const passageIds = new Set(passages.map((p) => p.id));
@@ -134,7 +148,15 @@ export function caseExportRecords(input: CaseExportInput): Rec[] {
     follows: CASE_EXPORT_FOLLOWS,
     case: input.case,
     exported_at: input.exportedAt,
-    scope: "shared_documents_only",
+    scope: input.ownPrivateOf ? "shared_and_own_side_private" : "shared_documents_only",
+    private_material: input.ownPrivateOf
+      ? {
+          included: true,
+          side_id: input.ownPrivateOf,
+          documents: input.documents.filter((d) => d.visibility !== "shared").length,
+          warning: "Contains this side's private documents. Do not hand this file to another side.",
+        }
+      : { included: false },
     counts: {
       documents: documents.length,
       chunks: chunks.length,

@@ -81,7 +81,7 @@ describe("exportCaseCollection", () => {
   it("reads shared rows only and returns a sealed file", async () => {
     const fake = scriptedDb([
       { rpc: "nora_case_memberships", data: [seat] },
-      { rpc: "nora_case_export_documents", data: [{ id: FILED, title: "Order", filed_on: null, side_id: "s", content_sha256: SHA }] },
+      { rpc: "nora_case_export_documents", data: [{ id: FILED, title: "Order", filed_on: null, side_id: "s", visibility: "shared", content_sha256: SHA }] },
       { rpc: "nora_case_export_passages", data: [{ id: 41, case_document_id: FILED, page_start: 1, page_end: 1, passage_index: 0, body: BODY }] },
       {
         rpc: "nora_case_enrichment_for",
@@ -90,9 +90,30 @@ describe("exportCaseCollection", () => {
       { table: "audit_events", op: "insert" },
     ]);
     const out = await exportCaseCollection(fake.db, { userId: USER, caseId: CASE, now: new Date("2099-01-02T00:00:00Z") });
+    expect(fake.calls[1].args).toEqual({ p_case_id: CASE, p_user_id: USER, p_include_own_private: false });
     expect(fake.calls[3].args).toEqual({ p_case_id: CASE, p_user_id: USER, p_shared_only: true });
     expect(out).toMatchObject({ ok: true, data: { filename: "case-2099JC000123-2099-01-02.jsonl" } });
     if (!out.ok) return;
     expect(verifyCaseExportJsonl(out.data.body)).toMatchObject({ ok: true });
+  });
+
+  it("adds the caller's own private documents only when asked, and says so in the file", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat] },
+      { rpc: "nora_case_export_documents", data: [{ id: FILED, title: "Notes", filed_on: null, side_id: "s", visibility: "side", content_sha256: SHA }] },
+      { rpc: "nora_case_export_passages", data: [] },
+      { rpc: "nora_case_enrichment_for", data: [] },
+      { table: "audit_events", op: "insert" },
+    ]);
+    const out = await exportCaseCollection(fake.db, { userId: USER, caseId: CASE, includeOwnPrivate: "true" });
+    expect(fake.calls[1].args).toMatchObject({ p_include_own_private: true });
+    expect(fake.calls[3].args).toMatchObject({ p_shared_only: false });
+    expect(out.ok && out.data.filename.endsWith("-with-private.jsonl")).toBe(true);
+    if (out.ok) expect(JSON.parse(out.data.body.split("\n")[0]).private_material).toMatchObject({ included: true, side_id: "s" });
+  });
+
+  it("refuses an unreadable opt-in value", async () => {
+    const fake = scriptedDb([{ rpc: "nora_case_memberships", data: [seat] }]);
+    expect(await exportCaseCollection(fake.db, { userId: USER, caseId: CASE, includeOwnPrivate: "maybe" })).toMatchObject({ ok: false });
   });
 });

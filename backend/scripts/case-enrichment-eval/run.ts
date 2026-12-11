@@ -97,7 +97,7 @@ console.log(`quote check: refused ${refused} of ${altered} altered quotes; re-sp
 
 // 3. The export seal against one-character edits.
 const docs = [...new Set(sample.pages.map((p) => p.doc))].map((title, i) => ({
-  id: `d${i}`, title, filed_on: null, side_id: "s", content_sha256: "00",
+  id: `d${i}`, title, filed_on: null, side_id: "s", visibility: "shared", content_sha256: "00",
 }));
 const passages = found.map((f) => ({
   id: f.passage.id,

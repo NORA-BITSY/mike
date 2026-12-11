@@ -77,9 +77,12 @@ stored quote is then the passage's own text); a changed word, letter case
 or punctuation mark is not. At most 60 passages per document go to the
 model.
 
-Turning it on sends case text, private documents included, to the model
-provider. That is a decision about where case pages may go, like
-`DOCKET_SPLIT_MODEL`: **Pat's call before it is switched on anywhere.**
+**It sends case text, including each side's private documents, to the
+model provider** that serves NORA Quick. Pat allowed this on 2026-12-11, on
+the condition that it stays off until the server has a key for a provider
+that does not train on the data (Amazon Bedrock or similar). Do not set
+`NORA_ENRICHMENT_MODEL=on` before that key is in place, and keep the privacy
+policy (`/privacy`) in step when it is switched on.
 
 ## Who sees what
 
@@ -88,15 +91,25 @@ provider. That is a decision about where case pages may go, like
   their own side's, not withdrawn, split bundles through their parts.
   `nora_case_visible_documents` holds that rule once for enrichment and
   export.
-- **Export** (`GET /cases/:caseId/export/collection`): **shared documents
-  only**, for every reader. A side's private documents are left out even
-  from that side's own export, so a file handed to the other side tells them
-  nothing they could not already see. Audited as `case.collection.exported`.
+- **Export** (`GET /cases/:caseId/export/collection`): by default **shared
+  documents only**, for every reader, so a file handed to the other side
+  tells them nothing they could not already see. With
+  `?include_private=true`, which the person must choose at export time, the
+  file also holds **their own side's** private documents, their passages and
+  findings; never another side's. Such a file is named `…-with-private.jsonl`,
+  its sealed manifest says `scope: "shared_and_own_side_private"` and
+  `private_material.included: true` with the side and the number of private
+  documents, and each private document record carries `visibility: "side"`.
+  The builder refuses to write a private document without the opt-in, or one
+  of another side. Audited as `case.collection.exported` with kind `jsonl` or
+  `jsonl_with_own_private`.
 
 `backend/src/__tests__/sql/nora-case-enrichment.isolation.sql` proves both
 with identical text and identical findings on every document: other cases,
 other sides' private documents, withdrawn filings and removed members never
-appear, the export holds the same shared set for both sides, and a direct
+appear, the default export holds the same shared set for both sides, an
+opted-in export adds only the exporter's own side's private documents, and a
+direct
 insert with a false quote, a moved offset, or another document's passage is
 refused. It runs in the schema-drift workflow.
 
@@ -107,8 +120,8 @@ sorted), in this order:
 
 | `record` | Fields |
 |---|---|
-| `manifest` | `export_schema: "nora-case-export/1"`, `follows: "nora-collection-export/2"`, case id/number/title, `exported_at`, `scope: "shared_documents_only"`, counts, a note on what is verified |
-| `document` | id, title, filed_on, side_id, content_sha256 |
+| `manifest` | `export_schema: "nora-case-export/1"`, `follows: "nora-collection-export/2"`, case id/number/title, `exported_at`, `scope` (`shared_documents_only` or `shared_and_own_side_private`), `private_material`, counts, a note on what is verified |
+| `document` | id, title, filed_on, side_id, visibility (`shared` or `side`), content_sha256 |
 | `chunk` | id (`chunk:<passage id>`), document_id, ordinal, text, locator (`page 3`), page_start, page_end |
 | `entity` | id, label, normalized, type (a finding kind), mentions_count |
 | `mention` | id, entity_id, chunk_id, document_id, page, quote, start_char, end_char, method, source, model, confidence (null), detail |
@@ -168,6 +181,8 @@ provider key to run it with.
   can record its pass as done with fewer findings. Indexing the document
   again, or bumping `RULES_VERSION` and running the backfill, redoes it.
 - No page shows findings yet; the API is ready for one.
-- Decisions for Pat: whether to switch the model pass on (where case text
-  goes), and whether the export should ever include a side's own private
-  documents for that side (it does not now).
+- Decided by Pat (2026-12-11): the model pass may send case text once a
+  no-training provider key exists; a side may opt in to its own private
+  documents in its own export.
+- No page offers the opt-in yet. When one is built, the checkbox should be
+  off by default and warn that the file must not go to another side.

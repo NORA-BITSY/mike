@@ -44,7 +44,7 @@
 //   GET    /cases/:caseId/proposals                    the caller's side's open proposals
 //   GET    /cases/:caseId/search?q=&limit=             page-cited search over the documents the caller may see
 //   GET    /cases/:caseId/enrichment?kind=&document=   quote-checked findings on the documents the caller may see
-//   GET    /cases/:caseId/export/collection            sealed JSONL of shared documents, passages and findings
+//   GET    /cases/:caseId/export/collection?include_private=true  sealed JSONL of shared documents (+ own side's private, opt-in), passages and findings
 //   POST   /cases/:caseId/proposals/:entryId/adopt     make a proposal the side's shared statement
 //   GET    /cases/:caseId/scores                       the pack's scores over the shared record (?as_of=)
 //   GET    /cases/:caseId/report                       the sealed shared-record report and its sign-offs (?as_of=)
@@ -690,6 +690,7 @@ casesRouter.get(
       userId: res.locals.userId as string,
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
+      includeOwnPrivate: req.query.include_private,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.setHeader("Content-Type", result.data.contentType);

@@ -13,7 +13,8 @@
 --
 -- Service-role only. Readers reach items through nora_case_enrichment_for,
 -- which applies the same rule as nora_search_case_passages. The export
--- functions apply that rule and also keep to shared documents.
+-- functions keep to shared documents, plus the reader's own side's private
+-- documents only when the reader opts in; never another side's.
 
 create table if not exists public.nora_case_enrichment_items (
   id bigint generated always as identity primary key,
@@ -261,31 +262,38 @@ as $$
   order by i.case_document_id, i.page, i.quote_start, i.id;
 $$;
 
--- For the export: the shared documents one reader may see, and their passages.
+-- For the export: the documents one reader may export, and their passages.
+-- Shared documents always; the reader's own side's private documents only
+-- when p_include_own_private is true (the person ticks it at export time).
+-- Another side's private documents never.
 create or replace function public.nora_case_export_documents(
   p_case_id uuid,
-  p_user_id uuid
+  p_user_id uuid,
+  p_include_own_private boolean
 )
 returns table (
   id uuid,
   title text,
   filed_on date,
   side_id uuid,
+  visibility text,
   content_sha256 text
 )
 language sql
 stable
 set search_path = public
 as $$
-  select cd.id, cd.title, cd.filed_on, cd.side_id, cd.content_sha256
+  select cd.id, cd.title, cd.filed_on, cd.side_id, cd.visibility::text, cd.content_sha256
   from public.nora_case_documents cd
-  join public.nora_case_visible_documents(p_case_id, p_user_id, true) v on v.id = cd.id
+  join public.nora_case_visible_documents(p_case_id, p_user_id, not coalesce(p_include_own_private, false)) v
+    on v.id = cd.id
   order by cd.id;
 $$;
 
 create or replace function public.nora_case_export_passages(
   p_case_id uuid,
-  p_user_id uuid
+  p_user_id uuid,
+  p_include_own_private boolean
 )
 returns table (
   id bigint,
@@ -301,7 +309,8 @@ set search_path = public
 as $$
   select p.id, p.case_document_id, p.page_start, p.page_end, p.passage_index, p.body
   from public.nora_case_document_passages p
-  join public.nora_case_visible_documents(p_case_id, p_user_id, true) v on v.id = p.case_document_id
+  join public.nora_case_visible_documents(p_case_id, p_user_id, not coalesce(p_include_own_private, false)) v
+    on v.id = p.case_document_id
   where p.case_id = p_case_id
   order by p.id;
 $$;
@@ -309,10 +318,10 @@ $$;
 revoke all on function public.nora_replace_case_document_enrichment(uuid, text, text, text, text, integer, jsonb) from public, anon, authenticated;
 revoke all on function public.nora_case_visible_documents(uuid, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.nora_case_enrichment_for(uuid, uuid, boolean) from public, anon, authenticated;
-revoke all on function public.nora_case_export_documents(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.nora_case_export_passages(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nora_case_export_documents(uuid, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.nora_case_export_passages(uuid, uuid, boolean) from public, anon, authenticated;
 grant execute on function public.nora_replace_case_document_enrichment(uuid, text, text, text, text, integer, jsonb) to service_role;
 grant execute on function public.nora_case_visible_documents(uuid, uuid, boolean) to service_role;
 grant execute on function public.nora_case_enrichment_for(uuid, uuid, boolean) to service_role;
-grant execute on function public.nora_case_export_documents(uuid, uuid) to service_role;
-grant execute on function public.nora_case_export_passages(uuid, uuid) to service_role;
+grant execute on function public.nora_case_export_documents(uuid, uuid, boolean) to service_role;
+grant execute on function public.nora_case_export_passages(uuid, uuid, boolean) to service_role;

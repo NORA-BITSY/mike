@@ -120,7 +120,7 @@ describe("export", () => {
   const input: CaseExportInput = {
     case: { id: "c1", case_number: "2099JC000777", title: "In re R.T." },
     exportedAt: "2026-12-11T00:00:00.000Z",
-    documents: [{ id: "d1", title: "Order", filed_on: "2025-03-03", side_id: "s1", content_sha256: "ab" }],
+    documents: [{ id: "d1", title: "Order", filed_on: "2025-03-03", side_id: "s1", visibility: "shared", content_sha256: "ab" }],
     passages: [
       { id: 1, case_document_id: "d1", page_start: 1, page_end: 1, passage_index: 0, body: PAGE },
       { id: 2, case_document_id: "dX", page_start: 1, page_end: 1, passage_index: 0, body: "private text" },
@@ -137,7 +137,7 @@ describe("export", () => {
   it("writes LocalRAG-style records and leaves out anything not on a listed document", () => {
     const records = caseExportRecords(input);
     expect(records.map((r) => r.record)).toEqual(["manifest", "document", "chunk", "entity", "mention", "claim"]);
-    expect(JSON.stringify(records)).not.toContain("private");
+    expect(JSON.stringify(records)).not.toContain("private text");
     expect(records.find((r) => r.record === "chunk")).toMatchObject({ id: "chunk:1", locator: "page 1", ordinal: 0 });
   });
 
@@ -147,6 +147,23 @@ describe("export", () => {
     expect(verifyCaseExportJsonl(text.replace("A hearing was held", "No hearing was held"))).toMatchObject({ ok: false, reason: "records_changed" });
     const lines = text.trimEnd().split("\n");
     expect(verifyCaseExportJsonl([...lines.slice(0, 2), ...lines.slice(3)].join("\n"))).toMatchObject({ ok: false });
+  });
+
+  it("records in the sealed manifest that a side's own private documents are included", () => {
+    const own = { id: "d2", title: "Notes", filed_on: null, side_id: "s1", visibility: "side", content_sha256: "cd" };
+    const plain = caseExportRecords(input)[0];
+    expect(plain).toMatchObject({ scope: "shared_documents_only", private_material: { included: false } });
+    const text = buildCaseExportJsonl({ ...input, ownPrivateOf: "s1", documents: [...input.documents, own] });
+    const manifest = JSON.parse(text.split("\n")[0]);
+    expect(manifest).toMatchObject({ scope: "shared_and_own_side_private", private_material: { included: true, side_id: "s1", documents: 1 } });
+    expect(verifyCaseExportJsonl(text)).toMatchObject({ ok: true });
+    expect(verifyCaseExportJsonl(text.replace('"included":true', '"included":false'))).toMatchObject({ ok: false });
+  });
+
+  it("refuses private documents it was not asked for, and any other side's", () => {
+    const own = { id: "d2", title: "Notes", filed_on: null, side_id: "s1", visibility: "side", content_sha256: "cd" };
+    expect(() => caseExportRecords({ ...input, documents: [own] })).toThrow();
+    expect(() => caseExportRecords({ ...input, ownPrivateOf: "s2", documents: [own] })).toThrow();
   });
 
   it("signs with the manifest key and checks the signature", () => {

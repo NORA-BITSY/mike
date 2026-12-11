@@ -136,15 +136,16 @@ returns text[] language sql as $$
   from public.nora_case_enrichment_for(p_case, p_user, p_shared_only) e
   join public.nora_case_documents cd on cd.id = e.case_document_id;
 $$;
-create function pg_temp.exported(p_case uuid, p_user uuid)
+-- An export's documents, passages and findings, as the service reads them.
+create function pg_temp.exported(p_case uuid, p_user uuid, p_own_private boolean default false)
 returns text[] language sql as $$
   select coalesce(array_agg(distinct cd.title order by cd.title), '{}')
   from (
-    select id from public.nora_case_export_documents(p_case, p_user)
+    select id from public.nora_case_export_documents(p_case, p_user, p_own_private)
     union all
-    select case_document_id from public.nora_case_export_passages(p_case, p_user)
+    select case_document_id from public.nora_case_export_passages(p_case, p_user, p_own_private)
     union all
-    select case_document_id from public.nora_case_enrichment_for(p_case, p_user, true)
+    select case_document_id from public.nora_case_enrichment_for(p_case, p_user, not p_own_private)
   ) x
   join public.nora_case_documents cd on cd.id = x.id;
 $$;
@@ -220,7 +221,7 @@ select pg_temp.expect(
   pg_temp.enriched(pg_temp.v('other_case'), '00000000-0000-4000-8000-0000000000c1', false) = array['Foreign case filing'],
   'the outsider sees their own case''s findings');
 
--- 4. Export: shared documents only, for every reader, own side included. ----
+-- 4. Export by default: shared documents only; even the reader's own private ones stay out. ---
 select pg_temp.expect(
   pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000f1') = array['Packet (pages 1-2)', 'Visitation order'],
   'the father''s export holds shared filings only, not his own private notes');
@@ -235,13 +236,33 @@ select pg_temp.expect(
   pg_temp.exported(pg_temp.v('other_case'), '00000000-0000-4000-8000-0000000000c1') = array['Foreign case filing'],
   'each case exports only its own documents');
 
+-- 4b. Opting in adds the exporter's own side's private documents, never another side's.
+select pg_temp.expect(
+  pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000f1', true)
+    = array['Father notes', 'Packet (pages 1-2)', 'Visitation order'],
+  'the father''s opt-in export adds his own private notes and nothing of the agency''s');
+select pg_temp.expect(
+  pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000a1', true)
+    = array['Agency memo', 'Packet (pages 1-2)', 'Visitation order'],
+  'the agency''s opt-in export adds its own memo and never the father''s notes');
+select pg_temp.expect(
+  (select bool_and(visibility = 'shared' or side_id = (select side_id from public.nora_case_members
+     where case_id = pg_temp.v('case') and user_id = '00000000-0000-4000-8000-0000000000f1'))
+   from public.nora_case_export_documents(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000f1', true)),
+  'every private document in an opt-in export is the exporter''s own side''s, and is marked private');
+select pg_temp.expect(
+  pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000c1', true) = '{}'
+  and pg_temp.exported(pg_temp.v('other_case'), '00000000-0000-4000-8000-0000000000f1', true) = '{}',
+  'opting in gives an outsider nothing');
+
 -- 5. A removed member loses findings and export with membership. -------------
 update public.nora_case_members set removed_at = now()
 where case_id = pg_temp.v('case') and user_id = '00000000-0000-4000-8000-0000000000a1';
 select pg_temp.expect(
   pg_temp.enriched(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000a1', false) = '{}'
-  and pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000a1') = '{}',
-  'a removed member gets nothing');
+  and pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000a1') = '{}'
+  and pg_temp.exported(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000a1', true) = '{}',
+  'a removed member gets nothing, opted in or not');
 
 -- 6. Client roles cannot reach the tables or functions. -----------------------
 reset role;
@@ -251,8 +272,8 @@ select pg_temp.expect(
   and not has_function_privilege(r, 'public.nora_replace_case_document_enrichment(uuid, text, text, text, text, integer, jsonb)', 'execute')
   and not has_function_privilege(r, 'public.nora_case_visible_documents(uuid, uuid, boolean)', 'execute')
   and not has_function_privilege(r, 'public.nora_case_enrichment_for(uuid, uuid, boolean)', 'execute')
-  and not has_function_privilege(r, 'public.nora_case_export_documents(uuid, uuid)', 'execute')
-  and not has_function_privilege(r, 'public.nora_case_export_passages(uuid, uuid)', 'execute'),
+  and not has_function_privilege(r, 'public.nora_case_export_documents(uuid, uuid, boolean)', 'execute')
+  and not has_function_privilege(r, 'public.nora_case_export_passages(uuid, uuid, boolean)', 'execute'),
   r || ' cannot read findings or call enrichment and export functions')
 from unnest(array['anon', 'authenticated']) r;
 

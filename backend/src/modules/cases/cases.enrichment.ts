@@ -10,8 +10,9 @@
 //
 // Reading: a reader sees findings only on documents they may see (the
 // search rule). The export keeps to shared documents, whichever side filed
-// them, and never includes any side's private documents, the caller's own
-// included, so a file handed to the other side holds nothing new to them.
+// them. The caller's own side's private documents go in only when they opt
+// in at export time (includeOwnPrivate); the file then says so in its
+// sealed manifest. Another side's private documents never go in.
 
 import { enqueueDbJob } from "../../lib/dbq/enqueue";
 import { NonRetryableJobError } from "../../lib/dbq/runner";
@@ -251,15 +252,20 @@ export async function getCaseEnrichment(
 
 export async function exportCaseCollection(
   db: Db,
-  input: { userId: string; userEmail?: string; caseId: string; now?: Date },
+  input: { userId: string; userEmail?: string; caseId: string; includeOwnPrivate?: unknown; now?: Date },
 ): Promise<ServiceResult<{ filename: string; contentType: string; body: string }>> {
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
-  const args = { p_case_id: input.caseId, p_user_id: input.userId };
+  const flag = input.includeOwnPrivate;
+  if (flag !== undefined && flag !== "" && !["true", "false", "1", "0", true, false].includes(flag as string | boolean)) {
+    return failure("validation", "include_private must be true or false.");
+  }
+  const withPrivate = flag === true || flag === "true" || flag === "1";
+  const args = { p_case_id: input.caseId, p_user_id: input.userId, p_include_own_private: withPrivate };
   const [docs, passages, items] = await Promise.all([
     db.rpc("nora_case_export_documents", args),
     db.rpc("nora_case_export_passages", args),
-    readItems(db, input.caseId, input.userId, true),
+    readItems(db, input.caseId, input.userId, !withPrivate),
   ]);
   if (docs.error) return internalFailure(docs.error);
   if (passages.error) return internalFailure(passages.error);
@@ -269,6 +275,7 @@ export async function exportCaseCollection(
   const body = buildCaseExportJsonl({
     case: { id: seat.data.case_id, case_number: seat.data.case_number, title: seat.data.title },
     exportedAt,
+    ownPrivateOf: withPrivate ? seat.data.side_id : null,
     documents: (docs.data ?? []) as ExportDocument[],
     passages: ((passages.data ?? []) as ExportPassage[]).map((p) => ({ ...p, id: Number(p.id) })),
     items: items.data,
@@ -278,8 +285,8 @@ export async function exportCaseCollection(
     userEmail: input.userEmail,
     action: "case.collection.exported",
     title: seat.data.title,
-    detail: { case_id: input.caseId, side_id: seat.data.side_id, kind: "jsonl" },
+    detail: { case_id: input.caseId, side_id: seat.data.side_id, kind: withPrivate ? "jsonl_with_own_private" : "jsonl" },
   });
   const stem = `case-${(seat.data.case_number ?? seat.data.case_id).replace(/[^A-Za-z0-9-]+/g, "-")}-${exportedAt.slice(0, 10)}`;
-  return ok({ filename: `${stem}.jsonl`, contentType: "application/x-ndjson; charset=utf-8", body });
+  return ok({ filename: `${stem}${withPrivate ? "-with-private" : ""}.jsonl`, contentType: "application/x-ndjson; charset=utf-8", body });
 }
