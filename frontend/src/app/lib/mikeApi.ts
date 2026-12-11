@@ -6184,3 +6184,31 @@ export async function previewPackDraft(
 export async function exportPackDraft(draftId: string): Promise<PackDraftExport> {
     return apiRequest<PackDraftExport>("packs.export", packDraftPath(draftId, "/export"));
 }
+
+// ── In-app notices acknowledged once per user (NORA One alpha) ──────────────
+
+export type NoticeKey = "nora-alpha-v1";
+
+export interface NoticeAcknowledgement {
+    notice_key: NoticeKey;
+    acknowledged_at: string | null;
+}
+
+export async function getNoticeAcknowledgement(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return apiRequest<NoticeAcknowledgement>(
+        "notices.get",
+        `/notices/${encodeURIComponent(noticeKey)}`,
+    );
+}
+
+export async function acknowledgeNotice(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return postJson(
+        "notices.acknowledge",
+        `/notices/${encodeURIComponent(noticeKey)}/acknowledge`,
+        {},
+    );
+}
