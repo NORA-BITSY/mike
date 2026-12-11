@@ -20,6 +20,7 @@ import { inputHash, isCurrent, STAGE_VERSIONS } from "../../lib/ingest/inputHash
 import { pageSignatures, SIGNATURE_VERSION, type PageSignature } from "../../lib/ingest/nearDuplicates";
 import { getEmbedder, type Embedder } from "../../lib/search/embeddings";
 import { PASSAGE_OVERLAP, PASSAGE_WORDS, passagesFromPages, type Passage } from "../../lib/search/passages";
+import { getReranker, orderByScores } from "../../lib/search/reranker";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
@@ -30,6 +31,8 @@ import { requireMembership } from "./cases.shared";
 export const MAX_SEARCH_QUERY = 300;
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;
+/** Candidates the reranker reads when it is on: at least this many. */
+export const RERANK_POOL = 30;
 
 // ---------------------------------------------------------------------------
 // Indexing
@@ -270,6 +273,8 @@ export type CaseSearchView = {
   query: string;
   /** "hybrid" when the meaning model took part, "keyword" otherwise. */
   mode: "hybrid" | "keyword";
+  /** True when the rerank model put the results in its order. */
+  reranked: boolean;
   results: CaseSearchResult[];
   coverage: CaseSearchCoverage;
 };
@@ -286,6 +291,33 @@ type SearchRow = {
   meaning_rank: number | null;
   score: number;
 };
+
+/**
+ * The rows in the rerank model's order, or null to keep the fused order.
+ * Only passages the search function already returned for this reader are
+ * read, by id, so reranking never widens what the reader can see.
+ */
+async function rerankRows(
+  db: Db,
+  reranker: NonNullable<Awaited<ReturnType<typeof getReranker>>>,
+  query: string,
+  rows: SearchRow[],
+): Promise<SearchRow[] | null> {
+  try {
+    const ids = rows.map((r) => r.passage_id);
+    const { data, error } = await db.from("nora_case_document_passages").select("id, body").in("id", ids);
+    if (error) throw error;
+    const bodies = new Map(((data ?? []) as Array<{ id: number; body: string }>).map((p) => [Number(p.id), p.body]));
+    if (ids.some((id) => !bodies.has(Number(id)))) return null;
+    const scores = await reranker.score(query, ids.map((id) => bodies.get(Number(id)) as string));
+    return orderByScores(rows, scores);
+  } catch (error) {
+    console.error("[case-search] reranking failed; keeping the fused order", {
+      kind: (error as { code?: string }).code ?? "rerank.failed",
+    });
+    return null;
+  }
+}
 
 export async function searchCase(
   db: Db,
@@ -318,15 +350,26 @@ export async function searchCase(
     }
   }
 
+  const reranker = await getReranker();
   const { data, error } = await db.rpc("nora_search_case_passages", {
     p_case_id: input.caseId,
     p_user_id: input.userId,
     p_query: query,
     p_embedding: vector ? `[${vector.join(",")}]` : null,
     p_embedding_model: vector && embedder ? embedder.model : null,
-    p_limit: limit,
+    p_limit: reranker ? Math.min(MAX_SEARCH_LIMIT, Math.max(limit, RERANK_POOL)) : limit,
   });
   if (error) return internalFailure(error);
+  let rows = (data ?? []) as SearchRow[];
+  let reranked = false;
+  if (reranker && rows.length > 1) {
+    const ordered = await rerankRows(db, reranker, query, rows);
+    if (ordered) {
+      rows = ordered;
+      reranked = true;
+    }
+  }
+  rows = rows.slice(0, limit);
   const { data: cov, error: covError } = await db.rpc("nora_case_search_coverage", {
     p_case_id: input.caseId,
     p_user_id: input.userId,
@@ -343,8 +386,9 @@ export async function searchCase(
   return ok({
     query,
     mode: vector ? "hybrid" : "keyword",
+    reranked,
     coverage,
-    results: ((data ?? []) as SearchRow[]).map((r) => ({
+    results: rows.map((r) => ({
       case_document_id: r.case_document_id,
       title: r.title,
       filed_on: r.filed_on,

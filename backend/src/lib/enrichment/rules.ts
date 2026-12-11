@@ -4,10 +4,11 @@
 //
 // Deliberately narrow. People are found only beside a title or role
 // ("Judge Alma Pierce", "Attorney ..."); there is no general name
-// recogniser. Citations are Wisconsin public-domain cites and the common
-// reporters, not everything Eyecite would read. Key facts come only from
-// the model pass.
+// recogniser. Citations and statutes come from lib/citations (US federal and
+// state reporters, public-domain cites and state codes; a bare "§ 48.355"
+// is read as the case's own state). Key facts come only from the model pass.
 
+import { findCitations } from "../citations";
 import { isoFromLongDate, isoFromNumericDate } from "../docket/pageSignals";
 import type { EnrichmentCandidate, EnrichmentKind } from "./types";
 
@@ -88,30 +89,6 @@ const RULES: Rule[] = [
         .replace(/\b(?:Iv|Ii?i?)\b/g, (r) => r.toUpperCase()),
   },
   {
-    kind: "statute",
-    name: "rules:statute_wis",
-    rx: /(?:Wis\.\s*Stat\.\s*(?:§§?\s*)?|§§?\s*|(?<![A-Za-z])ss?\.\s+)(\d{1,3}\.\d{2,5}(?:\(\w{1,4}\))*)/g,
-    value: (m) => `Wis. Stat. § ${m[1]}`,
-  },
-  {
-    kind: "statute",
-    name: "rules:statute_usc",
-    rx: /\b(\d{1,2})\s+U\.\s?S\.\s?C\.\s*§*\s*(\d+[a-z]?(?:\(\w{1,4}\))*)/g,
-    value: (m) => `${m[1]} U.S.C. § ${m[2]}`,
-  },
-  {
-    kind: "citation",
-    name: "rules:citation_wi",
-    rx: /\b(\d{4})\s+(WI(?:\s+App)?)\s+(\d{1,4})\b/g,
-    value: (m) => `${m[1]} ${m[2].replace(/\s+/g, " ")} ${m[3]}`,
-  },
-  {
-    kind: "citation",
-    name: "rules:citation_reporter",
-    rx: /\b(\d{1,4})\s+(Wis\.\s?2d|N\.W\.\s?[23]d|N\.W\.|U\.S\.|S\.\s?Ct\.|L\.\s?Ed\.\s?2d|F\.\s?[234]d|F\.\s?Supp\.(?:\s?[23]d)?)\s+(\d{1,5})\b/g,
-    value: (m) => `${m[1]} ${m[2].replace(/\s+/g, " ")} ${m[3]}`,
-  },
-  {
     kind: "person",
     name: "rules:person_titled",
     rx: new RegExp(String.raw`\b(${titleRx})\s+(${NAME})`, "g"),
@@ -172,9 +149,13 @@ function docType(body: string): EnrichmentCandidate | null {
 
 /**
  * Everything the rules find in one passage. firstOfDocument marks page 1's
- * first passage, the only place a document type is read from.
+ * first passage, the only place a document type is read from. jurisdiction
+ * is the case's (nora_cases.jurisdiction), used for bare section numbers.
  */
-export function ruleCandidates(body: string, opts: { firstOfDocument?: boolean } = {}): EnrichmentCandidate[] {
+export function ruleCandidates(
+  body: string,
+  opts: { firstOfDocument?: boolean; jurisdiction?: string | null } = {},
+): EnrichmentCandidate[] {
   const out: EnrichmentCandidate[] = [];
   for (const rule of RULES) {
     rule.rx.lastIndex = 0;
@@ -195,6 +176,16 @@ export function ruleCandidates(body: string, opts: { firstOfDocument?: boolean }
       out.push({ kind: rule.kind, value, quote, quoteStart, method: rule.name, ...(detail ? { detail } : {}) });
     }
   }
+  for (const c of findCitations(body, { jurisdiction: opts.jurisdiction })) {
+    out.push({
+      kind: c.type === "statute" ? "statute" : "citation",
+      value: c.value,
+      quote: c.quote,
+      quoteStart: c.start,
+      method: c.type === "statute" ? "rules:statute" : `rules:citation_${c.type}`,
+      detail: { ...c.detail, ...(c.jurisdiction ? { jurisdiction: c.jurisdiction } : {}) },
+    });
+  }
   if (opts.firstOfDocument) {
     const t = docType(body);
     if (t) out.push(t);
@@ -203,4 +194,4 @@ export function ruleCandidates(body: string, opts: { firstOfDocument?: boolean }
 }
 
 /** Bump when a rule changes, so documents are enriched again. */
-export const RULES_VERSION = "rules-2026-12-11.1";
+export const RULES_VERSION = "rules-2026-12-11.2";

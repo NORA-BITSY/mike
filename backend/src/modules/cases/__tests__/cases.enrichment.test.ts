@@ -21,7 +21,7 @@ const PASSAGES = "b".repeat(64);
 const seat = { case_id: CASE, side_id: "s", status: "active", title: "In re A.B.", case_number: "2099JC000123" };
 const job = (payload: Record<string, unknown>) =>
   ({ id: "j", kind: "case.enrich", payload, attempts: 0, max_attempts: 3 }) as unknown as DbJob;
-const BODY = "Case 2099JC000123. Hearing on March 3, 2099 before Judge Alma Pierce.";
+const BODY = "Case 2099JC000123. Hearing on March 3, 2099 before Judge Alma Pierce under § 260C.301.";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -33,25 +33,32 @@ describe("handleCaseEnrich", () => {
   it("stores rule findings with their passage and quote, and no model pass by default", async () => {
     vi.stubEnv("NORA_ENRICHMENT_MODEL", "on"); // on, but managed models are off: still no model pass
     const fake = scriptedDb([
-      { table: "nora_case_documents", data: { id: FILED, content_sha256: SHA, withdrawn_at: null } },
+      { table: "nora_case_documents", data: { id: FILED, case_id: CASE, content_sha256: SHA, withdrawn_at: null } },
       { table: "nora_case_document_enrichment_index", data: [] },
       { table: "nora_case_document_search_index", data: { input_hash: PASSAGES } },
       { table: "nora_case_document_passages", data: [{ id: 41, page_start: 1, passage_index: 0, body: BODY }] },
+      { table: "nora_cases", data: { jurisdiction: "us-mn" } },
       { rpc: "nora_replace_case_document_enrichment", data: 4 },
       { table: "nora_case_document_enrichment_index", op: "update" },
     ]);
     const out = await handleCaseEnrich(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toEqual({ outcome: "enriched", passages: 1, rules_kept: 4, rules_refused: 0 });
-    expect(fake.calls[5].payload).toEqual({ input_hash: enrichmentInputHash("rules", SHA, PASSAGES, RULES_VERSION) });
+    expect(fake.calls[4].filters).toEqual([["eq", "id", CASE]]);
+    expect(fake.calls[6].payload).toEqual({ input_hash: enrichmentInputHash("rules", SHA, PASSAGES, RULES_VERSION) });
     fake.done();
-    const args = fake.calls[4].args as { p_source: string; p_version: string; p_items: Array<Record<string, unknown>> };
+    const args = fake.calls[5].args as { p_source: string; p_version: string; p_items: Array<Record<string, unknown>> };
     expect(args.p_source).toBe("rules");
     expect(args.p_version).toBe(RULES_VERSION);
     for (const item of args.p_items) {
       expect(item.passage_id).toBe(41);
       expect(BODY.slice(item.quote_start as number, (item.quote_start as number) + (item.quote as string).length)).toBe(item.quote);
     }
-    expect(args.p_items.map((i) => i.kind).sort()).toEqual(["case_number", "date", "person"]);
+    expect(args.p_items.map((i) => i.kind).sort()).toEqual(["case_number", "date", "person", "statute"]);
+    // The case's state reads the bare section.
+    expect(args.p_items.find((i) => i.kind === "statute")).toMatchObject({
+      value: "Minn. Stat. § 260C.301",
+      detail: { jurisdiction: "us-mn", assumed: "case_jurisdiction" },
+    });
   });
 
   it("skips a document already enriched from the same bytes with the same rules", async () => {
@@ -75,6 +82,7 @@ describe("handleCaseEnrich", () => {
       },
       { table: "nora_case_document_search_index", data: { input_hash: "c".repeat(64) } },
       { table: "nora_case_document_passages", data: [] },
+      { table: "nora_cases", data: { jurisdiction: "us-wi" } },
       { rpc: "nora_replace_case_document_enrichment", data: 0 },
       { table: "nora_case_document_enrichment_index", op: "update" },
     ]);

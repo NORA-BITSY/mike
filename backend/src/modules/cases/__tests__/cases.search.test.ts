@@ -11,6 +11,7 @@ vi.mock("../cases.docket", async (importOriginal) => ({
 import { EMBEDDING_DIMENSIONS, setEmbedderForTests, type Embedder } from "../../../lib/search/embeddings";
 import type { DbJob } from "../../../lib/dbq/types";
 import { searchIndexInputHash } from "../cases.search";
+import { setRerankerForTests, type Reranker } from "../../../lib/search/reranker";
 import { handleCaseSearchIndex, searchCase } from "../cases.service";
 
 // Who may see which passage is decided in the database
@@ -52,6 +53,7 @@ function model(over: Partial<Embedder> = {}): Embedder {
 
 afterEach(() => {
   setEmbedderForTests(null);
+  setRerankerForTests(null);
   vi.clearAllMocks();
 });
 
@@ -126,6 +128,74 @@ describe("searchCase", () => {
     const result = await searchCase(fake.db, { userId: USER, caseId: CASE, query: "visits" });
     expect((fake.calls[1].args as Record<string, unknown>).p_embedding).toBeNull();
     expect(result).toMatchObject({ ok: true, data: { mode: "keyword", results: [] } });
+  });
+});
+
+describe("searchCase with the reranker", () => {
+  const rows = [
+    hit({ passage_id: 1, page_start: 1 }),
+    hit({ passage_id: 2, page_start: 2 }),
+    hit({ passage_id: 3, page_start: 3 }),
+  ];
+  const bodies = [
+    { id: 1, body: "unrelated fees" },
+    { id: 2, body: "visits twice a week" },
+    { id: 3, body: "visits" },
+  ];
+  const byLength = (): Reranker => ({
+    model: "test-rerank",
+    score: vi.fn(async (_q: string, passages: readonly string[]) => passages.map((p) => (p.includes("visits") ? p.length : -1))),
+  });
+
+  it("asks for a wider pool, reads only the returned passages, reorders and cuts to the limit", async () => {
+    setEmbedderForTests(async () => null);
+    const reranker = byLength();
+    setRerankerForTests(async () => reranker);
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat] },
+      { rpc: "nora_search_case_passages", data: rows },
+      { table: "nora_case_document_passages", data: bodies },
+      { rpc: "nora_case_search_coverage", data: coverage },
+    ]);
+    const result = await searchCase(fake.db, { userId: USER, caseId: CASE, query: "visits", limit: "2" });
+    expect((fake.calls[1].args as Record<string, unknown>).p_limit).toBe(30);
+    expect(fake.calls[2].filters).toEqual([["in", "id", [1, 2, 3]]]);
+    expect(reranker.score).toHaveBeenCalledWith("visits", ["unrelated fees", "visits twice a week", "visits"]);
+    expect(result).toMatchObject({ ok: true, data: { reranked: true, results: [{ page: 2 }, { page: 3 }] } });
+    if (result.ok) expect(result.data.results).toHaveLength(2);
+    fake.done();
+  });
+
+  it("keeps the fused order when the model throws or a passage is missing", async () => {
+    setEmbedderForTests(async () => null);
+    for (const [reranker, found] of [
+      [{ model: "x", score: vi.fn(async () => Promise.reject(new Error("onnx"))) }, bodies],
+      [byLength(), bodies.slice(1)],
+    ] as Array<[Reranker, typeof bodies]>) {
+      setRerankerForTests(async () => reranker);
+      const fake = scriptedDb([
+        { rpc: "nora_case_memberships", data: [seat] },
+        { rpc: "nora_search_case_passages", data: rows },
+        { table: "nora_case_document_passages", data: found },
+        { rpc: "nora_case_search_coverage", data: coverage },
+      ]);
+      const result = await searchCase(fake.db, { userId: USER, caseId: CASE, query: "visits" });
+      expect(result).toMatchObject({ ok: true, data: { reranked: false, results: [{ page: 1 }, { page: 2 }, { page: 3 }] } });
+    }
+  });
+
+  it("does not read passages when the reranker is off", async () => {
+    setEmbedderForTests(async () => null);
+    setRerankerForTests(async () => null);
+    const fake = scriptedDb([
+      { rpc: "nora_case_memberships", data: [seat] },
+      { rpc: "nora_search_case_passages", data: rows },
+      { rpc: "nora_case_search_coverage", data: coverage },
+    ]);
+    const result = await searchCase(fake.db, { userId: USER, caseId: CASE, query: "visits" });
+    expect((fake.calls[1].args as Record<string, unknown>).p_limit).toBe(20);
+    expect(result).toMatchObject({ ok: true, data: { reranked: false } });
+    fake.done();
   });
 });
 

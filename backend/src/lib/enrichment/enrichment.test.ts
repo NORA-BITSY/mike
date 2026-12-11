@@ -13,7 +13,7 @@ const PAGE =
   "Next review 06/01/2025. Filed 13/45/2025.";
 
 describe("rules", () => {
-  const found = ruleCandidates(PAGE, { firstOfDocument: true });
+  const found = ruleCandidates(PAGE, { firstOfDocument: true, jurisdiction: "us-wi" });
   const of = (kind: string) => found.filter((c) => c.kind === kind).map((c) => c.value);
 
   it("finds case numbers, dates, courts, statutes, citations and titled people", () => {
@@ -29,7 +29,7 @@ describe("rules", () => {
 
   it("drops impossible dates and reads document type only on page 1", () => {
     expect(of("date")).not.toContain(null);
-    expect(ruleCandidates(PAGE).some((c) => c.kind === "document_type")).toBe(false);
+    expect(ruleCandidates(PAGE, { jurisdiction: "us-wi" }).some((c) => c.kind === "document_type")).toBe(false);
   });
 
   it("quotes its source exactly, every time", () => {
