@@ -6,9 +6,8 @@ import {
   GENERIC_TRACK_GROUPS,
   TRACK_ROUTE_GROUP,
   caseTypeOf,
-  trackGroupsFor,
-  trackRouteAllowed,
 } from "../cases.caseTypes";
+import { trackGroupsFor, trackRouteAllowed } from "../cases.practiceModules";
 import { TRACK_ROUTES } from "../cases.tracking";
 
 describe("case types", () => {

@@ -51,8 +51,9 @@ v2 build (housing, Section 504 school accommodations, benefits).
 **Every case type gets the generic workspace:** the shared and private
 record, documents (evidence), orders with their clauses and requirements
 (orders and compliance), stage claims, flags, the communications track, the
-report. **A case type may add tracks**; today only CHIPS does
-(visitation, permanency, barriers, assistance). A **pack** written for the
+report. **A practice module may add tracks** (see
+[nora-practice-modules.md](nora-practice-modules.md)); today only the
+child-welfare module does (visitation, permanency, barriers, assistance). A **pack** written for the
 case type and the state adds the manifest (which documents the file should
 hold), clocks (deadlines) and flag rules. With no pack the case still works;
 it shows no manifest and says so.

@@ -24,8 +24,11 @@ had nowhere to record a judgment, an injunction or a payment.
   returns `order_kinds`, `requirement_categories` and `party_roles` for the
   case, with `source` saying where the offer came from:
   1. the case's jurisdiction pack, when it has a `vocabulary` block;
-  2. otherwise the defaults of the case's practice area
-     (`DEFAULT_VOCABULARY` in `modules/cases/cases.vocabulary.ts`).
+  2. otherwise the lists of the case's practice module, when it brings any
+     (child welfare does, see [nora-practice-modules.md](nora-practice-modules.md));
+  3. otherwise the defaults of the case's practice area
+     (`DEFAULT_VOCABULARY` in `modules/cases/cases.vocabulary.ts`), or the
+     generic lists.
   Child-welfare cases keep exactly the values they had.
 - **Offering is not enforcing.** The server accepts every core value for
   every case. A pack that leaves a value out hides it from the picker, but an

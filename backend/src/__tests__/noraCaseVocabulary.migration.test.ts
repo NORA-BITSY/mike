@@ -6,8 +6,7 @@ import { getPack, listPacks } from "../lib/jurisdictionPacks";
 import { validatePack } from "../lib/jurisdictionPacks/validate";
 import {
   CASE_TYPES,
-  DEFAULT_VOCABULARY,
-  PRACTICE_AREAS,
+  areaVocabulary,
   vocabularyFor,
 } from "../modules/cases/cases.service";
 
@@ -60,9 +59,9 @@ describe("the NORA case vocabulary migration", () => {
 });
 
 describe("offered vocabulary", () => {
-  it("gives every practice area core values, without repeats, always including other", () => {
-    for (const area of PRACTICE_AREAS) {
-      const { order_kinds, requirement_categories } = DEFAULT_VOCABULARY[area];
+  it("gives every case type core values, without repeats, always including other", () => {
+    for (const area of CASE_TYPES) {
+      const { order_kinds, requirement_categories } = areaVocabulary(area);
       for (const [list, core] of [
         [order_kinds, ORDER_KINDS],
         [requirement_categories, REQUIREMENT_CATEGORIES],

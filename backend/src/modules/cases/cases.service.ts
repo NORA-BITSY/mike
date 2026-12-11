@@ -78,13 +78,19 @@ export {
   CASE_TYPES,
   CASE_TYPE_DEFINITIONS,
   DEFAULT_CASE_TYPE,
-  trackGroupsFor,
   type CaseType,
   type TrackGroup,
   PRACTICE_AREAS,
   practiceAreaOf,
   type PracticeArea,
 } from "./cases.caseTypes";
+export {
+  CHILD_WELFARE_MODULE,
+  PRACTICE_MODULES,
+  practiceModulesFor,
+  trackGroupsFor,
+  type PracticeModule,
+} from "./cases.practiceModules";
 export {
   PARTY_ENTITIES,
   PARTY_ROLES,
@@ -100,6 +106,7 @@ export {
 } from "./cases.parties";
 export {
   DEFAULT_VOCABULARY,
+  areaVocabulary,
   getCaseVocabulary,
   vocabularyFor,
   type CaseVocabulary,

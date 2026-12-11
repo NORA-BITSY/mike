@@ -16,7 +16,8 @@ import type { Flag } from "../../lib/jurisdictionPacks";
 import type { Db } from "../../lib/supabase";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
-import { caseTypeOf, trackGroupsFor, trackRouteAllowed, type TrackGroup } from "./cases.caseTypes";
+import { caseTypeOf, type TrackGroup } from "./cases.caseTypes";
+import { trackGroupsFor, trackRouteAllowed } from "./cases.practiceModules";
 import { evaluateCaseRecord, flagsWithResolutions } from "./cases.manifest";
 import {
   evidenceOf,
