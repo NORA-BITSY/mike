@@ -13,15 +13,13 @@
 // --model uses the boundary model configured in DOCKET_SPLIT_MODEL (see
 // docs/phase5-docket-loading.md); it sends page text to that provider.
 // Reads only the streams named in the labels file. Writes only --out.
+// To generate a made-up docket, predict and score in one go, use
+// `npm run eval:docket-split` (scripts/docket-split-eval/README.md).
 
-import { readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { crc32 } from "node:zlib";
+import { writeFile } from "node:fs/promises";
 
 import { boundaryModelFromEnv } from "../src/lib/docket/boundaryModel";
-import { stripStamps } from "../src/lib/docket/pageSignals";
-import { splitPages } from "../src/lib/docket/splitter";
-import { extractPdfPageTexts } from "../src/lib/pdfText";
+import { predictStreams } from "./docket-split-eval/predict";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -40,34 +38,14 @@ async function main(): Promise<void> {
   if (process.argv.includes("--model") && !model) {
     throw new Error("--model given but DOCKET_SPLIT_MODEL is not set");
   }
-  const streamsDir = path.join(path.dirname(path.resolve(labels)), "streams");
-  const lines = (await readFile(labels, "utf8")).split("\n").filter(Boolean);
-  const preds: Record<string, number[]> = {};
-  let undecided = 0;
-  let modelDecided = 0;
-  for (const line of lines) {
-    const s = JSON.parse(line) as {
-      stream: string;
-      split: string;
-      docs: Array<{ source: string; start: number; end: number }>;
-    };
-    if (split !== "all" && s.split !== split) continue;
-    const bytes = await readFile(path.join(streamsDir, `${s.stream}.pdf`));
-    const texts = await extractPdfPageTexts(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    );
-    if (!texts) throw new Error(`${s.stream} could not be read`);
-    const stripped = new Set<number>();
-    for (const d of s.docs) {
-      const h = (crc32(Buffer.from(path.basename(d.source) + stripSeed, "utf8")) % 1000) / 1000;
-      if (strip || h < stripFraction) for (let i = d.start; i <= d.end; i++) stripped.add(i);
-    }
-    const input = texts.map((t, i) => (stripped.has(i) ? stripStamps(t) : t));
-    const result = await splitPages(input, { model });
-    preds[s.stream] = result.segments.map((seg) => seg.firstPage);
-    undecided += result.undecided;
-    modelDecided += result.modelDecided;
-  }
+  const { preds, undecided, modelDecided } = await predictStreams({
+    labels,
+    split,
+    stripAll: strip,
+    stripFraction,
+    stripSeed,
+    model,
+  });
   await writeFile(out, JSON.stringify(preds));
   console.error(
     `${Object.keys(preds).length} streams; ${undecided} pairs left open by the rules; ${modelDecided} decided by the model`,

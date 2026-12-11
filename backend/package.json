@@ -16,6 +16,7 @@
     "sync:workflows": "node dist/jobs/syncWorkflows.js",
     "test": "vitest run",
     "test:stack": "bash scripts/test-stack.sh",
+    "eval:docket-split": "tsx scripts/docket-split-eval/run.ts",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
     "backfill:document-text": "node dist/jobs/backfillDocumentText.js",
