@@ -367,7 +367,7 @@ export async function createCase(
   }
   const jurisdiction = trimmed(input.body.jurisdiction) || "us-federal";
   if (!JURISDICTION_RE.test(jurisdiction)) {
-    return failure("validation", "jurisdiction must look like us-wi or us-wi-pierce.");
+    return failure("validation", "jurisdiction must look like us-wi or us-wi-dane.");
   }
   const caseNumberRaw = input.body.case_number;
   const caseNumber =

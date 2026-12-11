@@ -47,9 +47,9 @@ describe("secondPassConfig", () => {
 
 describe("secondPassPages", () => {
   it("returns each page's text and confidence", async () => {
-    const python = fakePython('{"pages": [{"text": "Case No. 2024JC000051", "confidence": 0.98}]}');
+    const python = fakePython('{"pages": [{"text": "Case No. 2099JC000451", "confidence": 0.98}]}');
     await expect(secondPassPages("/tmp/in.pdf", config(python))).resolves.toEqual([
-      { text: "Case No. 2024JC000051", confidence: 0.98 },
+      { text: "Case No. 2099JC000451", confidence: 0.98 },
     ]);
   });
 

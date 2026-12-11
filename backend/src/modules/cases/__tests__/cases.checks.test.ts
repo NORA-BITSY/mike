@@ -45,7 +45,7 @@ const seat = (over: Record<string, unknown> = {}) => ({
   case_id: CASE,
   title: "In re A.B.",
   jurisdiction: "us-wi",
-  case_number: "2024JC000051",
+  case_number: "2099JC000451",
   status: "active",
   created_at: "2026-12-09T00:00:00Z",
   updated_at: "2026-12-09T00:00:00Z",
@@ -97,7 +97,7 @@ function readsThenRecords() {
 describe("the case-number check job", () => {
   it("reads the searchable copy and records a match from the text layer", async () => {
     mocks.secondPassEnabled.value = true;
-    mocks.extractPdfText.mockResolvedValue("Case No. 2024JC000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 2099JC000451");
     const fake = readsThenRecords();
     await expect(handleCaseDocumentCheck(fake.db, job())).resolves.toMatchObject({
       outcome: "checked",
@@ -117,20 +117,20 @@ describe("the case-number check job", () => {
   });
 
   it("records a look-alike misreading with what was read, when there is no second pass", async () => {
-    mocks.extractPdfText.mockResolvedValue("Case No. 20243C000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 20993C000451");
     const fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
     expect(fake.calls[3].payload).toMatchObject({
       case_number_status: "corrected",
-      case_number_found: "20243C000051",
+      case_number_found: "20993C000451",
       engine: "text_layer",
     });
   });
 
   it("keeps the second pass's reading when it finds the number as printed", async () => {
     mocks.secondPassEnabled.value = true;
-    mocks.extractPdfText.mockResolvedValue("Case No. 20243C000051");
-    mocks.secondPassPages.mockResolvedValue([{ text: "Case No. 2024JC000051", confidence: 0.98 }]);
+    mocks.extractPdfText.mockResolvedValue("Case No. 20993C000451");
+    mocks.secondPassPages.mockResolvedValue([{ text: "Case No. 2099JC000451", confidence: 0.98 }]);
     const fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
     expect(mocks.secondPassPages).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ describe("the case-number check job", () => {
 
   it("keeps the text layer's answer when the second pass does no better or fails", async () => {
     mocks.secondPassEnabled.value = true;
-    mocks.extractPdfText.mockResolvedValue("Case No. 20243C000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 20993C000451");
     mocks.secondPassPages.mockResolvedValueOnce([{ text: "Notice", confidence: 0.9 }]);
     let fake = readsThenRecords();
     await handleCaseDocumentCheck(fake.db, job());
@@ -155,7 +155,7 @@ describe("the case-number check job", () => {
   });
 
   it("reads the file as filed when there is no searchable copy", async () => {
-    mocks.extractPdfText.mockResolvedValue("Case No. 2024JC000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 2099JC000451");
     const fake = scriptedDb([
       { rpc: "nora_case_memberships", data: [seat()] },
       { rpc: "nora_case_documents_for", data: [row({ pdf_storage_path: null })] },
@@ -167,7 +167,7 @@ describe("the case-number check job", () => {
   });
 
   it("does no work when the file, number and settings are unchanged since the last check", async () => {
-    mocks.extractPdfText.mockResolvedValue("Case No. 2024JC000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 2099JC000451");
     const first = readsThenRecords();
     await handleCaseDocumentCheck(first.db, job());
     const hash = (first.calls[3].payload as { input_hash: string }).input_hash;

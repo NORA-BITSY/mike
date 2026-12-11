@@ -50,7 +50,7 @@ node dist/jobs/backfillCaseSearch.js --enrichment --limit=5000
 
 | Kind | What the rules read |
 |---|---|
-| `case_number` | CCAP-style numbers (`2024JC000051`, `2099 JC 412`), normalized to 4+2+6 |
+| `case_number` | CCAP-style numbers (`2099JC000451`, `2099 JC 412`), normalized to 4+2+6 |
 | `date` | "March 3, 2099", "3/2/2099", "03-02-99"; impossible dates dropped; value is ISO |
 | `court` | Circuit Court (optionally "for X County"), Court of Appeals (with district), Supreme Court |
 | `statute` | Federal and state codes (`42 U.S.C. § 671(a)(15)`, `Minn. Stat. § 260C.301`, `Cal. Welf. & Inst. Code § 300`, `750 ILCS 5/602.7`, …). A bare `§ 48.355` (or `s. 48.363` in Wisconsin and Florida) is read as the case's own state; `detail.assumed` says so. See [nora-citations.md](nora-citations.md). |

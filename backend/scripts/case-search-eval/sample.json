@@ -4,7 +4,7 @@
     {"title": "Dispositional order", "pages": [
       "STATE OF WISCONSIN CIRCUIT COURT JUVENILE BRANCH. In the interest of R.T., a child. Case 2099JC000777. Dispositional order. The child shall be placed outside the home in a licensed foster home. The court finds that continued placement in the home would be contrary to the welfare of the child.",
       "Conditions for return. The parent shall complete an alcohol and drug assessment within thirty days and follow all treatment recommendations. The parent shall submit to random urinalysis as directed by the department. The parent shall maintain safe and stable housing.",
-      "Visitation. The parent shall have supervised visitation at the department office a minimum of two times per week for two hours. Visits may be expanded to unsupervised at the discretion of the department. So ordered by Judge Alma Pierce."
+      "Visitation. The parent shall have supervised visitation at the department office a minimum of two times per week for two hours. Visits may be expanded to unsupervised at the discretion of the department. So ordered by Judge Alma Reyes."
     ]},
     {"title": "Permanency plan", "pages": [
       "Permanency plan prepared by the county department of human services. The permanency goal is reunification with a concurrent goal of adoption. The child has been in out-of-home care for eleven months.",
@@ -15,9 +15,9 @@
       "Report to the court for the six month review hearing. Since the last hearing the mother tested positive for methamphetamine on two occasions and missed three scheduled drug screens.",
       "The child is doing well in the foster placement and is enrolled in second grade. The child's therapist reports progress with anxiety. The foster parents are willing to provide permanence."
     ]},
-    {"title": "Motion to compel mileage reimbursement", "pages": [
-      "Father moves the court for an order compelling the department to reimburse mileage for travel to court-ordered visits and services. Father has driven over 1,400 miles at his own expense and has not been repaid despite written requests.",
-      "Wherefore the father asks that the department pay the outstanding travel costs within fourteen days."
+    {"title": "Motion for transportation assistance", "pages": [
+      "The parent asks the court to order the agency to provide bus passes or reimburse travel costs for court-ordered visits and services. The parent has paid for every ride so far and written requests for help went unanswered.",
+      "Wherefore the parent asks that the agency repay the travel costs already spent within thirty days."
     ]},
     {"title": "Hair follicle test results", "pages": [
       "Laboratory report. Specimen type: hair. Collection date 2099-02-14. Panel: amphetamines, cocaine, opiates, PCP, THC. Result: negative for all analytes tested. Medical review officer: verified negative.",
@@ -45,7 +45,7 @@
     {"q": "random urinalysis", "doc": "Dispositional order", "page": 2, "kind": "words"},
     {"q": "parenting classes attendance", "doc": "Permanency plan", "page": 2, "kind": "words"},
     {"q": "methamphetamine positive test", "doc": "Court report for review hearing", "page": 1, "kind": "words"},
-    {"q": "mileage reimbursement", "doc": "Motion to compel mileage reimbursement", "page": 1, "kind": "words"},
+    {"q": "reimburse travel costs", "doc": "Motion for transportation assistance", "page": 1, "kind": "words"},
     {"q": "guardian ad litem fees", "doc": "Guardian ad litem fee petition", "page": 1, "kind": "words"},
     {"q": "notice of appeal court of appeals", "doc": "Notice of appeal", "page": 1, "kind": "words"},
     {"q": "chain of custody", "doc": "Hair follicle test results", "page": 2, "kind": "words"},
@@ -54,7 +54,7 @@
     {"q": "the agency never helped with rides", "doc": "Permanency plan", "page": 3, "kind": "meaning"},
     {"q": "clean drug test", "doc": "Hair follicle test results", "page": 1, "kind": "meaning"},
     {"q": "mom failed her drug tests", "doc": "Court report for review hearing", "page": 1, "kind": "meaning"},
-    {"q": "gas money for driving to appointments", "doc": "Motion to compel mileage reimbursement", "page": 1, "kind": "meaning"},
+    {"q": "gas money for driving to appointments", "doc": "Motion for transportation assistance", "page": 1, "kind": "meaning"},
     {"q": "why were my visits stopped", "doc": "Order suspending visitation", "page": 1, "kind": "meaning"},
     {"q": "how many hours did the child's lawyer bill", "doc": "Guardian ad litem fee petition", "page": 1, "kind": "meaning"},
     {"q": "I cannot afford the filing fee", "doc": "Declaration of indigency", "page": 1, "kind": "meaning"},

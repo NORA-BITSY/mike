@@ -180,7 +180,7 @@ describe("classifier", () => {
     classifyDocument(pack.documents, texts, texts.map((t, i) => pageSignals(t, i)));
 
   it("trusts the footer form first", () => {
-    const c = classify(["Genevieve Example Some heading\nJC-1611T, 11/23 Dispositional Order - Protection or Services with TPR Notice"]);
+    const c = classify(["Jane Sample Some heading\nJC-1611T, 11/23 Dispositional Order - Protection or Services with TPR Notice"]);
     expect(c).toMatchObject({ documentTypeId: "dispositional_order_tpr_notice", method: "form", formNumber: "JC-1611T", courtOrder: true });
   });
 

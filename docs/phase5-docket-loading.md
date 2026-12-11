@@ -20,7 +20,7 @@ writes nothing.
 
 1. **Split** (`splitter.ts`, `pageSignals.ts`). Rules over each neighbouring
    page pair, strongest first:
-   1. the clerk's e-filing stamp (`Case 2024JC000051 Document 116 Filed ...`):
+   1. the clerk's e-filing stamp (`Case 2099JC000451 Document 7 Filed ...`):
       any shared docket number means the same filing (a filing that attaches
       an earlier one carries both stamps);
    2. `Page k of n` right after `Page k-1 of n` continues;
@@ -122,7 +122,7 @@ Adopt button.
 
 ## Measured (2026-12-10)
 
-Splitter, on the hard test set built from the 2024JC000051 docket with
+Splitter, on the hard test set built from the private CHIPS test docket with
 `splitter_testset.py build --group-by-type` (39 test streams, 210 true
 boundaries), scored by `splitter_testset.py evaluate` on the output of
 `backend/scripts/docket-split-eval.ts`:

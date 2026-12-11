@@ -136,7 +136,7 @@ describe("reading a case's documents", () => {
           {
             case_document_id: FILED,
             case_number_status: "corrected",
-            case_number_found: "20243C000051",
+            case_number_found: "20993C000451",
             engine: "text_layer",
             checked_at: "2026-12-10T01:00:00Z",
           },
@@ -146,7 +146,7 @@ describe("reading a case's documents", () => {
     const result = await listCaseDocuments(fake.db, { userId: USER, caseId: CASE });
     expect(result.ok && result.data.documents[0].case_number_check).toEqual({
       status: "corrected",
-      found: "20243C000051",
+      found: "20993C000451",
       engine: "text_layer",
       checked_at: "2026-12-10T01:00:00Z",
     });

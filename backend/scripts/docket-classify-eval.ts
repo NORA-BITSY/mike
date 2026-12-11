@@ -2,7 +2,7 @@
 // titles say what each filing is.
 //
 //   npx tsx scripts/docket-classify-eval.ts --docket <folder of PDFs> \
-//     --manifest <manifest.tsv> [--out report.tsv]
+//     --manifest <manifest.tsv> [--overrides overrides.tsv] [--out report.tsv]
 //
 // manifest.tsv has columns docket_no, title, filename (the splitter test set
 // format). The expected pack type comes from the clerk's title through the
@@ -10,6 +10,11 @@
 // classifier's own rules (which read the PDF). Titles the table does not
 // cover expect no pack type. Proposed and declined filings expect none for
 // court orders: the order was not entered.
+//
+// --overrides is a TSV of docket_no and expected type for filings whose
+// clerk title is too terse for the table (checked by reading the PDF). It
+// describes one real docket, so it lives beside that docket, never in this
+// repository.
 //
 // Reads the PDFs; writes only --out. Runs the rules only, never a model.
 
@@ -33,7 +38,7 @@ const EXPECT: Array<[RegExp, string]> = [
   [/^Request for Perm(anency)? Hearing/i, "permanency_hearing_request"],
   [/^(Perm(anency)? Hearing Order|Permanency Hrg Order)/i, "permanency_hearing_order"],
   [/^(JD-1766 )?Request to Revise Dispo/i, "revision_request"],
-  [/^(Dispo Revision Order|ORDER APPEALED FROM - REVISION)/i, "revision_order"],
+  [/^Dispo(sitional)? Revision Order/i, "revision_order"],
   [/^Notice of Change (in )?Placement/i, "placement_change_notice"],
   [/^Order Change in Placement/i, "placement_change_order_out_to_out"],
   [/^NOTICE OF INTENT TO PURSUE POST-?DISPOSITI/i, "notice_of_intent"],
@@ -43,19 +48,18 @@ const EXPECT: Array<[RegExp, string]> = [
   [/^Notice of Hearing/i, "notice_of_hearing"],
   [/^Notice of Change of Address/i, "change_of_address_notice"],
   [/^Juvenile Court Record/i, "court_record_jd1779"],
-  [/^Exhibit_ (Hair Follicle Medical Review|Omega Hair|USDTL)/i, "test_lab_report"],
+  [/^Exhibit_? .*(Hair Follicle|Drug Test|Lab Report)/i, "test_lab_report"],
 ];
 
-/**
- * Filings whose clerk title is too terse for the table, checked by reading
- * the PDF on 2026-12-10.
- */
-const BY_DOCKET_NO: Record<string, string> = {
-  "127": "notice_of_appeal", // "Notice": the father's notice of appeal
-  "178": "notice_of_intent", // "Notice of Intent - Case ...": CA-110 notice
-  "270": "notice_of_appeal", // signed correction of the notice of appeal
-  "271": "transcript_statement", // corrected CA-130 statement on transcript
-};
+async function readOverrides(file: string | undefined): Promise<Record<string, string>> {
+  if (!file) return {};
+  const out: Record<string, string> = {};
+  for (const line of (await readFile(file, "utf8")).split("\n")) {
+    const [no, type] = line.split("\t").map((v) => v?.trim());
+    if (no && type && !no.startsWith("#")) out[no] = type;
+  }
+  return out;
+}
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -66,6 +70,7 @@ async function main(): Promise<void> {
   const docket = arg("--docket");
   const manifest = arg("--manifest");
   if (!docket || !manifest) throw new Error("--docket and --manifest are required");
+  const byDocketNo = await readOverrides(arg("--overrides"));
   const loaded = getPack("us-wi-chips");
   if (!loaded) throw new Error("pack us-wi-chips is missing");
   const rows = (await readFile(manifest, "utf8")).split("\n").slice(1).filter(Boolean).map((l) => l.split("\t"));
@@ -80,7 +85,7 @@ async function main(): Promise<void> {
   for (const [no, rawTitle, filename] of rows) {
     const proposed = /^(Proposed|Declined|Unsigned) - /i.test(rawTitle) || /^proposed/i.test(rawTitle);
     const title = rawTitle.replace(/^(Proposed|Declined) - /i, "");
-    let want = BY_DOCKET_NO[no] ?? EXPECT.find(([rx]) => rx.test(title))?.[1] ?? null;
+    let want = byDocketNo[no] ?? EXPECT.find(([rx]) => rx.test(title))?.[1] ?? null;
     const wantType = want ? loaded.pack.documents.find((d) => d.id === want) : null;
     if (proposed && wantType && /\border\b/i.test(wantType.title) && wantType.responsibleRole === "court") want = null;
     const bytes = await readFile(path.join(docket, filename));

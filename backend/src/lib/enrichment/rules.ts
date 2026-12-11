@@ -3,7 +3,7 @@
 // returns what it found with the exact text it found it in.
 //
 // Deliberately narrow. People are found only beside a title or role
-// ("Judge Alma Pierce", "Attorney ..."); there is no general name
+// ("Judge Alma Reyes", "Attorney ..."); there is no general name
 // recogniser. Citations and statutes come from lib/citations (US federal and
 // state reporters, public-domain cites and state codes; a bare "§ 48.355"
 // is read as the case's own state). Key facts come only from the model pass.

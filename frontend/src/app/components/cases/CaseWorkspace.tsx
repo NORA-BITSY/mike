@@ -27,6 +27,8 @@ import {
     ROLE_LABELS,
     SIDE_KIND_LABELS,
 } from "./caseLabels";
+import { caseAssistantEnabled } from "@/app/lib/caseAssistant/flag";
+import { CaseAssistantRail } from "./CaseAssistantRail";
 import { CaseDocketLoad } from "./CaseDocketLoad";
 import { CaseDocuments } from "./CaseDocuments";
 import { CaseManifest } from "./CaseManifest";
@@ -55,6 +57,8 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
     const [notFound, setNotFound] = useState(false);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [cancelError, setCancelError] = useState<string | null>(null);
+    const [assistantOpen, setAssistantOpen] = useState(false);
+    const assistant = caseAssistantEnabled();
 
     const load = useCallback(async () => {
         try {
@@ -111,6 +115,7 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                     },
                 ]}
             />
+            <div className="flex min-h-0 flex-1">
             <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-2 md:px-6">
                 <div className="mx-auto max-w-3xl space-y-8">
                     {notFound ? (
@@ -263,6 +268,25 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                     )}
                 </div>
             </div>
+            {assistant && detail ? (
+                <aside aria-label="Case assistant" className="hidden w-80 shrink-0 border-l border-gray-200 lg:block">
+                    <CaseAssistantRail caseId={caseId} />
+                </aside>
+            ) : null}
+            </div>
+            {assistant && detail ? (
+                assistantOpen ? (
+                    <div className="fixed inset-x-0 bottom-0 z-40 h-[75vh] border-t border-gray-200 shadow-lg lg:hidden">
+                        <CaseAssistantRail caseId={caseId} onClose={() => setAssistantOpen(false)} />
+                    </div>
+                ) : (
+                    <div className="fixed bottom-4 right-4 z-40 lg:hidden">
+                        <PillButtonUI tone="black" size="sm" onClick={() => setAssistantOpen(true)}>
+                            Case assistant
+                        </PillButtonUI>
+                    </div>
+                )
+            ) : null}
         </PageSheet>
     );
 }

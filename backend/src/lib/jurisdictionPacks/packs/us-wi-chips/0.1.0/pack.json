@@ -146,7 +146,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). That a written request must be on file before the hearing was not checked against § 48.21."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). That a written request must be on file before the hearing was not checked against § 48.21."
       },
       "recognize": {
         "titles": [
@@ -223,7 +223,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). No court form or statute for this notice has been identified yet."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). No court form or statute for this notice has been identified yet."
       },
       "recognize": {
         "titles": [
@@ -331,7 +331,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Mandatory appointment not confirmed from § 48.235."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). Mandatory appointment not confirmed from § 48.235."
       },
       "recognize": {
         "titles": [
@@ -380,7 +380,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether and when counsel must be appointed for a parent in a CHIPS case was not checked."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). Whether and when counsel must be appointed for a parent in a CHIPS case was not checked."
       },
       "recognize": {
         "titles": [
@@ -447,7 +447,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       },
       "recognize": {
         "titles": [
@@ -647,7 +647,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Whether conditions are a separate attachment or part of JC-1611T was not checked."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). Whether conditions are a separate attachment or part of JC-1611T was not checked."
       },
       "recognize": {
         "titles": [
@@ -669,7 +669,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file). Source is likely DCF ongoing-services standards; not yet identified."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file). Source is likely DCF ongoing-services standards; not yet identified."
       },
       "recognize": {
         "titles": [
@@ -692,7 +692,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       }
     },
     {
@@ -870,7 +870,7 @@
       "stage": "review",
       "title": "Statement of guardian ad litem",
       "level": "optional",
-      "condition": "Blueprint marked this 'to verify': the GAL in the test case wrote that the form is not filed in Pierce County",
+      "condition": "Blueprint marked this 'to verify': the GAL in the test case wrote that the form is not filed in that county",
       "responsibleRole": "attorney",
       "forms": [
         {
@@ -1352,7 +1352,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       }
     },
     {
@@ -1466,7 +1466,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       },
       "recognize": {
         "titles": [
@@ -1489,7 +1489,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       }
     },
     {
@@ -1699,7 +1699,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       }
     },
     {
@@ -1716,7 +1716,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       }
     },
     {
@@ -1827,7 +1827,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       },
       "recognize": {
         "titles": [
@@ -1849,7 +1849,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       },
       "recognize": {
         "titles": [
@@ -1874,7 +1874,7 @@
         "method": "none",
         "checkedOn": "2026-12-09",
         "sources": [],
-        "note": "Blueprint v1 section 6 starter list (from documents in the Pierce County file)."
+        "note": "Blueprint v1 section 6 starter list (from documents in one real CHIPS file)."
       },
       "recognize": {
         "titles": [
@@ -2698,7 +2698,7 @@
       ]
     }
   },
-  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of the 2024JC000051 Pierce County docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines.",
+  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of a private CHIPS test docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines.",
   "scoring": {
     "title": "Efforts and progress on the shared record",
     "disclaimer": "These scores count what the shared record shows, item by item, and list every record counted. Disputed records are counted in neither column and records whose deadline has not passed are pending. The agency items are pegged to the federal case-review instrument (CFSR OSRI), which rates agency practice; they are not the legal test a court applies to a reasonable-efforts finding and are not a finding of any kind.",

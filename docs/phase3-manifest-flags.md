@@ -35,7 +35,7 @@ Phase 3 adds to `us-wi-chips@0.1.0`, which has not shipped:
   implemented. `infeasible` is still declared and not implemented.
 
 The case picks its pack from `nora_cases.jurisdiction`: a pack with that id,
-or the one pack for the same country and state (`us-wi` and `us-wi-pierce`
+or the one pack for the same country and state (`us-wi` and `us-wi-dane`
 both get `us-wi-chips`). No pack, no manifest; the page says so.
 
 ## What the record has to say

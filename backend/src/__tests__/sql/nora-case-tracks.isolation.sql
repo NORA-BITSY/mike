@@ -75,7 +75,7 @@ $$;
 
 -- 1. A case with two sides, and a second case the worker is not on. --------
 insert into t values ('case', public.nora_create_case(
-  '00000000-0000-4000-8000-0000000000f1', 'In re G.N.W.', 'us-wi', '2024JC000051',
+  '00000000-0000-4000-8000-0000000000f1', 'In re J.D.', 'us-wi', '2099JC000451',
   'parent', 'Father', 'party'));
 select public.nora_accept_case_invitation(
   public.nora_invite_to_case(pg_temp.v('case'), '00000000-0000-4000-8000-0000000000f1',
@@ -231,7 +231,7 @@ select pg_temp.expect_error($q$select pg_temp.track('worker', 'shared', 'permane
   '23514', 'a goal is one of the listed goals');
 insert into t values ('suspension', pg_temp.track('worker', 'shared', 'visitation_change', jsonb_build_object(
   'change', 'suspended', 'effective_on', '2025-09-25', 'authority', 'agency_decision',
-  'reason', 'Memo suspending visitation')));
+  'reason', 'Visits paused pending review')));
 select pg_temp.expect_error(format($q$select pg_temp.track('father', 'shared', 'visitation_change',
   '{"change":"reinstated","effective_on":"2025-10-10","authority":"court_order"}', %L)$q$,
   pg_temp.v('suspension')),
