@@ -67,6 +67,13 @@ export {
 
 export { handleCaseDocumentCheck } from "./cases.checks";
 export {
+  MAX_DRY_RUN_FILES,
+  dryRunCaseDropboxImport,
+  getCaseDuplicates,
+  type CaseDuplicatesView,
+  type DropboxDryRunView,
+} from "./cases.ingest";
+export {
   CASE_TYPES,
   CASE_TYPE_DEFINITIONS,
   DEFAULT_CASE_TYPE,

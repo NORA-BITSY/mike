@@ -22,6 +22,7 @@ import { enrichmentModelChain, modelCandidates } from "../../lib/enrichment/mode
 import { RULES_VERSION, ruleCandidates } from "../../lib/enrichment/rules";
 import { isEnrichmentKind, type EnrichmentKind, type SourcePassage } from "../../lib/enrichment/types";
 import { verifyCandidates, type Verified } from "../../lib/enrichment/verify";
+import { inputHash } from "../../lib/ingest/inputHash";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
@@ -96,6 +97,28 @@ async function writePass(
   return (data as number | null) ?? 0;
 }
 
+/** Everything that decides one enrichment pass: the passages and the rules or prompt version. */
+export function enrichmentInputHash(
+  source: "rules" | "model",
+  contentSha256: string,
+  passagesKey: string,
+  version: string,
+): string {
+  return inputHash(source === "rules" ? "enrichment_rules" : "enrichment_model", version, {
+    content_sha256: contentSha256,
+    passages: passagesKey,
+  });
+}
+
+async function markPassCurrent(db: Db, caseDocumentId: string, source: "rules" | "model", hash: string): Promise<void> {
+  const { error } = await db
+    .from("nora_case_document_enrichment_index")
+    .update({ input_hash: hash })
+    .eq("case_document_id", caseDocumentId)
+    .eq("source", source);
+  if (error) throw error;
+}
+
 /**
  * Worker: enrich one document from its current passages. Each pass is
  * skipped when it already ran on the same bytes with the same rules or
@@ -117,18 +140,30 @@ export async function handleCaseEnrich(db: Db, job: DbJob): Promise<Record<strin
 
   const { data: idx, error: idxError } = await db
     .from("nora_case_document_enrichment_index")
-    .select("source, content_sha256, version")
+    .select("source, input_hash")
     .eq("case_document_id", doc.id);
   if (idxError) throw idxError;
-  const current = (source: string, version: string) =>
+  // The passages are this stage's input: their own input hash names them.
+  const { data: searchIdx, error: searchError } = await db
+    .from("nora_case_document_search_index")
+    .select("input_hash")
+    .eq("case_document_id", doc.id)
+    .maybeSingle();
+  if (searchError) throw searchError;
+  const passagesKey = (searchIdx as { input_hash: string | null } | null)?.input_hash ?? `sha256:${doc.content_sha256}`;
+  const expected = {
+    rules: enrichmentInputHash("rules", doc.content_sha256, passagesKey, RULES_VERSION),
+    model: enrichmentInputHash("model", doc.content_sha256, passagesKey, MODEL_PASS_VERSION),
+  };
+  const current = (source: "rules" | "model") =>
     !payload.force &&
-    ((idx ?? []) as Array<{ source: string; content_sha256: string; version: string }>).some(
-      (r) => r.source === source && r.content_sha256 === doc.content_sha256 && r.version === version,
+    ((idx ?? []) as Array<{ source: string; input_hash: string | null }>).some(
+      (r) => r.source === source && r.input_hash === expected[source],
     );
 
   const chain = enrichmentModelChain();
-  const rulesDue = !current("rules", RULES_VERSION);
-  const modelDue = chain.length > 0 && !current("model", MODEL_PASS_VERSION);
+  const rulesDue = !current("rules");
+  const modelDue = chain.length > 0 && !current("model");
   if (!rulesDue && !modelDue) return { outcome: "unchanged" };
 
   const passages = await readPassages(db, doc.id);
@@ -139,6 +174,7 @@ export async function handleCaseEnrich(db: Db, job: DbJob): Promise<Record<strin
       passages.map((p) => ({ passage: p, candidates: ruleCandidates(p.body, { firstOfDocument: p.id === firstId }) })),
     );
     out.rules_kept = await writePass(db, doc, "rules", RULES_VERSION, null, verified);
+    await markPassCurrent(db, doc.id, "rules", expected.rules);
     out.rules_refused = verified.rejected;
   }
   if (modelDue) {
@@ -147,6 +183,7 @@ export async function handleCaseEnrich(db: Db, job: DbJob): Promise<Record<strin
       const verified = verifyCandidates(pass.found);
       verified.rejected += pass.rejected;
       out.model_kept = await writePass(db, doc, "model", MODEL_PASS_VERSION, pass.model, verified);
+      await markPassCurrent(db, doc.id, "model", expected.model);
       out.model_refused = verified.rejected;
     } else {
       out.model_outcome = "no_answer";

@@ -7,8 +7,10 @@ import { Modal } from "@/app/components/modals/Modal";
 import { ModalSegmentedToggle } from "@/app/components/modals/ModalSegmentedToggle";
 import { TABLE_CHECKBOX_CLASS } from "@/app/components/shared/TablePrimitive";
 import {
+    dryRunCaseDropboxImport,
     fileCaseDocument,
     getCaseDocumentFile,
+    getCaseDuplicates,
     getDropboxStatus,
     listCaseDocuments,
     listCaseImports,
@@ -20,9 +22,12 @@ import {
     MikeApiError,
     type CaseDocument,
     type CaseDocumentVisibility,
+    type CaseDuplicateFinding,
     type CaseImportStatus,
     type CaseMembership,
     type CaseSide,
+    type DropboxDryRun,
+    type DropboxDryRunVerdict,
     type DropboxEntry,
     type DropboxStatus,
 } from "@/app/lib/mikeApi";
@@ -106,18 +111,22 @@ export function CaseDocuments({
     const [busy, setBusy] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [imports, setImports] = useState<CaseImportStatus[]>([]);
+    const [duplicates, setDuplicates] = useState<CaseDuplicateFinding[]>([]);
     const [dropboxOpen, setDropboxOpen] = useState(false);
     const fileInput = useRef<HTMLInputElement>(null);
     const canAdd = seat.status === "active";
 
     const load = useCallback(async () => {
         try {
-            const [docs, jobs] = await Promise.all([
+            const [docs, jobs, copies] = await Promise.all([
                 listCaseDocuments(caseId),
                 listCaseImports(caseId).catch(() => [] as CaseImportStatus[]),
+                // Possible copies are a hint; the list stands without them.
+                getCaseDuplicates(caseId).catch(() => null),
             ]);
             setDocuments(docs);
             setImports(jobs);
+            setDuplicates(copies?.findings ?? []);
             setLoadError(null);
         } catch (error) {
             setLoadError(userFacingApiError(error, "Could not load this case's documents."));
@@ -144,6 +153,11 @@ export function CaseDocuments({
     }, [sides, seat.side_id]);
 
     const selected = documents?.find((doc) => doc.id === selectedId) ?? null;
+
+    const copyNotes = useMemo(() => {
+        const titles = new Map((documents ?? []).map((doc) => [doc.id, doc.title]));
+        return copyNotesByDocument(duplicates, (id) => titles.get(id) ?? "another document");
+    }, [documents, duplicates]);
 
     async function upload(event: ChangeEvent<HTMLInputElement>) {
         const files = Array.from(event.target.files ?? []);
@@ -334,6 +348,7 @@ export function CaseDocuments({
                                                         doc.has_searchable_copy ? "Searchable copy" : null,
                                                         doc.source === "dropbox" ? "From Dropbox" : "Uploaded",
                                                         caseNumberFlag(doc),
+                                                        copyNotes.has(doc.id) ? "Possible copy" : null,
                                                         doc.withdrawn_at ? "Withdrawn" : null,
                                                     ]
                                                         .filter(Boolean)
@@ -350,6 +365,7 @@ export function CaseDocuments({
                         <SourceInspector
                             doc={selected}
                             sideLabel={sideLabel(selected.side_id)}
+                            copies={copyNotes.get(selected.id) ?? []}
                             canWithdraw={selected.side_id === seat.side_id && !selected.withdrawn_at}
                             withdrawing={busy === `withdraw:${selected.id}`}
                             onOpen={(rendition) => void open(selected, rendition)}
@@ -397,9 +413,37 @@ function caseNumberDetail(doc: CaseDocument): string {
     return "Not found in the document's text";
 }
 
+/**
+ * Plain sentences about possible copies, per document. A finding is a hint
+ * for the person to look at; nothing is merged or hidden.
+ */
+function copyNotesByDocument(
+    findings: CaseDuplicateFinding[],
+    title: (id: string) => string,
+): Map<string, string[]> {
+    const notes = new Map<string, string[]>();
+    const add = (id: string, note: string) => notes.set(id, [...(notes.get(id) ?? []), note]);
+    const pct = (n: number) => `${Math.round(n * 100)}%`;
+    for (const f of findings) {
+        if (f.kind === "same_bytes") {
+            add(f.documents[0], `The same file as “${title(f.documents[1])}”`);
+            add(f.documents[1], `The same file as “${title(f.documents[0])}”`);
+        } else if (f.kind === "near_duplicate") {
+            add(f.documents[0], `About ${pct(f.similarity)} the same text as “${title(f.documents[1])}”`);
+            add(f.documents[1], `About ${pct(f.similarity)} the same text as “${title(f.documents[0])}”`);
+        } else {
+            const pages = f.pages.from === f.pages.to ? `page ${f.pages.from}` : `pages ${f.pages.from}–${f.pages.to}`;
+            add(f.part, `Appears in “${title(f.within)}” at ${pages}`);
+            add(f.within, `Holds a copy of “${title(f.part)}” at ${pages}`);
+        }
+    }
+    return notes;
+}
+
 function SourceInspector({
     doc,
     sideLabel,
+    copies,
     canWithdraw,
     withdrawing,
     onOpen,
@@ -407,6 +451,7 @@ function SourceInspector({
 }: {
     doc: CaseDocument;
     sideLabel: string;
+    copies: string[];
     canWithdraw: boolean;
     withdrawing: boolean;
     onOpen: (rendition: "original" | "searchable") => void;
@@ -426,6 +471,7 @@ function SourceInspector({
     ];
     if (doc.filed_on) rows.splice(4, 0, ["Dated", formatDate(doc.filed_on) ?? doc.filed_on]);
     if (doc.withdrawn_at) rows.push(["Withdrawn", formatDate(doc.withdrawn_at) ?? doc.withdrawn_at]);
+    if (copies.length > 0) rows.push(["Possible copies", copies.join("; ")]);
     return (
         <GlassCardUI>
             <div className="space-y-3 px-4 py-3" aria-label="Source details">
@@ -478,6 +524,8 @@ function DropboxImportModal({
     const [error, setError] = useState<string | null>(null);
     const [connecting, setConnecting] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [checking, setChecking] = useState(false);
+    const [dryRun, setDryRun] = useState<DropboxDryRun | null>(null);
 
     const refreshStatus = useCallback(async () => {
         try {
@@ -512,6 +560,9 @@ function DropboxImportModal({
     useEffect(() => {
         if (status?.connected) void list(path);
     }, [status?.connected, path, list]);
+
+    // A check is about one folder: moving to another clears it.
+    useEffect(() => setDryRun(null), [path]);
 
     async function connect() {
         const popup = window.open(
@@ -575,6 +626,41 @@ function DropboxImportModal({
         } finally {
             setSubmitting(false);
         }
+    }
+
+    async function check() {
+        setChecking(true);
+        setError(null);
+        try {
+            setDryRun(
+                await dryRunCaseDropboxImport(
+                    caseId,
+                    selected.size > 0 ? { file_ids: [...selected.keys()] } : { folder: path, recursive: true },
+                ),
+            );
+        } catch (err) {
+            setError(userFacingApiError(err, "Could not check those files."));
+        } finally {
+            setChecking(false);
+        }
+    }
+
+    function selectWouldImport(report: DropboxDryRun) {
+        const take = new Set(report.import_file_ids);
+        const next = new Map<string, DropboxEntry>();
+        for (const file of report.files) {
+            if (!take.has(file.id)) continue;
+            next.set(file.id, {
+                kind: "file",
+                id: file.id,
+                name: file.name,
+                path: file.path,
+                size: file.size,
+                contentHash: null,
+                modifiedAt: null,
+            });
+        }
+        setSelected(next);
     }
 
     const crumbs = path ? path.split("/").filter(Boolean) : [];
@@ -649,6 +735,18 @@ function DropboxImportModal({
                                 </span>
                             ))}
                         </nav>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <PillButtonUI tone="white" size="xs" loading={checking} onClick={() => void check()}>
+                                {selected.size > 0 ? `Check the ${selected.size} selected first` : "Check this folder first"}
+                            </PillButtonUI>
+                            <span className="text-xs text-gray-500">Reads the listing only. Nothing is imported.</span>
+                        </div>
+                        {dryRun ? (
+                            <DryRunSummary
+                                report={dryRun}
+                                onSelect={dryRun.import_file_ids.length > 0 ? () => selectWouldImport(dryRun) : undefined}
+                            />
+                        ) : null}
                         {pdfs.length > 0 ? (
                             <label className="flex items-center text-sm text-gray-700">
                                 <input
@@ -717,5 +815,47 @@ function DropboxImportModal({
                 )}
             </div>
         </Modal>
+    );
+}
+
+const VERDICT_LABELS: Record<DropboxDryRunVerdict, string> = {
+    new: "new",
+    changed_since_import: "changed since they were imported",
+    previously_imported: "imported before (checked again on import)",
+    already_filed: "already in the case",
+    same_bytes_filed: "copies of files already in the case",
+    repeat_in_selection: "listed twice",
+    unsupported_type: "not PDFs",
+    too_large: "too large",
+};
+
+function DryRunSummary({ report, onSelect }: { report: DropboxDryRun; onSelect?: () => void }) {
+    const { totals } = report;
+    const parts = (Object.keys(VERDICT_LABELS) as DropboxDryRunVerdict[])
+        .filter((verdict) => totals.by_verdict[verdict] > 0)
+        .map((verdict) => `${totals.by_verdict[verdict]} ${VERDICT_LABELS[verdict]}`);
+    return (
+        <div className="space-y-1 rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-700" role="status">
+            <p>
+                {totals.files} {totals.files === 1 ? "file" : "files"} ({formatBytes(totals.bytes)}
+                {report.truncated ? ", listing stopped early" : ""}). An import would bring in {totals.would_import} (
+                {formatBytes(totals.would_import_bytes)}).
+            </p>
+            {parts.length > 0 ? <p className="text-xs text-gray-500">{parts.join(" · ")}</p> : null}
+            {totals.name_problems > 0 ? (
+                <p className="text-xs text-gray-500">
+                    {totals.name_problems} {totals.name_problems === 1 ? "name looks" : "names look"} malformed (odd
+                    characters, no extension or a very long path).
+                </p>
+            ) : null}
+            {report.over_batch_limit ? (
+                <p className="text-xs text-gray-500">One import takes {report.batch_limit} files; run it again for the rest.</p>
+            ) : null}
+            {onSelect ? (
+                <PillButtonUI tone="white" size="xs" onClick={onSelect}>
+                    Select the {report.import_file_ids.length} to import
+                </PillButtonUI>
+            ) : null}
+        </div>
     );
 }
