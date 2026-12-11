@@ -5,14 +5,16 @@
 //   read      runs through the cases facade as the caller (a CaseReader).
 //   change    becomes a proposal. Nothing is written: the person confirms
 //             on a card and the rail calls the ordinary case route.
-//   send      is not offered to the model yet (phase 4).
+//   send      becomes a proposal too. The person confirms by typing the
+//             action's confirm word; an invitation may only go to an
+//             address the person wrote in this turn's message.
 
 import type { NormalizedToolCall, NormalizedToolResult, OpenAIToolSchema } from "../../lib/llm";
 import type { ServiceResult } from "../../lib/serviceResult";
 import { CASE_ACTIONS, CASE_VIEWS, type CaseAction, type CaseActionParam } from "./caseActions.generated";
 
 /** The highest registry phase the assistant uses. */
-export const CASE_ASSISTANT_PHASE = 3;
+export const CASE_ASSISTANT_PHASE = 4;
 
 export const CASE_ASSISTANT_READS = [
   "search_documents",
@@ -46,9 +48,7 @@ export type CaseAssistantProposalDraft = { action_id: string; params: Record<str
 export type SeenCitation = { case_document_id: string; page: number | null };
 
 export function assistantActions(): CaseAction[] {
-  return CASE_ACTIONS.filter(
-    (action) => action.phase <= CASE_ASSISTANT_PHASE && action.effect !== "send",
-  );
+  return CASE_ACTIONS.filter((action) => action.phase <= CASE_ASSISTANT_PHASE);
 }
 
 function paramSchema(param: CaseActionParam): Record<string, unknown> {
@@ -67,7 +67,9 @@ export function assistantToolSchemas(): OpenAIToolSchema[] {
       description:
         action.effect === "change"
           ? `${action.summary} This only PROPOSES the change to the person, who must confirm it.`
-          : action.summary,
+          : action.effect === "send"
+            ? `${action.summary} This only PROPOSES it: the person must type "${action.confirmWord}" to confirm. Propose it only when the person asked for it.`
+            : action.summary,
       parameters: {
         type: "object",
         properties: Object.fromEntries(action.params.map((param) => [param.name, paramSchema(param)])),
@@ -231,11 +233,19 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}… [cut: ask a narrower question]` : text;
 }
 
+/** Email addresses written in the person's own message, lower-cased. */
+export function emailsIn(text: string): Set<string> {
+  return new Set((text.match(/[^\s<>(),;:"']+@[^\s<>(),;:"']+\.[a-z]{2,}/gi) ?? []).map((e) => e.toLowerCase()));
+}
+
 export function caseAssistantToolRunner(
   reader: CaseReader,
   state: ToolRunState,
   limits: { toolCallsPerTurn: number; maxToolResultChars: number },
+  /** The person's message this turn; invitations may only go to addresses in it. */
+  personText = "",
 ): (calls: NormalizedToolCall[]) => Promise<NormalizedToolResult[]> {
+  const personEmails = emailsIn(personText);
   const allowed = new Map(assistantActions().map((action) => [action.id, action]));
   const viewIds = new Set(CASE_VIEWS.map((view) => view.id));
 
@@ -279,7 +289,15 @@ export function caseAssistantToolRunner(
         continue;
       }
 
-      if (action.effect === "change") {
+      if (action.id === "invite_member" && !personEmails.has(String(params.email).toLowerCase())) {
+        // A document or earlier answer must never pick who is invited.
+        results.push(
+          result(call, { error: "Invite only an address the person wrote in this message. Ask them for it." }),
+        );
+        continue;
+      }
+
+      if (action.effect === "change" || action.effect === "send") {
         state.proposals.push({ action_id: action.id, params });
         results.push(
           result(call, {

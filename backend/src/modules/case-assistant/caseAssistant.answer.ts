@@ -108,6 +108,7 @@ export function caseAssistantSystemPrompt(input: { caseTitle: string; sideLabel:
     "- Move the screen with navigate or open_document when the person asks to go somewhere or see a page.",
     "- Read the case with the show_*, list_* and search tools. They return only what this person may see.",
     "- Propose a change with a change tool only when the person asks for it. It is shown as a card they confirm; never say it was done.",
+    "- Filing, importing, loading, signing, exporting and inviting are sends: propose one only when the person asks for that very thing. The person confirms by typing a word on the card. Never invite an address the person did not write.",
     "",
     "Rules:",
     "- State only what the tools returned. Never guess, never fill gaps from general knowledge.",

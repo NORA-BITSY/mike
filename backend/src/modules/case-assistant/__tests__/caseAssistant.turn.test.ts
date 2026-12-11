@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   insertMessage: vi.fn(),
   insertProposals: vi.fn(),
   decideProposal: vi.fn(),
+  pendingProposal: vi.fn(),
   clearThread: vi.fn(),
 }));
 
@@ -27,6 +28,7 @@ vi.mock("../caseAssistant.store", () => ({
   insertMessage: mocks.insertMessage,
   insertProposals: mocks.insertProposals,
   decideProposal: mocks.decideProposal,
+  pendingProposal: mocks.pendingProposal,
   clearThread: mocks.clearThread,
 }));
 
@@ -102,7 +104,7 @@ describe("runAssistantTurn", () => {
     ]);
     expect(result.data.turns_left).toBe(36);
     expect(runs[0].system).toContain("No legal advice");
-    expect(runs[0].tools.map((t) => t.function.name)).not.toContain("sign_report");
+    expect(runs[0].tools.map((t) => t.function.name)).toContain("sign_report");
 
     // Cost: 2000 in at $1/M + 300 out at $5/M.
     expect(mocks.insertMessage.mock.calls[1][2]).toMatchObject({ role: "assistant", model: "nora-quick", costUsd: 0.0035 });
@@ -187,6 +189,7 @@ describe("getAssistantState", () => {
 
 describe("decideAssistantProposal", () => {
   it("records a decision once and audits it", async () => {
+    mocks.pendingProposal.mockResolvedValueOnce({ ok: true, row: { id: "22222222-2222-4222-8222-222222222222", action_id: "adopt_proposal" } });
     mocks.decideProposal.mockResolvedValueOnce({ ok: true, row: { id: "22222222-2222-4222-8222-222222222222", action_id: "adopt_proposal" } });
     const id = "22222222-2222-4222-8222-222222222222";
     const first = await decideAssistantProposal(db, { userId: "u1", caseId: CASE, proposalId: id, decision: "confirmed" });
@@ -202,5 +205,19 @@ describe("decideAssistantProposal", () => {
       ok: false,
       kind: "validation",
     });
+  });
+
+  it("confirms a send only with its typed word", async () => {
+    const id = "33333333-3333-4333-8333-333333333333";
+    const row = { id, action_id: "sign_report" };
+    mocks.pendingProposal.mockResolvedValue({ ok: true, row });
+    mocks.decideProposal.mockResolvedValue({ ok: true, row });
+    const base = { userId: "u1", caseId: CASE, proposalId: id, decision: "confirmed" };
+    expect(await decideAssistantProposal(db, base)).toMatchObject({ ok: false, kind: "validation" });
+    expect(await decideAssistantProposal(db, { ...base, typed: "yes" })).toMatchObject({ ok: false, kind: "validation" });
+    expect(mocks.decideProposal).not.toHaveBeenCalled();
+    expect(await decideAssistantProposal(db, { ...base, typed: " Sign " })).toEqual({ ok: true, data: { id, status: "confirmed" } });
+    // Declining a send needs no word.
+    expect(await decideAssistantProposal(db, { ...base, decision: "declined" })).toMatchObject({ ok: true });
   });
 });

@@ -7,6 +7,7 @@ import {
   assistantToolSchemas,
   caseAssistantToolRunner,
   collectCitations,
+  emailsIn,
   newToolRunState,
   validateParams,
   type CaseReader,
@@ -16,14 +17,42 @@ import {
 const LIMITS = { toolCallsPerTurn: 3, maxToolResultChars: 12_000 };
 
 describe("assistant tools", () => {
-  it("offers navigation, reading and proposals, never sends", () => {
+  it("offers navigation, reading, changes and sends", () => {
     const effects = new Set(assistantActions().map((a) => a.effect));
-    expect([...effects].sort()).toEqual(["change", "navigate", "read"]);
+    expect([...effects].sort()).toEqual(["change", "navigate", "read", "send"]);
     const names = assistantToolSchemas().map((t) => t.function.name);
     expect(names).toContain("search_documents");
     expect(names).toContain("record_fact");
-    expect(names).not.toContain("sign_report");
-    expect(names).not.toContain("export_record");
+    expect(names).toContain("sign_report");
+  });
+
+  it("tells the model a send needs the person's typed word", () => {
+    const sign = assistantToolSchemas().find((t) => t.function.name === "sign_report");
+    expect(sign?.function.description).toMatch(/only PROPOSES it: the person must type "sign"/);
+  });
+
+  it("turns a send into a proposal, never an action", async () => {
+    const reader = vi.fn();
+    const state = newToolRunState();
+    const run = caseAssistantToolRunner(reader, state, LIMITS);
+    const results = await run([{ id: "1", name: "sign_report", input: { as_of: "2026-01-01" } }]);
+    expect(JSON.parse(results[0].content).proposed).toMatch(/NOT been done/);
+    expect(state.proposals).toEqual([{ action_id: "sign_report", params: { as_of: "2026-01-01" } }]);
+    expect(reader).not.toHaveBeenCalled();
+  });
+
+  it("invites only an address the person wrote this turn", async () => {
+    const state = newToolRunState();
+    const run = caseAssistantToolRunner(vi.fn(), state, LIMITS, "Please invite Sam.Lee@Example.org as counsel");
+    const results = await run([
+      { id: "1", name: "invite_member", input: { email: "someone@elsewhere.test", role: "counsel" } },
+      { id: "2", name: "invite_member", input: { email: "sam.lee@example.org", role: "counsel" } },
+    ]);
+    expect(JSON.parse(results[0].content).error).toMatch(/person wrote/);
+    expect(state.proposals).toEqual([
+      { action_id: "invite_member", params: { email: "sam.lee@example.org", role: "counsel" } },
+    ]);
+    expect([...emailsIn("a@b.co, <c.d@e.org>; nope@x")]).toEqual(["a@b.co", "c.d@e.org"]);
   });
 
   it("tells the model a change is only proposed", () => {
@@ -74,7 +103,7 @@ describe("assistant tools", () => {
     const state = newToolRunState();
     const run = caseAssistantToolRunner(vi.fn(), state, LIMITS);
     const results = await run([
-      { id: "1", name: "sign_report", input: { as_of: "2026-01-01" } },
+      { id: "1", name: "delete_case", input: {} },
       { id: "2", name: "navigate", input: { view: "admin" } },
     ]);
     expect(JSON.parse(results[0].content).error).toBe("No such tool.");

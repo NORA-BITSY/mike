@@ -6399,6 +6399,11 @@ export async function exportCaseRecord(
     return apiBlobRequest("cases.reports", casePath(caseId, `/export?${query.toString()}`));
 }
 
+/** The sealed collection of shared documents, passages and findings (JSONL). Own-side private items stay out. */
+export async function exportCaseCollection(caseId: string): Promise<{ blob: Blob; filename: string | null }> {
+    return apiBlobRequest("cases.reports", casePath(caseId, "/export/collection"));
+}
+
 // Case assistant (docs/nora-case-assistant.md). Command mode needs none of
 // these; they serve the model-driven rail once a NORA model is available.
 
@@ -6468,11 +6473,13 @@ export async function decideCaseAssistantProposal(
     caseId: string,
     proposalId: string,
     decision: "confirmed" | "declined",
+    /** For a send: the confirm word the person typed. */
+    typed?: string,
 ): Promise<{ id: string; status: "confirmed" | "declined" }> {
     return postJson(
         "cases.assistant",
         casePath(caseId, `/assistant/proposals/${encodeURIComponent(proposalId)}`),
-        { decision },
+        typed === undefined ? { decision } : { decision, typed },
     );
 }
 

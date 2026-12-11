@@ -9,6 +9,7 @@ import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
 import type { LlmMessage } from "../../lib/llm";
 import { auditCaseAction, requireMembership, type CaseMembership } from "../cases/cases.service";
+import { CASE_ACTIONS } from "./caseActions.generated";
 import { caseAssistantSystemPrompt, readAnswer, type AnswerBlock } from "./caseAssistant.answer";
 import { startOfUtcDay, turnCostUsd, type CaseAssistantLimits } from "./caseAssistant.limits";
 import type { CaseAssistantModel } from "./caseAssistant.model";
@@ -17,6 +18,7 @@ import {
   countTurnsSince,
   decideProposal,
   insertMessage,
+  pendingProposal,
   insertProposals,
   listThread,
   spendSince,
@@ -164,7 +166,7 @@ export async function runAssistantTurn(
       }),
       messages: [...history(earlier.messages, deps.limits.historyMessages), { role: "user", content: text }],
       tools: assistantToolSchemas(),
-      runTools: caseAssistantToolRunner(deps.reader(seat.data), state, deps.limits),
+      runTools: caseAssistantToolRunner(deps.reader(seat.data), state, deps.limits, text),
       maxSteps: deps.limits.stepsPerTurn,
       conversationId: `${input.caseId}:${input.userId}`,
     });
@@ -240,11 +242,20 @@ export async function runAssistantTurn(
 /**
  * The person confirmed or declined a proposal. Confirming only records the
  * decision: the rail then makes the change through the ordinary case route,
- * which checks and audits it as if the person had used the form.
+ * which checks and audits it as if the person had used the form. A send
+ * (sharing, signing, exporting, inviting) is confirmed only with the
+ * action's confirm word, typed by the person.
  */
 export async function decideAssistantProposal(
   db: Db,
-  input: { userId: string; userEmail?: string | null; caseId: string; proposalId: string; decision: unknown },
+  input: {
+    userId: string;
+    userEmail?: string | null;
+    caseId: string;
+    proposalId: string;
+    decision: unknown;
+    typed?: unknown;
+  },
 ): Promise<ServiceResult<{ id: string; status: "confirmed" | "declined" }>> {
   if (input.decision !== "confirmed" && input.decision !== "declined") {
     return failure("validation", "decision must be confirmed or declined");
@@ -252,6 +263,18 @@ export async function decideAssistantProposal(
   if (!isUuid(input.proposalId)) return failure("not_found", "Proposal not found");
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
+  if (input.decision === "confirmed") {
+    const pending = await pendingProposal(db, input, input.proposalId);
+    if (!pending.ok) return internalFailure(pending.error);
+    if (!pending.row) return failure("conflict", "That proposal was already answered or no longer exists.");
+    const action = CASE_ACTIONS.find((candidate) => candidate.id === pending.row!.action_id);
+    if (action?.effect === "send") {
+      const typed = typeof input.typed === "string" ? input.typed.trim().toLowerCase() : "";
+      if (!action.confirmWord || typed !== action.confirmWord) {
+        return failure("validation", `Type "${action.confirmWord ?? "confirm"}" to confirm this.`);
+      }
+    }
+  }
   const decided = await decideProposal(db, input, input.proposalId, input.decision);
   if (!decided.ok) return internalFailure(decided.error);
   if (!decided.row) return failure("conflict", "That proposal was already answered or no longer exists.");

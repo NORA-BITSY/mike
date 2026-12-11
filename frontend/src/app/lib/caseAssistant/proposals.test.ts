@@ -4,7 +4,7 @@ import { describeProposal, proposalExecutor, proposalFormView } from "./proposal
 
 describe("proposal cards", () => {
     it("has a way forward for every change the assistant may propose", () => {
-        for (const action of CASE_ACTIONS.filter((a) => a.effect === "change" && a.phase <= 3)) {
+        for (const action of CASE_ACTIONS.filter((a) => a.effect === "change" || a.effect === "send")) {
             expect(proposalExecutor(action.id) !== null || proposalFormView(action.id) !== null, action.id).toBe(true);
         }
     });
@@ -19,5 +19,14 @@ describe("proposal cards", () => {
         expect(card.audience).toBe("Visible to every side on this case.");
         expect(card.lines).toContainEqual({ label: "The case document, as listed or searched", value: "Sample Order" });
         expect(card.lines.some((line) => line.value === "shared")).toBe(false);
+    });
+
+    it("asks for the typed word and names who a send reaches", () => {
+        const sign = describeProposal("sign_report", { as_of: "2026-01-02" }, () => null);
+        expect(sign.confirmWord).toBe("sign");
+        expect(sign.audience).toBe("Every side on this case will see your sign-off.");
+        const invite = describeProposal("invite_member", { email: "a@b.org", role: "counsel" }, () => null);
+        expect(invite.audience).toMatch(/An email goes to a@b.org. Once they accept, they see everything your side sees./);
+        expect(describeProposal("record_fact", { visibility: "side" }, () => null).confirmWord).toBeNull();
     });
 });

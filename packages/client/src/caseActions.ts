@@ -13,7 +13,8 @@
 //   change    writes a case record. The assistant only proposes it; the
 //             person confirms on a card before the UI's own call runs.
 //   send      shares, signs, exports or reaches outside the case. Proposed
-//             and confirmed like `change`, with the audience on the card.
+//             like `change`; the person confirms by typing the action's
+//             `confirmWord`, with the audience on the card.
 //
 // `phase` is the build phase that lets the assistant use the action. The UI
 // does not depend on it. Phase 1 is navigation and reading only.
@@ -54,6 +55,11 @@ export type CaseAction = {
     /** The page or API call the UI uses for this action. */
     via: string;
     phase: 1 | 2 | 3 | 4;
+    /**
+     * For `send` actions: the word the person types to confirm, so nothing
+     * leaves the case on one stray click.
+     */
+    confirmWord?: string;
 };
 
 /**
@@ -394,6 +400,7 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         params: [VISIBILITY],
         via: "POST /cases/:caseId/documents",
         phase: 4,
+        confirmWord: "file",
     },
     {
         id: "import_dropbox",
@@ -404,6 +411,7 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         params: [VISIBILITY, { name: "folder", type: "string", required: true, description: "Dropbox folder path." }],
         via: "POST /cases/:caseId/documents/dropbox-import",
         phase: 4,
+        confirmWord: "import",
     },
     {
         id: "load_docket",
@@ -414,6 +422,7 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         params: [DOC],
         via: "POST /cases/:caseId/docket/load",
         phase: 4,
+        confirmWord: "load",
     },
     {
         id: "sign_report",
@@ -421,9 +430,13 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         effect: "send",
         title: "Sign off on the shared report",
         summary: "Sign the shared report as it stands, for every side to see.",
-        params: [{ name: "as_of", type: "string", required: true, description: "The report date signed." }],
+        params: [
+            { name: "as_of", type: "string", required: true, description: "The report date signed, YYYY-MM-DD." },
+            { name: "statement", type: "string", description: "A short statement shown with the sign-off." },
+        ],
         via: "POST /cases/:caseId/report/signoffs",
         phase: 4,
+        confirmWord: "sign",
     },
     {
         id: "export_record",
@@ -431,9 +444,13 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         effect: "send",
         title: "Export the case record",
         summary: "Download the case record as JSON or CSV.",
-        params: [{ name: "format", type: "string", required: true, description: "File format.", values: ["json", "csv"] }],
+        params: [
+            { name: "format", type: "string", required: true, description: "File format.", values: ["json", "csv"] },
+            { name: "as_of", type: "string", description: "The record as of this date, YYYY-MM-DD; today when left out." },
+        ],
         via: "GET /cases/:caseId/export",
         phase: 4,
+        confirmWord: "export",
     },
     {
         id: "export_collection",
@@ -444,16 +461,27 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         params: [],
         via: "GET /cases/:caseId/export/collection",
         phase: 4,
+        confirmWord: "export",
     },
     {
         id: "invite_member",
         area: "case",
         effect: "send",
         title: "Invite someone to the case",
-        summary: "Send an invitation by email to join a side.",
-        params: [{ name: "email", type: "string", required: true, description: "Their email address." }],
+        summary: "Send an invitation by email to join your side of the case.",
+        params: [
+            { name: "email", type: "string", required: true, description: "Their email address." },
+            {
+                name: "role",
+                type: "string",
+                required: true,
+                description: "Their role on the case.",
+                values: ["party", "counsel", "staff", "supervisor", "advocate", "judicial_officer", "clerk"],
+            },
+        ],
         via: "POST /cases/:caseId/invitations",
         phase: 4,
+        confirmWord: "invite",
     },
 ];
 
@@ -464,6 +492,16 @@ export function caseActionById(id: string): CaseAction | null {
 /** The person must confirm before the action runs. */
 export function caseActionNeedsConfirmation(action: Pick<CaseAction, "effect">): boolean {
     return action.effect === "change" || action.effect === "send";
+}
+
+/**
+ * True when what the person typed confirms the action. Only `send` actions
+ * ask for a typed word; any other action is confirmed by its button alone.
+ */
+export function caseActionConfirmed(action: Pick<CaseAction, "effect" | "confirmWord">, typed: string | null | undefined): boolean {
+    if (action.effect !== "send") return true;
+    if (!action.confirmWord) return false;
+    return (typed ?? "").trim().toLowerCase() === action.confirmWord;
 }
 
 /** Actions the assistant may use once `phase` is built. */

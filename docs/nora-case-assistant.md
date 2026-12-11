@@ -237,6 +237,25 @@ contract between them:
   confirmed. Orders, requirements, stage claims, record events, requests,
   receipts and track entries take the person to the form instead.
 
+## What is built for phase 4 (sends)
+
+- The model may now propose the registry's `send` actions: filing a document,
+  importing from Dropbox, loading a docket, signing the shared report,
+  exporting the record or the shared collection, and inviting someone to
+  the person's own side. Each is still only a proposal.
+- Each send carries a `confirmWord` in the registry (`file`, `import`, `load`,
+  `sign`, `export`, `invite`). The card says who the send reaches and asks the
+  person to type the word; the button stays off until it matches. The server
+  refuses to mark a send confirmed without the same word
+  (`POST /cases/:caseId/assistant/proposals/:id` with `typed`).
+- An invitation may only go to an address the person wrote in that turn's
+  message. An address read from a document or an earlier answer is refused
+  at the tool, so a document can never choose who joins a side.
+- Filing a file and importing from Dropbox need the person to pick files, so
+  their cards open the documents form instead of running anything.
+- A second click never sends twice; if the send ran but noting the decision
+  failed, Confirm only retries the note.
+
 ## Turning it on
 
 1. Phase 1: build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true`.

@@ -74,6 +74,7 @@ caseAssistantRouter.post(
       caseId: req.params.caseId,
       proposalId: req.params.proposalId,
       decision: req.body?.decision,
+      typed: req.body?.typed,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);

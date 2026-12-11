@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     sendCaseAssistantTurn: vi.fn(),
     decideCaseAssistantProposal: vi.fn(),
     adoptCaseProposal: vi.fn(),
+    inviteToCase: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -26,6 +27,7 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     sendCaseAssistantTurn: mocks.sendCaseAssistantTurn,
     decideCaseAssistantProposal: mocks.decideCaseAssistantProposal,
     adoptCaseProposal: mocks.adoptCaseProposal,
+    inviteToCase: mocks.inviteToCase,
 }));
 
 describe("CaseAssistantRail", () => {
@@ -156,6 +158,49 @@ describe("CaseAssistantRail", () => {
             await userEvent.click(await screen.findByRole("button", { name: "Confirm" }));
             expect(mocks.decideCaseAssistantProposal).not.toHaveBeenCalled();
             expect(await screen.findByRole("alert")).toBeTruthy();
+        });
+
+        it("sends only after the person types the confirm word, and only once", async () => {
+            mocks.sendCaseAssistantTurn.mockResolvedValue({
+                mode: "model",
+                model: "nora-quick",
+                turns_left: 39,
+                person: { id: "m1", role: "person", created_at: "t", text: "invite sam@example.org as counsel" },
+                assistant: {
+                    id: "m2",
+                    role: "assistant",
+                    created_at: "t",
+                    blocks: [],
+                    effects: [],
+                    proposals: [
+                        {
+                            id: "p1",
+                            action_id: "invite_member",
+                            params: { email: "sam@example.org", role: "counsel" },
+                            status: "proposed",
+                        },
+                    ],
+                },
+            });
+            mocks.inviteToCase.mockResolvedValue({ id: "i1" });
+            mocks.decideCaseAssistantProposal.mockResolvedValue({ id: "p1", status: "confirmed" });
+            render(<CaseAssistantRail caseId="case-1" />);
+            await screen.findByText(/Only you see this conversation/);
+            await userEvent.type(screen.getByLabelText("Ask the case assistant"), "invite{Enter}");
+
+            expect(await screen.findByText(/An email goes to sam@example.org/)).toBeTruthy();
+            const send = screen.getByRole("button", { name: "Confirm and send" });
+            expect((send as HTMLButtonElement).disabled).toBe(true);
+            await userEvent.type(screen.getByLabelText(/to confirm/), "yes");
+            expect((send as HTMLButtonElement).disabled).toBe(true);
+            await userEvent.clear(screen.getByLabelText(/to confirm/));
+            await userEvent.type(screen.getByLabelText(/to confirm/), "Invite");
+            await userEvent.dblClick(send);
+
+            expect(mocks.inviteToCase).toHaveBeenCalledTimes(1);
+            expect(mocks.inviteToCase).toHaveBeenCalledWith("case-1", { email: "sam@example.org", role: "counsel" });
+            expect(mocks.decideCaseAssistantProposal).toHaveBeenCalledWith("case-1", "p1", "confirmed", "Invite");
+            expect(await screen.findByText("Done.")).toBeTruthy();
         });
 
         it("answers in command mode, saying why once, when the model cannot", async () => {

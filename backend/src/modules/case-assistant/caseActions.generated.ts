@@ -19,6 +19,7 @@ export type CaseAction = {
   params: readonly CaseActionParam[];
   via: string;
   phase: number;
+  confirmWord?: string;
 };
 
 export const CASE_VIEWS: readonly { id: string; title: string; scope: string }[] = [
@@ -690,7 +691,8 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
       }
     ],
     "via": "POST /cases/:caseId/documents",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "file"
   },
   {
     "id": "import_dropbox",
@@ -717,7 +719,8 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
       }
     ],
     "via": "POST /cases/:caseId/documents/dropbox-import",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "import"
   },
   {
     "id": "load_docket",
@@ -734,7 +737,8 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
       }
     ],
     "via": "POST /cases/:caseId/docket/load",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "load"
   },
   {
     "id": "sign_report",
@@ -747,11 +751,17 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         "name": "as_of",
         "type": "string",
         "required": true,
-        "description": "The report date signed."
+        "description": "The report date signed, YYYY-MM-DD."
+      },
+      {
+        "name": "statement",
+        "type": "string",
+        "description": "A short statement shown with the sign-off."
       }
     ],
     "via": "POST /cases/:caseId/report/signoffs",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "sign"
   },
   {
     "id": "export_record",
@@ -769,10 +779,16 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
           "json",
           "csv"
         ]
+      },
+      {
+        "name": "as_of",
+        "type": "string",
+        "description": "The record as of this date, YYYY-MM-DD; today when left out."
       }
     ],
     "via": "GET /cases/:caseId/export",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "export"
   },
   {
     "id": "export_collection",
@@ -782,23 +798,40 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
     "summary": "Download chosen documents as one collection.",
     "params": [],
     "via": "GET /cases/:caseId/export/collection",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "export"
   },
   {
     "id": "invite_member",
     "area": "case",
     "effect": "send",
     "title": "Invite someone to the case",
-    "summary": "Send an invitation by email to join a side.",
+    "summary": "Send an invitation by email to join your side of the case.",
     "params": [
       {
         "name": "email",
         "type": "string",
         "required": true,
         "description": "Their email address."
+      },
+      {
+        "name": "role",
+        "type": "string",
+        "required": true,
+        "description": "Their role on the case.",
+        "values": [
+          "party",
+          "counsel",
+          "staff",
+          "supervisor",
+          "advocate",
+          "judicial_officer",
+          "clerk"
+        ]
       }
     ],
     "via": "POST /cases/:caseId/invitations",
-    "phase": 4
+    "phase": 4,
+    "confirmWord": "invite"
   }
 ];

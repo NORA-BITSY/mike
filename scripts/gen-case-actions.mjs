@@ -34,6 +34,7 @@ export type CaseAction = {
   params: readonly CaseActionParam[];
   via: string;
   phase: number;
+  confirmWord?: string;
 };
 
 export const CASE_VIEWS: readonly { id: string; title: string; scope: string }[] = ${JSON.stringify(source.CASE_VIEWS, null, 2)};

@@ -151,6 +151,24 @@ export async function spendSince(db: Db, since: string): Promise<{ ok: true; usd
   return { ok: true, usd };
 }
 
+/** One of the person's own proposals still waiting for a decision. */
+export async function pendingProposal(
+  db: Db,
+  thread: Thread,
+  proposalId: string,
+): Promise<{ ok: true; row: StoredProposal | null } | { ok: false; error: unknown }> {
+  const { data, error } = await db
+    .from("nora_case_assistant_proposals")
+    .select("id, message_id, action_id, params, status")
+    .eq("id", proposalId)
+    .eq("case_id", thread.caseId)
+    .eq("user_id", thread.userId)
+    .eq("status", "proposed")
+    .maybeSingle();
+  if (error) return { ok: false, error };
+  return { ok: true, row: (data as StoredProposal | null) ?? null };
+}
+
 /** Record the person's decision on a proposal still waiting for one. */
 export async function decideProposal(
   db: Db,

@@ -74,6 +74,10 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
     const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
     const [input, setInput] = useState("");
     const [busy, setBusy] = useState(false);
+    // Proposals being confirmed or declined, so a second click never sends twice.
+    const deciding = useRef(new Set<string>());
+    // Proposals whose change already ran; a retry only records the decision.
+    const executed = useRef(new Set<string>());
     const [notice, setNotice] = useState<string | null>(null);
     const [titles, setTitles] = useState<Record<string, string>>({});
     const lastListed = useRef<CaseDocument[]>([]);
@@ -234,7 +238,9 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
         );
     }
 
-    async function decide(messageId: string, proposal: CaseAssistantProposal, confirmed: boolean) {
+    async function decide(messageId: string, proposal: CaseAssistantProposal, confirmed: boolean, typed?: string) {
+        if (deciding.current.has(proposal.id)) return;
+        deciding.current.add(proposal.id);
         setNotice(null);
         try {
             if (confirmed) {
@@ -242,15 +248,27 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                 if (!execute) return;
                 // The ordinary case route makes the change and records it;
                 // only then is the proposal marked confirmed.
-                await execute(caseId, proposal.params);
-                await decideCaseAssistantProposal(caseId, proposal.id, "confirmed");
+                if (!executed.current.has(proposal.id)) {
+                    await execute(caseId, proposal.params);
+                    executed.current.add(proposal.id);
+                }
+                await (typed === undefined
+                    ? decideCaseAssistantProposal(caseId, proposal.id, "confirmed")
+                    : decideCaseAssistantProposal(caseId, proposal.id, "confirmed", typed));
                 updateProposal(messageId, proposal.id, "confirmed");
             } else {
                 await decideCaseAssistantProposal(caseId, proposal.id, "declined");
                 updateProposal(messageId, proposal.id, "declined");
             }
         } catch (error) {
-            setNotice(userFacingApiError(error, confirmed ? "That change was not made." : "Could not dismiss that."));
+            const fallback = !confirmed
+                ? "Could not dismiss that."
+                : executed.current.has(proposal.id)
+                  ? "It was done, but the conversation could not note it. Try Confirm again to note it."
+                  : "That was not done.";
+            setNotice(userFacingApiError(error, fallback));
+        } finally {
+            deciding.current.delete(proposal.id);
         }
     }
 
@@ -323,7 +341,7 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         proposal={proposal}
                         titles={titles}
                         busy={busy}
-                        onConfirm={() => void decide(entry.id, proposal, true)}
+                        onConfirm={(typed) => void decide(entry.id, proposal, true, typed)}
                         onDecline={() => void decide(entry.id, proposal, false)}
                         onOpenForm={(view) => moveTo(view)}
                     />
@@ -456,13 +474,20 @@ function ProposalCard({
     proposal: CaseAssistantProposal;
     titles: Record<string, string>;
     busy: boolean;
-    onConfirm: () => void;
+    onConfirm: (typed?: string) => void;
     onDecline: () => void;
     onOpenForm: (view: CaseViewId) => void;
 }) {
-    const { title, lines, audience } = describeProposal(proposal.action_id, proposal.params, (id) => titles[id] ?? null);
+    const { title, lines, audience, confirmWord } = describeProposal(
+        proposal.action_id,
+        proposal.params,
+        (id) => titles[id] ?? null,
+    );
     const canRun = proposalExecutor(proposal.action_id) !== null;
     const formView = proposalFormView(proposal.action_id);
+    const [typed, setTyped] = useState("");
+    const typedOk = !confirmWord || typed.trim().toLowerCase() === confirmWord;
+    const inputId = `confirm-${proposal.id}`;
     return (
         <div className="space-y-2 rounded-lg border border-gray-200 px-3 py-2" role="group" aria-label={`Proposed: ${title}`}>
             <p className="text-sm font-medium text-gray-900">Proposed: {title}</p>
@@ -477,11 +502,34 @@ function ProposalCard({
                 </dl>
             ) : null}
             {audience ? <p className="text-xs font-medium text-gray-700">{audience}</p> : null}
+            {proposal.status === "proposed" && canRun && confirmWord ? (
+                <div className="space-y-1">
+                    <label htmlFor={inputId} className="block text-xs text-gray-700">
+                        Type <span className="font-semibold">{confirmWord}</span> to confirm.
+                    </label>
+                    <input
+                        id={inputId}
+                        value={typed}
+                        onChange={(event) => setTyped(event.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className={cn(
+                            "w-full rounded-md border border-gray-300 px-2 py-1 text-sm text-gray-900",
+                            FOCUS_RING,
+                        )}
+                    />
+                </div>
+            ) : null}
             {proposal.status === "proposed" ? (
                 <div className="flex flex-wrap gap-2">
                     {canRun ? (
-                        <PillButtonUI tone="black" size="xs" disabled={busy} onClick={onConfirm}>
-                            Confirm
+                        <PillButtonUI
+                            tone="black"
+                            size="xs"
+                            disabled={busy || !typedOk}
+                            onClick={() => onConfirm(confirmWord ? typed : undefined)}
+                        >
+                            {confirmWord ? "Confirm and send" : "Confirm"}
                         </PillButtonUI>
                     ) : formView ? (
                         <PillButtonUI tone="black" size="xs" disabled={busy} onClick={() => onOpenForm(formView)}>
@@ -493,7 +541,13 @@ function ProposalCard({
                     </PillButtonUI>
                 </div>
             ) : (
-                <p className={MUTED}>{proposal.status === "confirmed" ? "Done. Recorded on the case." : "Declined."}</p>
+                <p className={MUTED}>
+                    {proposal.status === "confirmed"
+                        ? confirmWord
+                            ? "Done."
+                            : "Done. Recorded on the case."
+                        : "Declined."}
+                </p>
             )}
         </div>
     );

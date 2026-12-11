@@ -6,6 +6,7 @@ import {
     CASE_ACTIONS,
     CASE_VIEWS,
     caseActionById,
+    caseActionConfirmed,
     caseActionNeedsConfirmation,
     caseActionsThroughPhase,
     isCaseViewId,
@@ -47,6 +48,20 @@ describe("case action registry", () => {
                 // A write over HTTP GET would be a bug in the registry; exports
                 // are the deliberate exception (they hand a file to the person).
                 expect(action.via.startsWith("GET ") && !action.id.startsWith("export_"), action.id).toBe(false);
+            }
+        }
+    });
+
+    it("asks for a typed word before anything is sent, and only then", () => {
+        for (const action of CASE_ACTIONS) {
+            if (action.effect === "send") {
+                expect(action.confirmWord, action.id).toMatch(/^[a-z]+$/);
+                expect(caseActionConfirmed(action, ""), action.id).toBe(false);
+                expect(caseActionConfirmed(action, ` ${action.confirmWord!.toUpperCase()} `), action.id).toBe(true);
+                expect(caseActionConfirmed(action, "yes"), action.id).toBe(false);
+            } else {
+                expect(action.confirmWord, action.id).toBeUndefined();
+                expect(caseActionConfirmed(action, null), action.id).toBe(true);
             }
         }
     });
