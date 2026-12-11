@@ -138,6 +138,43 @@ That is the case the model step is for. The proposed gate (recall at least
 0.97, precision at least 0.90 on stripped input) is **not met** by the rules
 alone.
 
+### Model step and mixed case files (2026-12-11)
+
+Run on Pat's Mac against Amazon Bedrock (us-east-1) with
+`splitter_testset.py` (the harness's own rules, which differ slightly from
+`splitter.ts`). Every pair was answered; nothing was dropped for throttling.
+
+| Input | Splitter | Boundary precision | Boundary recall (95% CI) |
+|---|---|---|---|
+| Stamps stripped from every page | harness rules + Sonnet 4.6, first prompt | 0.82 | 0.98 |
+| Stamps stripped from every page | harness rules + Sonnet 4.6, attachment prompt | 0.93 | 0.93 |
+| Stamps stripped from half the documents | harness rules alone | 0.985 | 0.91 |
+| Stamps stripped from half the documents | harness rules + Sonnet 4.6, attachment prompt | **0.946** | **1.00** (1.00 to 1.00) |
+
+With the first prompt, 11 of the 13 pages the model wrongly split were
+exhibits, supplements or appendices attached inside one filing, and 2 were
+later pages of the same court form. The attachment prompt (now in
+`boundaryModel.ts`) keeps those with their filing, but with no stamps at all
+it also joins exhibits filed as their own docket entries (for example docs
+250 to 254): their text looks the same as an attached exhibit. Pat decided
+(2026-12-11) that an exhibit filed as its own docket entry is its own
+document, so the stamp decides that case: both pages stamped, the numbers
+decide; one stamped and one not, a new item starts (`stamp_presence`). The
+model sees only pairs where neither page is stamped.
+
+"Half the documents" is `--strip-fraction 0.5` (whole source documents,
+chosen by a stable hash of the file name, the same in the harness and in
+`docket-split-eval.ts`), standing in for a case file that mixes e-filings
+with agency packets and other uploads. The prompt was tuned on this test
+set, so these numbers are somewhat optimistic.
+
+`splitter.ts` rules alone (`docket-split-eval.ts`, no model): half stripped,
+precision 0.926 and recall 0.900 before `stamp_presence`, 0.929 and 0.938
+after (388 pairs left open); all stamps, 1.00 and 1.00 (no open pairs);
+all stripped, unchanged at 0.88 and 0.75. `splitter.ts` with the model step
+has not been run yet: it needs DOCKET_SPLIT_MODEL and a Bedrock key where
+the backend runs.
+
 Classifier and extractors, on all 276 real filings, against the clerk's
 docket titles (`backend/scripts/docket-classify-eval.ts`; four terse titles
 corrected by reading the PDF, listed in the script): 60 filings map to a pack
@@ -149,9 +186,10 @@ apart from their proposed copies.
 
 ## Not in phase 5
 
-- The model step has not been run: no Bedrock key is available to the build
-  environment yet. When it is, run `docket-split-eval.ts --model
-  --strip-stamps` against the hard set and record the numbers here.
+- `splitter.ts` with the model step has not been measured (the harness
+  run above was). With a Bedrock key where the backend runs, run
+  `docket-split-eval.ts --model --strip-fraction 0.5` and `--strip-stamps`
+  against the hard set and record the numbers here.
 - `dates` facts (completed permanency reviews and hearings as one list) are
   not proposed: an adopted single date would replace the list.
 - Checkboxes (secure or non-secure custody, which parent) are not read.

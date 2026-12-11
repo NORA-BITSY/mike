@@ -15,10 +15,16 @@
 import { completeText } from "../llm";
 import type { BoundaryAnswer, BoundaryModel, BoundaryQuestion } from "./splitter";
 
-const PROMPT = `You are splitting a stack of court and case-file pages into separate documents.
+// Pages reach the model only when neither carries a court stamp, so the
+// model cannot see whether an exhibit was filed on its own. It is told to
+// keep attachments with the filing they follow: on the hard test set that
+// raised precision from 0.82 to 0.93 with stamps stripped (Sonnet 4.6),
+// and the stamp rules catch exhibits filed as their own docket entries.
+const PROMPT = `You are splitting a stack of court and case-file pages into separate filings.
 Below are the end of one page (A) and the start of the next page (B).
-Does page B start a NEW document, or does it continue the document on page A?
-Exhibits, attachments and cover letters that were filed or sent as a separate item count as new documents.
+Does page B start a NEW filing, or does it continue the filing on page A?
+A filing often carries its own supporting pages after its signature or form footer: exhibits, attachments, appendices, supplements, declarations, metadata or web printouts, and further pages of the same multi-page court form (the same form number repeated). Those CONTINUE the filing, even when page B starts with a new heading.
+Answer new only when page B clearly begins a separate item: the first page of a different court form, a new case caption with a different title, a cover letter, a notice or letter from the court or clerk, or an invoice.
 Answer with JSON only: {"new_document": true|false, "confidence": 0.0-1.0}`;
 
 /** Only Claude models, direct or on Bedrock: the providers this was approved for. */

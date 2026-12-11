@@ -84,6 +84,23 @@ describe("splitter rules", () => {
     ).toMatchObject({ boundary: false });
   });
 
+  it("starts a new item where a stamped page meets an unstamped one, but not at a blank page", () => {
+    const exhibit = "EXHIBIT A  Letter to the case manager, with enough words to read";
+    // An exhibit filed as its own docket entry follows its motion: both stamped, the numbers decide.
+    expect(decidePair(sig(stamp(250, 2, 2), 0), sig(`${stamp(251, 1, 1)}\n${exhibit}`, 1))).toMatchObject({
+      boundary: true,
+      reason: "stamp_docno",
+    });
+    // An unstamped upload next to a court filing, either way round.
+    expect(decidePair(sig(`${stamp(250, 2, 2)}\nbody text of the motion`, 0), sig(exhibit, 1))).toMatchObject({
+      boundary: true,
+      reason: "stamp_presence",
+    });
+    expect(decidePair(sig(exhibit, 0), sig(`${stamp(9, 1, 3)}\nbody`, 1))).toMatchObject({ boundary: true, reason: "stamp_presence" });
+    // A blank scan inside a filing has no text to carry the stamp.
+    expect(decidePair(sig(`${stamp(9, 1, 3)}\nbody`, 0), sig("", 1))).toMatchObject({ boundary: false, reason: "blank" });
+  });
+
   it("uses page numbering, captions and form changes without a stamp", () => {
     expect(decidePair(sig("Page 1 of 3", 0), sig("Page 2 of 3", 1))).toMatchObject({ boundary: false, reason: "page_sequence" });
     expect(decidePair(sig("Page 3 of 3", 0), sig("Page 1 of 2", 1))).toMatchObject({ boundary: true, reason: "page_one_of" });
