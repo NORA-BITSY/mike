@@ -30,12 +30,11 @@ git push origin <commit id>:refs/heads/<branch name>
 
 | Branch | Plan |
 | --- | --- |
-| `feat/nora-case-parties` | Merged into `main`. Retarget anything still aimed at it (PR #28), then delete. |
-| `feat/nora-record-status`, `feat/nora-request-gaps`, `feat/nora-ingest-hygiene` | Merged (PRs #21-23). Delete. |
-| `feat/wi-chips-jurisdiction-pack` | PR #2 closed, content on `main`. Delete. |
-| `feat/nora-case-tracks` | Pre-rebase copy of phases 3-4; the rebased commits are on `main`. Delete after a quick tree check. |
-| `fix/invite-alpha-signup-ux` | Two unmerged commits from 3 December. Open a PR against `main` if the sign-up fix is still wanted, otherwise delete. |
-| `dependabot/*` | Delete; Dependabot opens fresh ones against `main`. |
+| `feat/nora-case-parties` | Now identical to `main`. Keep until the VM deploy tracks `main`, then delete. |
+| `chore/scrub-real-case-data`, `docs/nora-general-litigation-framing`, `feat/docket-split-eval`, `feat/nora-case-assistant`, `feat/nora-case-page-order`, `feat/nora-litdb-phase-e`, `feat/nora-ingest-hygiene`, `feat/nora-record-status`, `feat/nora-request-gaps` | Merged into `main`. Delete. |
+| `feat/wi-chips-jurisdiction-pack`, `feat/nora-case-tracks` | Superseded copies (PR #2's pack commit and the pre-rebase phases 3-4); the content is on `main`. Added to `archive/pre-nora-branches`, then delete. |
+| `fix/invite-alpha-signup-ux` | Two auth commits from 3 December (invite-only sign-up, recovery/invite callback). Opened as a draft PR against `main` for review; not merged. |
+| `dependabot/*` | Leave to Dependabot; it rebases or replaces them against `main`. |
 | The VM checkout | Switch `/srv/nora/mike` from `feat/nora-case-parties` to `main` at the next deploy (see [deploy/vm/README.md](../deploy/vm/README.md)). |
 
 From here on, branches follow [CONTRIBUTING.md](../CONTRIBUTING.md#nora-branches):

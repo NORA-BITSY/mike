@@ -19,6 +19,8 @@ decisions taken or still open.
 - [Case search](nora-case-search.md) and [case enrichment](nora-case-enrichment.md)
 - [Timeline and proof report](nora-case-timeline-proof.md)
 - [Court record status](nora-record-status.md), [records requests](nora-request-gaps.md) and [ingestion hygiene](nora-ingest-hygiene.md)
+- [Citations in any US state](nora-citations.md) and [email import (design only)](nora-email-import.md)
+- [Case assistant rail](nora-case-assistant.md)
 - [Managed models](nora-managed-models.md) and [usage billing design](nora-usage-billing.md)
 - [Branches: main and the cleanup](nora-branch-cleanup.md)
 - [Deploying on the VM](../deploy/vm/README.md) and the [marketing site](../website/README.md)
