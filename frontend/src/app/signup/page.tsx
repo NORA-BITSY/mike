@@ -14,7 +14,7 @@ import {
 } from "@mike/ui";
 import Link from "next/link";
 import { SiteLogo } from "@/app/components/site-logo";
-import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
+import { AlphaBanner } from "@/app/components/alpha/AlphaBanner";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { cn } from "@/app/lib/utils";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
@@ -380,7 +380,7 @@ export default function SignupPage() {
             <Suspense fallback={null}>
                 <SignupContent />
             </Suspense>
-            <ResearchWorkbenchNotice className="absolute inset-x-0 bottom-4 px-6" />
+            <AlphaBanner className="absolute inset-x-0 bottom-0" />
         </div>
     );
 }

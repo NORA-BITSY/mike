@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/app/components/shared/PageHeader";
 import { PageSheet } from "@/app/components/shared/PageSheet";
 import { CaseReport } from "@/app/components/cases/CaseReport";
+import { AlphaAcknowledgementGate } from "@/app/components/alpha/AlphaAcknowledgementGate";
 
 function ReportPage() {
     const { caseId } = useParams<{ caseId: string }>();
@@ -34,7 +35,9 @@ function ReportPage() {
 export default function CaseReportPage() {
     return (
         <Suspense fallback={null}>
-            <ReportPage />
+            <AlphaAcknowledgementGate>
+                <ReportPage />
+            </AlphaAcknowledgementGate>
         </Suspense>
     );
 }

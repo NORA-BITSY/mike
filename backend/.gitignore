@@ -11,3 +11,4 @@ logs/
 reports/
 .stryker-tmp/
 stryker.log
+/models/

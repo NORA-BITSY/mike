@@ -5737,6 +5737,32 @@ export async function listCaseDocketLoads(caseId: string): Promise<CaseDocketLoa
     return result.loads;
 }
 
+export interface CaseSearchResult {
+    case_document_id: string;
+    title: string;
+    filed_on: string | null;
+    /** 1-based page in the document as filed. */
+    page: number;
+    page_end: number;
+    /** Plain text; matched words are wrapped in << and >>. */
+    snippet: string;
+    matched: Array<"words" | "meaning">;
+    score: number;
+}
+
+export interface CaseSearchView {
+    query: string;
+    mode: "hybrid" | "keyword";
+    results: CaseSearchResult[];
+    coverage: { visible: number; indexed: number; embedded: number; no_text: number; failed: number };
+}
+
+export async function searchCaseDocuments(caseId: string, query: string, limit?: number): Promise<CaseSearchView> {
+    const params = new URLSearchParams({ q: query });
+    if (limit !== undefined) params.set("limit", String(limit));
+    return apiRequest<CaseSearchView>("cases.search", casePath(caseId, `/search?${params.toString()}`));
+}
+
 export async function listCaseProposals(caseId: string): Promise<CaseProposal[]> {
     const result = await apiRequest<{ proposals: CaseProposal[] }>("cases.docket", casePath(caseId, "/proposals"));
     return result.proposals;
@@ -6174,4 +6200,32 @@ export async function previewPackDraft(
 
 export async function exportPackDraft(draftId: string): Promise<PackDraftExport> {
     return apiRequest<PackDraftExport>("packs.export", packDraftPath(draftId, "/export"));
+}
+
+// ── In-app notices acknowledged once per user (NORA One alpha) ──────────────
+
+export type NoticeKey = "nora-alpha-v1";
+
+export interface NoticeAcknowledgement {
+    notice_key: NoticeKey;
+    acknowledged_at: string | null;
+}
+
+export async function getNoticeAcknowledgement(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return apiRequest<NoticeAcknowledgement>(
+        "notices.get",
+        `/notices/${encodeURIComponent(noticeKey)}`,
+    );
+}
+
+export async function acknowledgeNotice(
+    noticeKey: NoticeKey,
+): Promise<NoticeAcknowledgement> {
+    return postJson(
+        "notices.acknowledge",
+        `/notices/${encodeURIComponent(noticeKey)}/acknowledge`,
+        {},
+    );
 }
