@@ -197,6 +197,19 @@ describe("label and bodyFromValues", () => {
 });
 
 describe("CaseTracks", () => {
+    it("shows only the tracks the case type keeps", async () => {
+        mocks.getCaseTracks.mockResolvedValue({
+            ...data(),
+            case: { ...seat, case_type: "housing_eviction" },
+            pack: null,
+            track_groups: ["communications"],
+        });
+        render(<CaseTracks caseId="case-1" seat={seat} sides={sides} />);
+        expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
+        expect(screen.queryByText("Visitation is suspended.")).not.toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: /Visits/ })).not.toBeInTheDocument();
+    });
+
     it("shows the visitation track with its flags and suspension", async () => {
         render(<CaseTracks caseId="case-1" seat={seat} sides={sides} />);
         expect(await screen.findByText("Visitation is suspended.")).toBeInTheDocument();

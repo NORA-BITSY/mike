@@ -16,6 +16,7 @@ import type { Flag } from "../../lib/jurisdictionPacks";
 import type { Db } from "../../lib/supabase";
 import { failure, internalFailure, ok, type ServiceResult } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
+import { caseTypeOf, trackGroupsFor, trackRouteAllowed, type TrackGroup } from "./cases.caseTypes";
 import { evaluateCaseRecord, flagsWithResolutions } from "./cases.manifest";
 import {
   evidenceOf,
@@ -77,6 +78,8 @@ const MAX_REFS = 50;
 export type CaseTracksView = {
   case: CaseMembership;
   sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+  /** Track groups this case's type may record (docs/nora-case-types.md); generic ones first. */
+  track_groups: TrackGroup[];
   /** Null when no pack covers the jurisdiction: the tracks still show, without flags. */
   pack: { id: string; version: string; status: string } | null;
   as_of: string;
@@ -105,6 +108,7 @@ export async function getCaseTracks(
   return ok({
     case: board.case,
     sides: board.sides,
+    track_groups: trackGroupsFor(caseTypeOf(board.case.case_type)),
     pack: loaded ? { id: loaded.pack.id, version: loaded.pack.version, status: loaded.pack.status } : null,
     as_of: day,
     tracks,
@@ -399,6 +403,9 @@ export async function recordCaseTrackEntry(
 
   const seat = await requireMembership(db, input.userId, input.caseId);
   if (!seat.ok) return seat;
+  if (!trackRouteAllowed(caseTypeOf(seat.data.case_type), route)) {
+    return failure("validation", "This kind of case does not keep that track.");
+  }
   if (built.value.toSideId) {
     const side = await db
       .from("nora_case_sides")

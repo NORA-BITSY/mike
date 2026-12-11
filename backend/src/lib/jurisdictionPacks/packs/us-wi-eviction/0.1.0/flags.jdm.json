@@ -1,0 +1,230 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "request",
+      "type": "inputNode",
+      "name": "Request",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "table",
+      "type": "decisionTableNode",
+      "name": "Wisconsin eviction flag rules (generic rules only)",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "content": {
+        "hitPolicy": "collect",
+        "inputs": [
+          {
+            "id": "kind",
+            "name": "Check kind",
+            "field": "kind"
+          },
+          {
+            "id": "when",
+            "name": "When (expression over the check)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ruleId",
+            "name": "Rule",
+            "field": "ruleId"
+          },
+          {
+            "id": "type",
+            "name": "Flag type",
+            "field": "type"
+          },
+          {
+            "id": "severity",
+            "name": "Severity",
+            "field": "severity"
+          },
+          {
+            "id": "clearedBy",
+            "name": "Cleared by",
+            "field": "clearedBy"
+          },
+          {
+            "id": "title",
+            "name": "Title (track rules)",
+            "field": "title"
+          },
+          {
+            "id": "aspect",
+            "name": "Aspect (track rules)",
+            "field": "aspect"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "f001",
+            "ruleId": "\"f001\"",
+            "kind": "\"document\"",
+            "when": "level == 'required' and present != true",
+            "type": "\"missing\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"File the document, or record why it does not apply.\""
+          },
+          {
+            "_id": "f002",
+            "ruleId": "\"f002\"",
+            "kind": "\"document\"",
+            "when": "level == 'conditional' and present != true",
+            "type": "\"missing\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"File the document, or record why the condition is not met.\""
+          },
+          {
+            "_id": "f003",
+            "ruleId": "\"f003\"",
+            "kind": "\"document\"",
+            "when": "present == true and confirmed != true and daysUnconfirmed >= settings.unconfirmedAfterDays",
+            "type": "\"unfinished\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"A person on the uploading side confirms the parsed document.\""
+          },
+          {
+            "_id": "f004",
+            "ruleId": "\"f004\"",
+            "kind": "\"clock\"",
+            "when": "satisfied != true and daysRemaining < 0",
+            "type": "\"clock\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"File the satisfying document or hold the event, or record the reason for the delay.\""
+          },
+          {
+            "_id": "f005",
+            "ruleId": "\"f005\"",
+            "kind": "\"clock\"",
+            "when": "satisfied != true and daysRemaining >= 0 and daysRemaining <= settings.clockWarningDays",
+            "type": "\"clock\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"File the satisfying document or hold the event before the due date.\""
+          },
+          {
+            "_id": "f006",
+            "ruleId": "\"f006\"",
+            "kind": "\"request\"",
+            "when": "responded != true and daysOpen >= settings.pendingAfterDays",
+            "type": "\"pending\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record the response, or a follow-up.\""
+          },
+          {
+            "_id": "f007",
+            "ruleId": "\"f007\"",
+            "kind": "\"authority\"",
+            "when": "verification == 'unverified'",
+            "type": "\"unverified_authority\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Check the entry against the official text and update the pack.\""
+          },
+          {
+            "_id": "f008",
+            "ruleId": "\"f008\"",
+            "kind": "\"authority\"",
+            "when": "verification == 'partial'",
+            "type": "\"unverified_authority\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"Open the official text and mark the entry verified.\""
+          },
+          {
+            "_id": "f009",
+            "ruleId": "\"f009\"",
+            "kind": "\"requirement\"",
+            "when": "missingTermCount > 0 or clauseChanged == true",
+            "type": "\"unclear\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record new terms with a measurable standard, a due date and a verifier, or ask the court to clarify the order.\""
+          },
+          {
+            "_id": "f010",
+            "ruleId": "\"f010\"",
+            "kind": "\"requirement\"",
+            "when": "done != true and hasDue == true and daysRemaining < 0",
+            "type": "\"clock\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"Record the completed stage with evidence, or new terms with a new due date.\""
+          },
+          {
+            "_id": "f011",
+            "ruleId": "\"f011\"",
+            "kind": "\"requirement\"",
+            "when": "done != true and hasDue == true and daysRemaining >= 0 and daysRemaining <= settings.clockWarningDays",
+            "type": "\"clock\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Complete the requirement and record it before the due date.\""
+          },
+          {
+            "_id": "f012",
+            "ruleId": "\"f012\"",
+            "kind": "\"requirement\"",
+            "when": "gapCount > 0",
+            "type": "\"unfinished\"",
+            "severity": "\"low\"",
+            "clearedBy": "\"Record the earlier stages, or say why they do not apply.\""
+          },
+          {
+            "_id": "f013",
+            "ruleId": "\"f013\"",
+            "kind": "\"requirement\"",
+            "when": "disputedCount > 0",
+            "type": "\"contradictory\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Answer the dispute with a corrected claim or evidence; the disputing side can then confirm.\""
+          },
+          {
+            "_id": "f014",
+            "ruleId": "\"f014\"",
+            "kind": "\"conflict\"",
+            "when": "true",
+            "type": "\"contradictory\"",
+            "severity": "\"high\"",
+            "clearedBy": "\"The sides settle on one value: one corrects or withdraws its statement, or the court decides.\""
+          },
+          {
+            "_id": "f023",
+            "ruleId": "\"f023\"",
+            "kind": "\"track\"",
+            "when": "subject == 'communication' and replied != true and hasReplyBy == true and daysPastReplyBy > 0",
+            "type": "\"clock\"",
+            "severity": "\"medium\"",
+            "clearedBy": "\"Record the reply on the record.\"",
+            "title": "\"Reply overdue\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "response",
+      "type": "outputNode",
+      "name": "Response",
+      "position": {
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "request-table",
+      "sourceId": "request",
+      "targetId": "table",
+      "type": "edge"
+    },
+    {
+      "id": "table-response",
+      "sourceId": "table",
+      "targetId": "response",
+      "type": "edge"
+    }
+  ]
+}

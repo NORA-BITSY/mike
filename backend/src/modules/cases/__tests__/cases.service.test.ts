@@ -331,8 +331,24 @@ describe("opening a case and inviting people", () => {
       p_side_kind: "parent",
       p_side_label: "Father",
       p_role: "party",
+      p_case_type: "chips",
     });
     fake.done();
+  });
+
+  it("passes a chosen case type, and refuses one it does not know", async () => {
+    const fake = scriptedDb([
+      { rpc: "nora_create_case", data: CASE },
+      { rpc: "nora_case_memberships", data: [seat()] },
+    ]);
+    const body = { title: "Smith v. Jones", jurisdiction: "us-wi", side_kind: "parent", side_label: "Tenant", role: "party" };
+    await createCase(fake.db, { userId: USER, body: { ...body, case_type: "housing_eviction" } });
+    expect(fake.calls[0].args).toMatchObject({ p_case_type: "housing_eviction" });
+    fake.done();
+
+    const refused = await createCase(scriptedDb([]).db, { userId: USER, body: { ...body, case_type: "criminal" } });
+    expect(refused).toMatchObject({ ok: false, kind: "validation" });
+    expect((refused as { detail: string }).detail).toContain("case_type");
   });
 
   it("defaults an invitation to the caller's own side", async () => {
@@ -491,7 +507,7 @@ describe("the audit trail", () => {
         action: "case.created",
         title: "In re A.B.",
         surface: "case",
-        detail: { case_id: CASE, side_id: SIDE, side_kind: "parent", role: "party" },
+        detail: { case_id: CASE, side_id: SIDE, side_kind: "parent", role: "party", case_type: "chips" },
       },
     ]);
     fake.done();

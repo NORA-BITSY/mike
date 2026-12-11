@@ -3,6 +3,7 @@
 // this file directly; cases.service.ts re-exports the public names.
 
 import type { Db } from "../../lib/supabase";
+import type { CaseType } from "./cases.caseTypes";
 import { isUuid } from "../../lib/uuid";
 import {
   failure,
@@ -41,6 +42,8 @@ export type CaseMembership = {
   side_label: string;
   role: CaseRole;
   is_admin: boolean;
+  /** docs/nora-case-types.md; 'chips' for every case created before case types. */
+  case_type: CaseType;
 };
 
 export const CASE_NOT_FOUND = "Case not found";

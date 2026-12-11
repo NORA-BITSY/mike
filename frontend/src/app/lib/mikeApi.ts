@@ -4760,6 +4760,18 @@ export type CaseRole =
     | "judicial_officer"
     | "clerk";
 
+/** What kind of matter a case is (docs/nora-case-types.md). Older cases are "chips". */
+export type CaseType =
+    | "chips"
+    | "family"
+    | "housing_eviction"
+    | "school_accommodations"
+    | "public_benefits"
+    | "general_civil";
+
+/** Groups of track statements; "communications" is generic, the rest belong to a case type. */
+export type CaseTrackGroup = "communications" | "visitation" | "permanency" | "barriers" | "assistance";
+
 /** The caller's seat on one case: the case, their side, their role. */
 export interface CaseMembership {
     case_id: string;
@@ -4775,6 +4787,8 @@ export interface CaseMembership {
     side_label: string;
     role: CaseRole;
     is_admin: boolean;
+    /** Absent only from a backend older than case types; read it as "chips". */
+    case_type?: CaseType;
 }
 
 export interface CaseSide {
@@ -4828,6 +4842,7 @@ export interface CreateCaseInput {
     title: string;
     jurisdiction?: string;
     case_number?: string | null;
+    case_type?: CaseType;
     side_kind: CaseSideKind;
     side_label: string;
     role: CaseRole;
@@ -5644,6 +5659,8 @@ export interface CaseTracksData {
 export interface CaseTracks {
     case: CaseMembership;
     sides: Array<{ id: string; kind: CaseSideKind; label: string; has_members: boolean }>;
+    /** Track groups this case's type may record; absent from an older backend (all groups). */
+    track_groups?: CaseTrackGroup[];
     pack: { id: string; version: string; status: string } | null;
     as_of: string;
     tracks: CaseTracksData;

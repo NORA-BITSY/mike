@@ -18,11 +18,14 @@ import {
     type CaseMembership,
     type CaseRole,
     type CaseSideKind,
+    type CaseType,
     type MyCaseInvitation,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import {
     CASE_SIDE_KINDS,
+    CASE_TYPE_LABELS,
+    CASE_TYPES,
     DEFAULT_SIDE_LABEL,
     ROLES_FOR_SIDE,
     ROLE_LABELS,
@@ -221,7 +224,7 @@ export function CasesOverview() {
                                                     {seat.is_admin ? " · Admin" : ""}
                                                 </span>
                                                 <span className={`block ${MUTED_TEXT_CLASS}`}>
-                                                    {seat.jurisdiction}
+                                                    {CASE_TYPE_LABELS[seat.case_type ?? "chips"]} · {seat.jurisdiction}
                                                     {seat.case_number ? ` · No. ${seat.case_number}` : ""}
                                                     {seat.status === "closed" ? " · Closed" : ""}
                                                 </span>
@@ -267,6 +270,7 @@ export function NewCaseForm({
     onCreated: (created: CaseMembership) => void;
 }) {
     const [title, setTitle] = useState("");
+    const [caseType, setCaseType] = useState<CaseType>("chips");
     const [jurisdiction, setJurisdiction] = useState("us-wi");
     const [caseNumber, setCaseNumber] = useState("");
     const [sideKind, setSideKind] = useState<CaseSideKind>("parent");
@@ -290,6 +294,7 @@ export function NewCaseForm({
             const created = await createCase({
                 title: title.trim(),
                 jurisdiction: jurisdiction.trim() || undefined,
+                case_type: caseType,
                 case_number: caseNumber.trim() || null,
                 side_kind: sideKind,
                 side_label: sideLabel.trim(),
@@ -319,6 +324,19 @@ export function NewCaseForm({
                         maxLength={200}
                         required
                     />
+                </div>
+                <div>
+                    <FieldLabel as="p" id="case-type-label">Kind of case</FieldLabel>
+                    <ModalSelect
+                        id="case-type"
+                        aria-label="Kind of case"
+                        value={caseType}
+                        options={CASE_TYPES.map((value) => ({ value, label: CASE_TYPE_LABELS[value] }))}
+                        onChange={(value) => setCaseType(value as CaseType)}
+                    />
+                    <p className={`mt-1 ${MUTED_TEXT_CLASS}`}>
+                        This sets which checklists and tracks the case offers. It cannot be changed later.
+                    </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2">
                     <div>

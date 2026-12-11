@@ -31,6 +31,7 @@ import {
   type ServiceResult,
 } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
+import { CASE_TYPES, DEFAULT_CASE_TYPE, isCaseType } from "./cases.caseTypes";
 import {
   CASE_NOT_FOUND,
   CASE_ROLES,
@@ -63,6 +64,14 @@ export {
 } from "./cases.documents";
 
 export { handleCaseDocumentCheck } from "./cases.checks";
+export {
+  CASE_TYPES,
+  CASE_TYPE_DEFINITIONS,
+  DEFAULT_CASE_TYPE,
+  trackGroupsFor,
+  type CaseType,
+  type TrackGroup,
+} from "./cases.caseTypes";
 
 export {
   DOCKET_LOAD_JOB,
@@ -319,6 +328,12 @@ export async function createCase(
   if (caseNumber !== null && (caseNumber.length < 1 || caseNumber.length > 80)) {
     return failure("validation", "case_number must be 1 to 80 characters.");
   }
+  const caseTypeRaw = input.body.case_type;
+  const caseType =
+    caseTypeRaw === undefined || caseTypeRaw === null || caseTypeRaw === "" ? DEFAULT_CASE_TYPE : caseTypeRaw;
+  if (!isCaseType(caseType)) {
+    return failure("validation", `case_type must be one of: ${CASE_TYPES.join(", ")}.`);
+  }
   const side = validateSideAndRole(input.body.side_kind, input.body.side_label, input.body.role);
   if (!side.ok) return side;
 
@@ -330,6 +345,7 @@ export async function createCase(
     p_side_kind: side.data.kind,
     p_side_label: side.data.label,
     p_role: side.data.role,
+    p_case_type: caseType,
   });
   if (created.error) {
     return mapRefusal(created.error, {
@@ -349,6 +365,7 @@ export async function createCase(
         side_id: seat.data.side_id,
         side_kind: seat.data.side_kind,
         role: seat.data.role,
+        case_type: caseType,
       },
     });
   }
