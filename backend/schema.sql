@@ -17858,6 +17858,35 @@ grant execute on function public.nora_add_case_party(uuid, uuid, uuid, text, tex
 grant execute on function public.nora_remove_case_party(uuid, uuid, uuid) to service_role;
 grant execute on function public.nora_set_case_side_role(uuid, uuid, uuid, text) to service_role;
 
+-- NORA case vocabulary (backend/migrations/20261211_13_nora_case_vocabulary.sql)
+-- NORA case vocabulary. Design: docs/nora-case-vocabulary.md (phase U1 of
+-- the universal litigation core).
+--
+-- Order kinds and requirement categories were child-welfare lists. This
+-- adds values every practice area needs (a judgment, an injunction, a
+-- payment, a filing, ...). Nothing is renamed or removed, so every stored
+-- row stays valid. Which values a case offers is decided in code by its
+-- practice area and jurisdiction pack, not here.
+
+-- list: order_kind (lib/caseVocabulary.ts ORDER_KINDS; noraCaseVocabulary.migration.test.ts keeps them in step)
+alter table public.nora_case_orders
+  drop constraint if exists nora_case_orders_kind_check;
+alter table public.nora_case_orders
+  add constraint nora_case_orders_kind_check
+    check (order_kind in ('temporary_custody', 'dispositional', 'permanency', 'revision',
+                          'change_of_placement', 'visitation', 'other', 'scheduling',
+                          'temporary', 'judgment', 'injunction', 'protective', 'discovery',
+                          'dismissal', 'enforcement', 'modification', 'appellate_decision'));
+
+-- list: category (lib/caseVocabulary.ts REQUIREMENT_CATEGORIES; noraCaseVocabulary.migration.test.ts keeps them in step)
+alter table public.nora_case_requirements
+  drop constraint if exists nora_case_requirements_category_check;
+alter table public.nora_case_requirements
+  add constraint nora_case_requirements_category_check
+    check (category in ('condition_for_return', 'service', 'visitation', 'testing',
+                        'assessment', 'communication', 'court_action', 'other', 'payment',
+                        'filing', 'disclosure', 'appearance', 'conduct', 'property'));
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -18086,5 +18115,6 @@ insert into public.schema_migrations (filename) values
   ('20261211_09_nora_case_request_gaps.sql'),
   ('20261211_10_nora_case_ingest_hygiene.sql'),
   ('20261211_11_nora_case_assistant.sql'),
-  ('20261211_12_nora_case_parties.sql')
+  ('20261211_12_nora_case_parties.sql'),
+  ('20261211_13_nora_case_vocabulary.sql')
 on conflict (filename) do nothing;

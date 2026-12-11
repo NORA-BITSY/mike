@@ -158,6 +158,17 @@ export interface JurisdictionPack {
   clocks: ClockDefinition[];
   /** Phase 6: what the scoring page measures, and against which standard. */
   scoring?: ScoringDefinition;
+  /**
+   * Which order kinds and requirement categories a case under this pack
+   * offers, in picker order (docs/nora-case-vocabulary.md). Ids come from
+   * lib/caseVocabulary.ts. Absent: the practice area's defaults.
+   */
+  vocabulary?: PackVocabulary;
+}
+
+export interface PackVocabulary {
+  orderKinds?: string[];
+  requirementCategories?: string[];
 }
 
 // ---- Scoring (phase 6, docs/phase6-reports-scoring.md) ----

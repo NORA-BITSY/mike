@@ -94,9 +94,11 @@ describe("the NORA case requirements migration", () => {
   });
 
   it("keeps the TypeScript value lists in step with the SQL checks", () => {
-    expect(checkValues("nora_case_orders_kind_check")).toEqual([...ORDER_KINDS]);
+    // Migration 20261211_13 appends practice-area values to both lists
+    // (noraCaseVocabulary.migration.test.ts); this file keeps the first ones.
+    expect(checkValues("nora_case_orders_kind_check")).toEqual(ORDER_KINDS.slice(0, 7));
     expect(checkValues("nora_case_requirements_basis_check")).toEqual([...REQUIREMENT_BASES]);
-    expect(checkValues("nora_case_requirements_category_check")).toEqual([...REQUIREMENT_CATEGORIES]);
+    expect(checkValues("nora_case_requirements_category_check")).toEqual(REQUIREMENT_CATEGORIES.slice(0, 8));
     expect(checkValues("nora_case_stage_claims_stage_check")).toEqual([...CLAIM_STAGES]);
     expect(checkValues("nora_case_stage_claims_claim_check")).toEqual([...CLAIM_VALUES]);
   });

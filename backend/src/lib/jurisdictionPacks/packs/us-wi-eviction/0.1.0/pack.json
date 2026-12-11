@@ -308,5 +308,26 @@
         }
       }
     }
-  ]
+  ],
+  "vocabulary": {
+    "orderKinds": [
+      "scheduling",
+      "judgment",
+      "temporary",
+      "enforcement",
+      "dismissal",
+      "modification",
+      "other"
+    ],
+    "requirementCategories": [
+      "payment",
+      "property",
+      "appearance",
+      "filing",
+      "service",
+      "conduct",
+      "communication",
+      "other"
+    ]
+  }
 }

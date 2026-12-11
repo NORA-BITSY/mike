@@ -4947,6 +4947,10 @@ export async function getCaseDetail(caseId: string): Promise<CaseDetail> {
     return apiRequest<CaseDetail>("cases.get", casePath(caseId));
 }
 
+export async function getCaseVocabulary(caseId: string): Promise<CaseVocabulary> {
+    return apiRequest<CaseVocabulary>("cases.vocabulary", casePath(caseId, "/vocabulary"));
+}
+
 export async function listCaseParties(caseId: string): Promise<CaseParties> {
     return apiRequest<CaseParties>("cases.parties", casePath(caseId, "/parties"));
 }
@@ -5087,7 +5091,17 @@ export type CaseOrderKind =
     | "revision"
     | "change_of_placement"
     | "visitation"
-    | "other";
+    | "other"
+    | "scheduling"
+    | "temporary"
+    | "judgment"
+    | "injunction"
+    | "protective"
+    | "discovery"
+    | "dismissal"
+    | "enforcement"
+    | "modification"
+    | "appellate_decision";
 export type CaseRequirementBasis = "order" | "case_plan" | "statute" | "agreement" | "other";
 export type CaseRequirementCategory =
     | "condition_for_return"
@@ -5097,7 +5111,25 @@ export type CaseRequirementCategory =
     | "assessment"
     | "communication"
     | "court_action"
-    | "other";
+    | "other"
+    | "payment"
+    | "filing"
+    | "disclosure"
+    | "appearance"
+    | "conduct"
+    | "property";
+/**
+ * What a case offers when recording an order or a duty, in picker order
+ * (docs/nora-case-vocabulary.md). Offering is not enforcing: the server
+ * accepts every core value.
+ */
+export type CaseVocabulary = {
+    practice_area: PracticeArea;
+    source: string;
+    order_kinds: CaseOrderKind[];
+    requirement_categories: CaseRequirementCategory[];
+    party_roles: PartyRole[];
+};
 export type CaseStage = "required" | "communicated" | "enabled" | "attempted" | "completed" | "verified";
 export type CaseClaimStage = Exclude<CaseStage, "required">;
 export type CaseClaimValue = "met" | "partly_met" | "not_met" | "not_applicable";

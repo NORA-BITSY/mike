@@ -117,6 +117,7 @@ import {
   withdrawCaseDocument,
   withdrawCaseEntry,
   addCaseParty,
+  getCaseVocabulary,
   listCaseParties,
   removeCaseParty,
   setCaseSideRole,
@@ -246,6 +247,19 @@ casesRouter.delete(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(204).send();
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/vocabulary",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseVocabulary(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
   }),
 );
 

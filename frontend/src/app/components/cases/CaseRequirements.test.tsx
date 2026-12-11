@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CaseBoard, CaseMembership, CaseRecordStatement } from "@/app/lib/mikeApi";
-import { CaseRequirements, parseClauses } from "./CaseRequirements";
+import { CaseRequirements, offeredOptions, parseClauses } from "./CaseRequirements";
 
 vi.stubGlobal(
     "matchMedia",
@@ -16,6 +16,7 @@ vi.stubGlobal(
 
 const mocks = vi.hoisted(() => ({
     getCaseBoard: vi.fn(),
+    getCaseVocabulary: vi.fn(),
     respondToCaseEntry: vi.fn(),
     recordCaseOrder: vi.fn(),
     addCaseStageClaim: vi.fn(),
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
     getCaseBoard: mocks.getCaseBoard,
+    getCaseVocabulary: mocks.getCaseVocabulary,
     respondToCaseEntry: mocks.respondToCaseEntry,
     recordCaseOrder: mocks.recordCaseOrder,
     addCaseStageClaim: mocks.addCaseStageClaim,
@@ -148,6 +150,13 @@ function board(): CaseBoard {
 beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset();
     mocks.getCaseBoard.mockResolvedValue(board());
+    mocks.getCaseVocabulary.mockResolvedValue({
+        practice_area: "child_welfare",
+        source: "practice_area",
+        order_kinds: ["dispositional", "temporary_custody", "permanency", "revision", "change_of_placement", "visitation", "other"],
+        requirement_categories: ["condition_for_return", "service", "visitation", "testing", "assessment", "communication", "court_action", "other"],
+        party_roles: [],
+    });
 });
 
 describe("parseClauses", () => {
@@ -234,5 +243,37 @@ describe("CaseRequirements", () => {
                 { clause_key: "2", text: "Keep a safe home" },
             ],
         });
+    });
+
+    it("offers the case's own order kinds, first one chosen", async () => {
+        mocks.getCaseVocabulary.mockResolvedValue({
+            practice_area: "housing",
+            source: "us-wi-eviction@0.1.0",
+            order_kinds: ["scheduling", "judgment", "other"],
+            requirement_categories: ["payment", "other"],
+            party_roles: [],
+        });
+        mocks.recordCaseOrder.mockResolvedValue({ order_id: "o2", version_id: "v2", entry_id: "e2" });
+        render(<CaseRequirements caseId="case-1" seat={seat} />);
+        await screen.findByText("Dispositional order");
+        await waitFor(() => expect(mocks.getCaseVocabulary).toHaveBeenCalledWith("case-1"));
+        await userEvent.click(screen.getByRole("button", { name: "Record an order" }));
+        await userEvent.type(screen.getByLabelText("Title"), "Scheduling order");
+        await userEvent.type(screen.getByLabelText("Conditions, one per line, with their numbers"), "1. Appear on the date set");
+        await userEvent.click(screen.getByRole("button", { name: "Record order" }));
+        expect(mocks.recordCaseOrder).toHaveBeenCalledWith(
+            "case-1",
+            expect.objectContaining({ order_kind: "scheduling" }),
+        );
+    });
+});
+
+describe("offeredOptions", () => {
+    it("keeps a current value that is outside the offer", () => {
+        expect(offeredOptions(["judgment", "other"], { judgment: "Judgment", other: "Other", permanency: "Permanency" }, "permanency")).toEqual([
+            { value: "judgment", label: "Judgment" },
+            { value: "other", label: "Other" },
+            { value: "permanency", label: "Permanency" },
+        ]);
     });
 });

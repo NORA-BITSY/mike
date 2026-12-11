@@ -11,6 +11,8 @@ decisions taken or still open.
 - [Cases](cases.md) — the shared, two-sided case record at the core
 - [Parties and practice areas](nora-case-parties.md) — party roles, parties
   without accounts, case types for every practice area
+- [Case vocabulary](nora-case-vocabulary.md) — order kinds and duty categories
+  for every practice area, and how a pack chooses what a case offers
 - [Phase 2: requirements](phase2-requirements.md) — orders, clauses and stage claims
 - [Phase 3: manifest and flags](phase3-manifest-flags.md)
 - [Phase 4: tracks](phase4-tracks.md) — visitation, permanency, barriers, assistance, communications

@@ -98,6 +98,12 @@ export {
   type PartyEntity,
   type PartyRole,
 } from "./cases.parties";
+export {
+  DEFAULT_VOCABULARY,
+  getCaseVocabulary,
+  vocabularyFor,
+  type CaseVocabulary,
+} from "./cases.vocabulary";
 
 export {
   CASE_ENRICH_JOB,

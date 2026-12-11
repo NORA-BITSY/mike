@@ -16,6 +16,12 @@
 // force and the state of each stage are derived in cases.board.ts from what
 // the reader can see, never stored.
 
+import {
+  ORDER_KINDS,
+  REQUIREMENT_CATEGORIES,
+  type OrderKind,
+  type RequirementCategory,
+} from "../../lib/caseVocabulary";
 import type { Db } from "../../lib/supabase";
 import { isUuid } from "../../lib/uuid";
 import {
@@ -68,31 +74,14 @@ import {
   type RequirementDetailGap,
 } from "./cases.requirementDetails";
 
-export const ORDER_KINDS = [
-  "temporary_custody",
-  "dispositional",
-  "permanency",
-  "revision",
-  "change_of_placement",
-  "visitation",
-  "other",
-] as const;
-export type OrderKind = (typeof ORDER_KINDS)[number];
+// Every value the database accepts; the case's vocabulary (cases.vocabulary.ts)
+// decides which of them the app offers.
+export { ORDER_KINDS, REQUIREMENT_CATEGORIES, type OrderKind, type RequirementCategory };
 
 export const REQUIREMENT_BASES = ["order", "case_plan", "statute", "agreement", "other"] as const;
 export type RequirementBasis = (typeof REQUIREMENT_BASES)[number];
 
-export const REQUIREMENT_CATEGORIES = [
-  "condition_for_return",
-  "service",
-  "visitation",
-  "testing",
-  "assessment",
-  "communication",
-  "court_action",
-  "other",
-] as const;
-export type RequirementCategory = (typeof REQUIREMENT_CATEGORIES)[number];
+
 
 const VISIBILITIES = ["shared", "side"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];

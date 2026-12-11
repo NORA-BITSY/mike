@@ -4,6 +4,7 @@
 // suite says why before anyone exports it. See docs/jurisdiction-pack-editor.md.
 
 import { ZenEngine } from "@gorules/zen-engine";
+import { ORDER_KINDS, REQUIREMENT_CATEGORIES } from "../caseVocabulary";
 import { SCORE_MEASURES, SCORE_SUBJECTS, type JurisdictionPack, type LoadedPack, type Verification } from "./types";
 
 export interface PackProblem {
@@ -212,6 +213,28 @@ export function validatePack(loaded: LoadedPack): PackProblem[] {
       for (const field of Object.keys(def.fromRequirements?.fields ?? {})) {
         if (!ids.includes(field)) add("collections", `Collection ${collection} maps undeclared field ${field}.`);
       }
+    }
+  });
+
+  run("vocabulary", () => {
+    if (!pack.vocabulary) return;
+    const lists: Array<[string, unknown, readonly string[]]> = [
+      ["orderKinds", pack.vocabulary.orderKinds, ORDER_KINDS],
+      ["requirementCategories", pack.vocabulary.requirementCategories, REQUIREMENT_CATEGORIES],
+    ];
+    for (const [name, list, known] of lists) {
+      if (list === undefined) continue;
+      if (!Array.isArray(list) || list.length === 0) {
+        add("vocabulary", `vocabulary.${name} must be a non-empty list.`);
+        continue;
+      }
+      const seen = new Set<string>();
+      for (const id of list) {
+        if (typeof id !== "string" || !known.includes(id)) add("vocabulary", `vocabulary.${name} has unknown id "${String(id)}".`);
+        else if (seen.has(id)) add("vocabulary", `vocabulary.${name} lists "${id}" twice.`);
+        else seen.add(id);
+      }
+      if (!seen.has("other")) add("vocabulary", `vocabulary.${name} must include "other", so nothing is left without a place.`);
     }
   });
 

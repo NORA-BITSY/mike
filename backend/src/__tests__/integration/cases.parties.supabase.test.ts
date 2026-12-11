@@ -5,6 +5,7 @@ import {
   addCaseParty,
   createCase,
   getCase,
+  getCaseVocabulary,
   inviteToCase,
   acceptCaseInvitation,
   listCaseParties,
@@ -65,6 +66,13 @@ maybeDescribe("case parties against a real stack", () => {
       });
       expect(invited.ok).toBe(true);
       if (!invited.ok) return;
+
+      // The case offers housing vocabulary from the draft eviction pack.
+      const vocabulary = await getCaseVocabulary(db, { userId: tenantId, caseId });
+      expect(vocabulary.ok && vocabulary.data.source).toBe("us-wi-eviction@0.1.0");
+      expect(vocabulary.ok && vocabulary.data.order_kinds).toContain("judgment");
+      const outsiderVocabulary = await getCaseVocabulary(db, { userId: counselId, caseId });
+      expect(outsiderVocabulary.ok).toBe(false);
 
       const detail = await getCase(db, { userId: tenantId, caseId });
       expect(detail.ok).toBe(true);

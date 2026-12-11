@@ -214,6 +214,8 @@ jobs:
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-ingest.isolation.sql
       - name: Parties and side roles keep to case and side (NORA case parties isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-parties.isolation.sql
+      - name: Practice-area orders and duties keep to case and side (NORA case vocabulary isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-vocabulary.isolation.sql
 
       - name: Assistant conversations stay server-side and end when a person leaves (NORA case assistant isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-assistant.isolation.sql

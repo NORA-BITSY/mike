@@ -9,6 +9,7 @@ import {
     CASE_REQUIREMENT_CONTROLS,
     addCaseStageClaim,
     getCaseBoard,
+    getCaseVocabulary,
     recordCaseOrder,
     recordCaseRequirement,
     respondToCaseEntry,
@@ -26,6 +27,7 @@ import {
     type CaseStageState,
     type CaseStanding,
     type CaseVisibility,
+    type CaseVocabulary,
     type CaseRequirementControl,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
@@ -90,6 +92,16 @@ const ORDER_KIND_LABELS: Record<CaseOrderKind, string> = {
     change_of_placement: "Change of placement",
     visitation: "Visitation",
     other: "Other",
+    scheduling: "Scheduling",
+    temporary: "Temporary",
+    judgment: "Judgment",
+    injunction: "Injunction",
+    protective: "Protective",
+    discovery: "Discovery",
+    dismissal: "Dismissal",
+    enforcement: "Enforcement",
+    modification: "Modification",
+    appellate_decision: "Appeal decision",
 };
 
 const CATEGORY_LABELS: Record<CaseRequirementCategory, string> = {
@@ -101,7 +113,25 @@ const CATEGORY_LABELS: Record<CaseRequirementCategory, string> = {
     communication: "Communication",
     court_action: "Court action",
     other: "Other",
+    payment: "Payment",
+    filing: "Filing",
+    disclosure: "Disclosure",
+    appearance: "Appearance",
+    conduct: "Conduct",
+    property: "Property",
 };
+
+const ALL_ORDER_KINDS = Object.keys(ORDER_KIND_LABELS) as CaseOrderKind[];
+const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS) as CaseRequirementCategory[];
+
+/**
+ * The offered values, plus the current one when it is outside the offer, so
+ * an existing value never disappears from a picker.
+ */
+export function offeredOptions<T extends string>(offered: readonly T[], labels: Record<T, string>, current?: T) {
+    const values = current && !offered.includes(current) ? [...offered, current] : offered;
+    return values.map((value) => ({ value, label: labels[value] ?? value }));
+}
 
 const BASIS_LABELS: Record<Exclude<CaseRequirementBasis, "order">, string> = {
     case_plan: "Case plan",
@@ -168,7 +198,20 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
     const [actionError, setActionError] = useState<string | null>(null);
     const [panel, setPanel] = useState<"order" | "requirement" | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [vocabulary, setVocabulary] = useState<CaseVocabulary | null>(null);
     const canWrite = seat.status === "active";
+
+    useEffect(() => {
+        let live = true;
+        // Without the offer the pickers show every core value, which the server accepts.
+        getCaseVocabulary(caseId).then(
+            (next) => live && setVocabulary(next),
+            () => live && setVocabulary(null),
+        );
+        return () => {
+            live = false;
+        };
+    }, [caseId]);
 
     const load = useCallback(async () => {
         try {
@@ -237,6 +280,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
 
             {panel === "order" ? (
                 <OrderForm
+                    orderKinds={vocabulary?.order_kinds ?? ALL_ORDER_KINDS}
                     onCancel={() => setPanel(null)}
                     onSubmit={async (input) => {
                         const done = await act(() => recordCaseOrder(caseId, input), "Could not record the order.");
@@ -247,6 +291,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
             {panel === "requirement" && board ? (
                 <RequirementForm
                     board={board}
+                    categories={vocabulary?.requirement_categories ?? ALL_CATEGORIES}
                     onCancel={() => setPanel(null)}
                     onSubmit={async (input) => {
                         const done = await act(
@@ -751,9 +796,11 @@ function ClaimForm({
 }
 
 function OrderForm({
+    orderKinds,
     onSubmit,
     onCancel,
 }: {
+    orderKinds: readonly CaseOrderKind[];
     onSubmit: (input: {
         visibility: CaseVisibility;
         order_kind: CaseOrderKind;
@@ -763,7 +810,7 @@ function OrderForm({
     }) => Promise<void>;
     onCancel: () => void;
 }) {
-    const [kind, setKind] = useState<CaseOrderKind>("dispositional");
+    const [kind, setKind] = useState<CaseOrderKind>(orderKinds[0] ?? "other");
     const [title, setTitle] = useState("");
     const [signedOn, setSignedOn] = useState("");
     const [text, setText] = useState("");
@@ -804,10 +851,7 @@ function OrderForm({
                         id="order-kind"
                         aria-label="Kind of order"
                         value={kind}
-                        options={(Object.keys(ORDER_KIND_LABELS) as CaseOrderKind[]).map((value) => ({
-                            value,
-                            label: ORDER_KIND_LABELS[value],
-                        }))}
+                        options={offeredOptions(orderKinds, ORDER_KIND_LABELS, kind)}
                         onChange={(value) => setKind(value as CaseOrderKind)}
                     />
                 </div>
@@ -843,10 +887,12 @@ const NOT_FROM_ORDER = "none";
 
 function RequirementForm({
     board,
+    categories,
     onSubmit,
     onCancel,
 }: {
     board: CaseBoard;
+    categories: readonly CaseRequirementCategory[];
     onSubmit: (input: {
         visibility: CaseVisibility;
         basis: CaseRequirementBasis;
@@ -886,7 +932,7 @@ function RequirementForm({
     );
     const [clauseId, setClauseId] = useState<string>(clauseOptions[0]?.id ?? NOT_FROM_ORDER);
     const [basis, setBasis] = useState<Exclude<CaseRequirementBasis, "order">>("case_plan");
-    const [category, setCategory] = useState<CaseRequirementCategory>("condition_for_return");
+    const [category, setCategory] = useState<CaseRequirementCategory>(categories[0] ?? "other");
     const [action, setAction] = useState(clauseOptions[0]?.text ?? "");
     const [obligor, setObligor] = useState<CaseSideKind>("parent");
     const [verifier, setVerifier] = useState<CaseSideKind | "">("agency");
@@ -1008,10 +1054,7 @@ function RequirementForm({
                             id="requirement-category"
                             aria-label="Category"
                             value={category}
-                            options={(Object.keys(CATEGORY_LABELS) as CaseRequirementCategory[]).map((value) => ({
-                                value,
-                                label: CATEGORY_LABELS[value],
-                            }))}
+                            options={offeredOptions(categories, CATEGORY_LABELS, category)}
                             onChange={(value) => setCategory(value as CaseRequirementCategory)}
                         />
                     </div>
