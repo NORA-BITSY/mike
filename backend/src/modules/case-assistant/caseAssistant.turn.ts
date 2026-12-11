@@ -176,7 +176,10 @@ export async function runAssistantTurn(
     return ok({ mode: "commands", reason: "model_failed" });
   }
 
-  const { blocks } = readAnswer(answer.text, state.seen);
+  // An uncited note is only a remark about a screen move or a proposal.
+  const { blocks } = readAnswer(answer.text, state.seen, {
+    notesAllowed: state.effects.length > 0 || state.proposals.length > 0,
+  });
   const cost = turnCostUsd(answer.usage, deps.limits);
 
   const person = await insertMessage(db, thread, { role: "person", body: { text } });

@@ -14,3 +14,4 @@ export {
 export { caseAssistantLimits, type CaseAssistantLimits } from "./caseAssistant.limits";
 export { managedCaseAssistantModel, type CaseAssistantModel } from "./caseAssistant.model";
 export { caseReaderFor } from "./caseAssistant.reader";
+export { CASE_ASSISTANT_READS } from "./caseAssistant.tools";

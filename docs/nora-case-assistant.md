@@ -270,6 +270,29 @@ contract between them:
 - Track entries, request receipts and filing status events still open their
   form empty, because each has its own per-item fields.
 
+## Red-team and two-sided tests (no model key needed)
+
+- `backend/src/modules/case-assistant/__tests__/caseAssistant.redteam.test.ts`
+  drives the turn with a scripted fake model that obeys a hostile document:
+  it cannot pick who is invited, a send it is talked into stays a proposal
+  that needs the typed word, citations to unseen pages are dropped, advice is
+  replaced, non-JSON answers stay unsourced, unknown views are refused, a
+  runaway loop stops at the tool limit, big pages are clipped, read errors
+  stay private, and audit rows hold no words.
+- Finding fixed on the way: the model could make an uncited claim by calling
+  it a "note". A note now stays a note only when the turn moved the screen or
+  proposed something, or when it is a short question back; otherwise it is
+  read as a claim and shown as having no source.
+- `backend/src/__tests__/integration/caseAssistant.supabase.test.ts` runs on a
+  local stack: a tenant side and an office side each keep a record to
+  themselves, a fake model calls every read tool for each person through the
+  real reader, and neither model is handed the other side's record or another
+  person's question. Removing a member deletes their conversation, and a
+  person off the case gets nothing. Checked to fail when a reader is pointed
+  at the wrong person.
+- Still to do with a real model once the key exists: a scored question set
+  (answers right, cited right, no advice) run against NORA Quick.
+
 ## Turning it on
 
 1. Phase 1: build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true`.
