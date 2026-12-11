@@ -6,16 +6,16 @@ EMAIL = "hello@norafoundation.io"  # DECISION 5: contact address, to confirm it 
 SAMPLE_CARD = """<div class="stage" aria-label="Example of a NORA One case, with made-up sample data">
 <svg class="mark" viewBox="0 0 304 304" aria-hidden="true"><use href="#mark"/></svg>
 <div class="ws">
-<div class="ws-top"><b>Sample family case</b><span>Sample data</span></div>
+<div class="ws-top"><b>Sample case</b><span>Sample data</span></div>
 <h4>Papers, separated and named</h4>
 <ul class="docs">
 <li><span>Court order (signed)</span><time>Mar 4</time></li>
-<li><span>Case plan report</span><time>Jun 12</time></li>
+<li><span>Motion and exhibits</span><time>Jun 12</time></li>
 <li><span>Notice of hearing</span><time>Aug 20</time></li>
 </ul>
 <h4>What NORA One found</h4>
 <div class="finding"><p>Next hearing: September 18, 9:00 am</p><div class="chips"><span class="chip">Notice of hearing, p.1</span><span class="chip">Suggestion: you decide</span></div></div>
-<div class="finding flag"><p>The order asks for a parenting class certificate. None is on file yet.</p><div class="chips"><span class="chip gold">Flag: missing</span><span class="chip gold">Court order, p.3</span></div></div>
+<div class="finding flag"><p>The order asks for a signed financial statement. None is on file yet.</p><div class="chips"><span class="chip gold">Flag: missing</span><span class="chip gold">Court order, p.3</span></div></div>
 <p class="sample">Everything shown here is made up. No real case or person.</p>
 </div></div>"""
 
@@ -24,14 +24,14 @@ STEPS = """<ol class="steps">
 <li><h3>See what is there</h3><p>NORA One separates bundles into documents, names each one, and pulls out key dates for you to check.</p></li>
 <li><h3>See what is missing</h3><p>NORA One compares your papers with your court orders and flags gaps, with the page it came from.</p></li>
 </ol>
-<p class="quiet" style="margin-top:18px">Naming documents, pulling dates and checking against orders work for Wisconsin child welfare (CHIPS) cases first. For other matters today, NORA One keeps your papers together, makes scans readable and lets you search them word for word.</p>"""
+<p class="quiet" style="margin-top:18px">Keeping papers together, reading scans, word-for-word search and order checklists work for any kind of case. Naming court forms, pulling dates and checking against written court rules exist for one kind of case so far, Wisconsin child welfare (CHIPS), with more on the way.</p>"""
 
 HOME = f"""<section class="hero"><div class="wrap">
 <div>
 <span class="tag">Alpha testers wanted</span>
 <!-- DECISION 1: hero title. Alternative: "Clarity through evidence." -->
 <h1>Make sense of your case.</h1>
-<p class="lede">NORA One keeps your court papers in one place, shows the page behind every finding, and helps you get ready for your next step. It is for people handling a legal matter on their own.</p>
+<p class="lede">NORA One keeps your court papers in one place, shows the page behind every finding, and helps you get ready for your next step. It is for people handling any kind of legal matter on their own, in any court.</p>
 <div class="cta"><a class="btn" href="alpha.html">Join the alpha</a><a class="btn ghost" href="how-it-works.html">See how it works</a></div>
 <p class="quiet">We are inviting testers in small groups. There is no launch date yet.</p>
 </div>
@@ -46,13 +46,16 @@ HOME = f"""<section class="hero"><div class="wrap">
 <section class="band"><div class="wrap">
 <h2>Who it's for</h2>
 <p class="lede" style="margin-top:16px">People going through a legal matter without a lawyer, and the family and helpers beside them.</p>
-<!-- DECISION 4: first situations: housing, family court, school, benefits. -->
+<!-- DECISION 4: situations shown first. NORA One is for every practice area; these are examples, not a limit. -->
 <div class="grid">
-<a class="card" href="who-its-for.html#family-court"><h3>Family court</h3><p>Child welfare (CHIPS) and custody cases. Our deepest support today: Wisconsin CHIPS.</p><span>Read more</span></a>
 <a class="card" href="who-its-for.html#housing"><h3>Housing</h3><p>Repair problems, landlord letters, eviction notices.</p><span>Read more</span></a>
-<a class="card" href="who-its-for.html#school"><h3>School</h3><p>504 plans, IEPs, discipline letters and school emails.</p><span>Read more</span></a>
-<a class="card" href="who-its-for.html#benefits"><h3>Benefits</h3><p>Notices, denials and appeals.</p><span>Read more</span></a>
+<a class="card" href="who-its-for.html#family"><h3>Family</h3><p>Custody, divorce, support and paternity cases.</p><span>Read more</span></a>
+<a class="card" href="who-its-for.html#child-welfare"><h3>Child welfare</h3><p>CHIPS and dependency cases. Our deepest support today: Wisconsin CHIPS.</p><span>Read more</span></a>
+<a class="card" href="who-its-for.html#money"><h3>Debt and consumer</h3><p>Collection lawsuits, repossession, lending and fraud.</p><span>Read more</span></a>
+<a class="card" href="who-its-for.html#civil"><h3>Civil and small claims</h3><p>Contracts, injuries, property and money claims.</p><span>Read more</span></a>
+<a class="card" href="who-its-for.html#agency"><h3>School, benefits and agencies</h3><p>504 plans and IEPs, benefit denials, agency hearings.</p><span>Read more</span></a>
 </div>
+<p style="margin-top:20px"><a href="who-its-for.html#more">Work, criminal, probate, civil rights, appeals and more</a></p>
 </div></section>
 
 <section class="band tint"><div class="wrap">
@@ -106,7 +109,7 @@ HOW = f"""<section class="page-head"><div class="wrap">
 <div class="card"><h3>6. Check</h3><p>Your papers are compared with your court orders and the rules for your type of case: what should exist, what is due, and when.</p></div>
 <div class="card"><h3>7. Flag and cite</h3><p>Anything missing, conflicting, unclear or overdue is flagged, with the document, the page and the words behind it.</p></div>
 </div>
-<p class="depth" style="margin-top:24px">Steps 4 to 7 use written rules for Wisconsin child welfare (CHIPS) cases, and those rules are still being checked against official texts. For other matters today, NORA One does steps 1 to 3 and word-for-word search.</p>
+<p class="depth" style="margin-top:24px">Steps 1 to 3, word-for-word search and order checklists work for any kind of case. Steps 4 to 7 need written rules for a kind of case in a state. So far those exist for Wisconsin child welfare (CHIPS), and they are still being checked against official texts. Rules for more kinds of cases and more states are being written.</p>
 </div></section>
 
 <section class="band tint"><div class="wrap two">
@@ -126,10 +129,11 @@ HOW = f"""<section class="page-head"><div class="wrap">
 
 <section class="band"><div class="wrap">
 <h2>More in the workspace</h2>
-<p class="lede" style="margin-top:16px">Pick your case type when you open a case: child welfare (CHIPS), family court, housing or eviction, school accommodations, public benefits, or another civil matter. Rule checks exist only for Wisconsin CHIPS so far.</p>
+<p class="lede" style="margin-top:16px">Pick your case type when you open a case: family, child welfare (CHIPS), housing or eviction, school accommodations, public benefits, or another civil matter. Rule checks exist only for Wisconsin CHIPS so far.</p>
 <h3 style="margin-top:32px">Being added</h3>
 <p class="depth">These are built and being tested. They are not in the alpha yet.</p>
 <div class="grid">
+<div class="card"><h3>Every kind of case</h3><p>More case types, such as consumer, employment, criminal defense, probate, civil rights, small claims, agency hearings and appeals. Your role in the case, like plaintiff, defendant, tenant or respondent, and the other parties named even when they are not on NORA One.</p></div>
 <div class="card"><h3>Timeline and proof report</h3><p>Dated events from your record in order, and a report that separates what a shared document supports, on a page you can open, from what is not yet proven. It does not say whether something is true or what to do next.</p></div>
 <div class="card"><h3>Records you asked for</h3><p>List what you asked the other side for and mark what came back, so you can see what is still missing, with the papers behind each item.</p></div>
 <div class="card"><h3>What the court did</h3><p>For each filing, whether it was only proposed, declined, signed, entered or stayed, with the steps it rests on. A proposed order is never shown as an order.</p></div>
@@ -160,10 +164,14 @@ GENERAL = "Today NORA One keeps these papers together and unchanged, makes scans
 WHO = f"""<section class="page-head"><div class="wrap">
 <h1>Who NORA One is for</h1>
 <p class="lede">People handling a legal matter on their own, and the family members, friends and advocates helping them. Pick the situation closest to yours.</p>
-<nav aria-label="Situations" class="chips" style="margin-top:8px"><a class="btn ghost small" href="#family-court">Family court</a><a class="btn ghost small" href="#housing">Housing</a><a class="btn ghost small" href="#school">School</a><a class="btn ghost small" href="#benefits">Benefits</a></nav>
+<nav aria-label="Situations" class="chips" style="margin-top:8px"><a class="btn ghost small" href="#housing">Housing</a><a class="btn ghost small" href="#family">Family</a><a class="btn ghost small" href="#child-welfare">Child welfare</a><a class="btn ghost small" href="#money">Debt and consumer</a><a class="btn ghost small" href="#civil">Civil and small claims</a><a class="btn ghost small" href="#agency">School, benefits and agencies</a><a class="btn ghost small" href="#more">Something else</a></nav>
 </div></section>
 <section class="band"><div class="wrap">
-{sit("family-court","Family court","For parents, relatives and advocates in a child-welfare (CHIPS) or custody case. Keep your own record of the case, and understand what each order asks of you.",
+{sit("family","Family","For parents and relatives in a custody, divorce, support or paternity case. Keep every filing and order in one dated place, and see what each order asks of you.",
+ ["Petitions and court orders","Financial disclosures","Notices of hearing","Letters from the other side"],
+ ["One dated place for every filing","Turning orders into checklists","Finding a word or date across all of them","Keeping the original files unchanged"],
+ ["Hearing dates","Dates orders were signed","Deadlines set in an order"], GENERAL)}
+{sit("child-welfare","Child welfare","For parents, relatives and advocates in a child-welfare (CHIPS or dependency) case. Keep your own record of the case, and understand what each order asks of you.",
  ["Petitions and court orders","Case plans and court reports","Notices of hearing","Letters from the agency"],
  ["Separating bundles into documents","Telling signed orders from proposed drafts","Turning orders into checklists","Flags for missing proof or overdue steps"],
  ["Hearing dates","Dates orders were signed","Deadlines set in an order"],
@@ -172,15 +180,20 @@ WHO = f"""<section class="page-head"><div class="wrap">
  ["Lease and notices","Repair requests and replies","Inspection notes","Receipts and photos"],
  ["One dated place for every letter","Finding a word or date across all of them","Keeping the original files unchanged"],
  ["When you asked for a repair","Dates on notices","Court dates, if there are any"], GENERAL)}
-{sit("school","School","Keep accommodation requests, school emails and plans like a 504 or IEP in one dated timeline.",
- ["504 plans and IEPs","Evaluations","Discipline letters","Emails with the school"],
- ["One dated place for every plan and letter","Finding what a plan says, word for word","Keeping the original files unchanged"],
- ["Meeting dates","Review dates in a plan","Dates on discipline letters"], GENERAL)}
-{sit("benefits","Benefits","Line up notices, denials and the papers you sent, so you can see what was asked and when.",
- ["Notices and denial letters","Forms you sent","Proof of what you sent and when"],
- ["One dated place for every notice","Finding a word or date across all of them","Keeping the original files unchanged"],
- ["Dates on notices","Appeal deadlines printed on a letter"], GENERAL)}
-<p class="quiet" style="margin-top:40px">Work problems and small claims may come later. Whatever your situation, a lawyer or legal aid office can tell you what your papers mean for you. <a href="contact.html#legal-help">Where to find legal help</a>.</p>
+{sit("money","Debt and consumer","Sued over a debt, facing repossession or foreclosure, or dealing with a lender or seller? Line up the account papers, letters and court papers in one place.",
+ ["Summons and complaint","Account statements and contracts","Collection letters","Your letters and receipts"],
+ ["One dated place for every letter and filing","Turning orders into checklists","Finding a word or date across all of them"],
+ ["The date you were served","Answer and hearing dates printed on papers","Payment dates"], GENERAL)}
+{sit("civil","Civil and small claims","A contract dispute, an injury or property claim, or a money claim in small claims court, whichever side you are on.",
+ ["Complaint or claim form","Contracts, invoices and receipts","Photos and messages","Court notices"],
+ ["One dated place for every paper","Naming the other parties and their role","Turning orders into checklists"],
+ ["Service and answer dates","Hearing and trial dates","Deadlines set in an order"], GENERAL)}
+{sit("agency","School, benefits and agencies","A 504 plan or IEP, a benefits denial or overpayment, or another agency decision or hearing. Line up the notices, plans and what you sent, so you can see what was asked and when.",
+ ["504 plans, IEPs and evaluations","Notices and denial letters","Forms you sent, and proof of when","Hearing notices"],
+ ["One dated place for every notice and plan","Finding what a plan or notice says, word for word","Keeping the original files unchanged"],
+ ["Meeting and hearing dates","Appeal deadlines printed on a letter","Review dates in a plan"], GENERAL)}
+<section class="sit" id="more"><h2>Something else</h2><p class="lede">Work disputes, criminal defense, probate and guardianship, civil rights claims, appeals and matters after a judgment all fit too. NORA One keeps the papers of any case together, unchanged and searchable, and turns orders into checklists. Rules for more kinds of cases are being added.</p></section>
+<p class="quiet" style="margin-top:40px">Whatever your situation, a lawyer or legal aid office can tell you what your papers mean for you. <a href="contact.html#legal-help">Where to find legal help</a>.</p>
 <p><a class="btn" href="alpha.html">Join the alpha</a></p>
 </div></section>"""
 
@@ -191,7 +204,7 @@ QA = [
  ("Can I search by meaning?", "<p>Not yet. Search finds the exact words you type. Search by meaning is built but switched off in the alpha for now. When it is on, it runs on NORA's own server, so your text is not sent to another company for it.</p>"),
  ("Is it free?", "<p>Yes, during the alpha. We will say what costs money before anything changes, and nobody will be charged without agreeing first. We are not taking donations yet.</p>"),
  ("Is my information safe?", "<p>Please read the <a href=\"privacy.html\">draft privacy page</a>. It is still under review. Until it is final, please don't upload real juvenile or family court records. What we can say now: your files are kept exactly as you uploaded them, and your side's private notes are not visible to other sides.</p>"),
- ("Which places does it work for?", "<p>Keeping papers together, reading scans and word search work for any matter. Checks against court orders and rules exist only for Wisconsin child welfare (CHIPS) cases so far, and those rules are still being checked.</p>"),
+ ("Which cases and places does it work for?", "<p>Any kind of case, in any state: keeping papers together, reading scans, word search and order checklists work for all of them. Checks against written court rules exist only for Wisconsin child welfare (CHIPS) cases so far, and those rules are still being checked. Rules for more kinds of cases and more states are being written.</p>"),
  ("When will NORA One launch?", "<p>There is no launch date. We are inviting testers in small groups and will grow as it gets better.</p>"),
  ("Can NORA One file papers or talk to the court for me?", "<p>No. NORA One does not file anything, and it does not contact the court, the agency or anyone else.</p>"),
  ("Who can sign up?", "<p>Adults (18 or older) handling a legal matter, and the family members and advocates helping them. Please don't put case details in the sign-up form.</p>"),
@@ -218,7 +231,7 @@ ALPHA = f"""<section class="page-head"><div class="wrap two">
      To switch on: set SIGNUP.live = true and point SIGNUP.endpoint at that route. -->
 <form class="signup" id="signup" action="/api/alpha-signup" method="post" novalidate>
 <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required><p class="err">Please enter an email address, like name@example.com.</p></div>
-<div class="field"><label for="matter">What is your matter about?</label><select id="matter" name="matter" required><option value="">Choose one</option><option>Family court</option><option>Housing</option><option>School</option><option>Benefits</option><option>Work</option><option>Something else</option></select><p class="err">Please choose one. "Something else" is fine.</p></div>
+<div class="field"><label for="matter">What is your matter about?</label><select id="matter" name="matter" required><option value="">Choose one</option><option>Housing</option><option>Family</option><option>Child welfare</option><option>Debt or consumer</option><option>Civil or small claims</option><option>School, benefits or an agency</option><option>Work</option><option>Criminal defense</option><option>Something else</option></select><p class="err">Please choose one. "Something else" is fine.</p></div>
 <div class="field"><label for="state">State <span class="hint">Optional. Helps us know where rules are needed next.</span></label><input id="state" name="state" type="text" autocomplete="address-level1"></div>
 <div class="field"><label class="check"><input type="checkbox" id="adult" name="adult" required><span>I am 18 or older.</span></label><p class="err">You need to be 18 or older to join.</p></div>
 <div class="field"><label class="check"><input type="checkbox" id="ack" name="ack" required><span>I understand NORA One is an alpha and is not legal advice.</span></label><p class="err">Please tick this to continue.</p></div>
@@ -227,9 +240,9 @@ ALPHA = f"""<section class="page-head"><div class="wrap two">
 </form>
 </div>
 <div><h2 style="margin-bottom:16px">Who we are looking for</h2><ul class="list">
-<li><b>People handling a matter on their own</b>Family court, housing, school, benefits or something else.</li>
+<li><b>People handling a matter on their own</b>Any kind of case: housing, family, debt, civil, school, benefits, work or something else.</li>
 <li><b>Family and helpers</b>Grandparents, relatives and friends supporting someone through a case.</li>
-<li><b>Advocates</b>People who help families stay organised, alongside their lawyer.</li></ul>
+<li><b>Advocates</b>People who help others stay organised through a case, alongside their lawyer.</li></ul>
 <p class="quiet" style="margin-top:20px">Read the <a href="privacy.html">draft privacy page</a> to see what this form collects.</p></div>
 </div></section>
 <script>
@@ -279,7 +292,7 @@ PRIVACY = f"""<section class="page-head"><div class="wrap" style="max-width:860p
 
 ABOUT = """<section class="page-head"><div class="wrap"><h1>About NORA</h1><p class="lede">Understanding your own records should not require technical expertise or giving up control of your information.</p></div></section>
 <section class="band"><div class="wrap two">
-<div><h2 style="margin-bottom:16px">Why this exists</h2><p>Many people go through a court case, an eviction, a school dispute or a benefits appeal without a lawyer. They are handed stacks of papers, often scanned, stapled together and full of dates that matter. NORA One is a calm place to make sense of those papers, with the page behind every finding so nothing has to be taken on trust.</p><p>It started with child welfare (CHIPS) cases in Wisconsin, where the stakes are a family. It is growing to help with other matters people face on their own.</p></div>
+<div><h2 style="margin-bottom:16px">Why this exists</h2><p>Many people go through a court case, an eviction, a school dispute or a benefits appeal without a lawyer. They are handed stacks of papers, often scanned, stapled together and full of dates that matter. NORA One is a calm place to make sense of those papers, with the page behind every finding so nothing has to be taken on trust.</p><p>It started with child welfare (CHIPS) cases in Wisconsin, where the stakes are a family. It is built for any case a person faces on their own, and rules for more kinds of cases are being added.</p></div>
 <div><h2 style="margin-bottom:16px">NORA Foundation and NORA One</h2><p><b>NORA One</b> is the tool, now in invite-only alpha at one.norafoundation.io.</p><p><b>NORA Foundation</b> is the name of the project building it. It is not yet a registered nonprofit or charity, so we are not asking for donations.</p><p>We are not a law firm, a court, a government agency or an emergency service.</p></div>
 </div></section>
 <section class="band tint"><div class="wrap two">
@@ -300,7 +313,7 @@ S = "Dark night-blue website for NORA One, a self-help tool in alpha for people 
 PAGES = [
  ("index.html","Home","NORA One keeps your court papers in one place and shows the page behind every finding. Invite-only alpha. Not legal advice.", S+"Home page with a sample case card showing documents and a flagged gap with its page, situation tiles, three steps and notices. Also a landing page.", HOME),
  ("how-it-works.html","How it works","How NORA One reads your papers: upload, read, split, name, pull dates, check and flag, with the page behind every finding.", S+"Explains how the tool reads court papers in seven steps, what it will and won't do, and that search matches exact words.", HOW),
- ("who-its-for.html","Who it's for","NORA One for family court, housing, school and benefits matters.", S+"Situation page with sections for family court, housing, school and benefits, each listing papers, help and dates.", WHO),
+ ("who-its-for.html","Who it's for","NORA One for any legal matter you handle on your own: housing, family, child welfare, debt, civil, school, benefits and more.", S+"Situation page with sections for housing, family, child welfare, debt and consumer, civil and small claims, and school, benefits and agencies, each listing papers, help and dates, plus a section for everything else.", WHO),
  ("faq.html","FAQ","Plain answers about NORA One, including its limits.", S+"Frequently asked questions in expandable rows: legal advice, human review, AI, search, cost, privacy, places, launch.", FAQ),
  ("alpha.html","Join the alpha","Ask for an invite to the NORA One alpha.", S+"Alpha sign-up page with what alpha means, who is wanted and a short form for email, matter type and state.", ALPHA),
  ("privacy.html","Privacy (draft)","Draft privacy page for NORA One, under review.", S+"Draft privacy policy page with a draft banner, a short summary and sections still to confirm.", PRIVACY),
@@ -313,7 +326,7 @@ DECISIONS_HTML = """<section class="page-head"><div class="wrap" style="max-widt
 <div class="card"><h3>1. Hero title</h3><p><b>Chosen:</b> "Make sense of your case." <b>Alternative:</b> "Clarity through evidence." (kept as the footer line). <b>Flip:</b> the h1 in the home page.</p></div>
 <div class="card"><h3>2. Where sign-ups go</h3><p><b>Chosen for now:</b> the form posts nowhere. It checks the fields and tells the person nothing was sent and to email instead. <b>Recommended later:</b> a small Worker route that saves to Cloudflare D1 and emails you. <b>Flip:</b> set SIGNUP.live to true and the endpoint in alpha.html once the route exists.</p></div>
 <div class="card"><h3>3. AAPSL</h3><p><b>Chosen:</b> left off the site until it is a real program.</p></div>
-<div class="card"><h3>4. First situations</h3><p><b>Chosen:</b> family court, housing, school, benefits, as sections of one page. Work and small claims later. Each can become its own page.</p></div>
+<div class="card"><h3>4. Situations shown</h3><p><b>Chosen:</b> housing, family, child welfare, debt and consumer, civil and small claims, and school, benefits and agencies, as sections of one page, plus "Something else" for every other area. NORA One is for every practice area; these are examples. Each can become its own page.</p></div>
 <div class="card"><h3>5. Contact address</h3><p><b>Used:</b> hello@norafoundation.io as a placeholder. Please confirm it exists in iCloud mail, or give the right one.</p></div>
 <div class="card gold"><h3>Before going public</h3><p>Lawyer review of the privacy page and the not-legal-advice wording; fill in the "To confirm" items on the privacy page; confirm whether docket loading (naming, dates) is switched on for alpha users; update the search wording when search by meaning ships; your go-ahead to unpark the Worker. Nothing was deployed and DNS, Access and the Worker were not touched.</p></div>
 </div></div></section>"""
