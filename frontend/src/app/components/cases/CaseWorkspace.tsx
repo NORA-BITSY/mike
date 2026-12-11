@@ -37,6 +37,7 @@ import { CaseRequirements } from "./CaseRequirements";
 import { CaseScores } from "./CaseScores";
 import { CaseSearch } from "./CaseSearch";
 import { CaseTracks } from "./CaseTracks";
+import { CASE_STAGE_ANCHORS, CaseJumpBar } from "./CaseJumpBar";
 
 const SECTION_HEADING_CLASS = "mb-3 text-sm font-medium text-gray-900";
 const MUTED_TEXT_CLASS = "text-sm text-gray-500";
@@ -160,110 +161,119 @@ export function CaseWorkspace({ caseId }: { caseId: string }) {
                                 </p>
                             </section>
 
-                            <section aria-labelledby="case-sides-heading">
-                                <h2 id="case-sides-heading" className={SECTION_HEADING_CLASS}>
-                                    Sides
-                                </h2>
-                                <ul className="grid grid-cols-1 gap-3 @min-[36rem]:grid-cols-2">
-                                    {sides.map((side) => {
-                                        const own = side.id === seat.side_id;
-                                        const members = detail.members.filter((m) => m.side_id === side.id);
-                                        const pending = detail.invitations.filter((i) => i.side_id === side.id);
-                                        return (
-                                            <li key={side.id}>
-                                                <GlassCardUI>
-                                                    <div className="space-y-2 px-4 py-3">
-                                                        <div>
-                                                            <p className="break-words text-sm font-medium text-gray-900">
-                                                                {side.label}
-                                                                {own ? " (your side)" : ""}
-                                                            </p>
-                                                            <p className={MUTED_TEXT_CLASS}>
-                                                                {SIDE_KIND_LABELS[side.kind]}
-                                                            </p>
-                                                        </div>
-                                                        {members.length === 0 ? (
-                                                            <p className={MUTED_TEXT_CLASS}>Nobody has joined yet.</p>
-                                                        ) : (
-                                                            <ul className="space-y-1" aria-label={`Members of ${side.label}`}>
-                                                                {members.map((member) => (
-                                                                    <li key={member.id} className="text-sm text-gray-700">
-                                                                        {member.user_id === user?.id ? "You" : "Member"}
-                                                                        {" · "}
-                                                                        {ROLE_LABELS[member.role]}
-                                                                        {member.is_admin ? " · Admin" : ""}
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        )}
-                                                        {pending.length > 0 ? (
-                                                            <ul className="space-y-1.5" aria-label={`Invitations to ${side.label}`}>
-                                                                {pending.map((invitation) => (
-                                                                    <li
-                                                                        key={invitation.id}
-                                                                        className="flex flex-wrap items-center gap-2 text-sm text-gray-700"
-                                                                    >
-                                                                        <span className="min-w-0 flex-1 basis-40 break-all">
-                                                                            {invitation.email}
-                                                                            <span className="block text-gray-500">
-                                                                                Invited as {ROLE_LABELS[invitation.role].toLowerCase()}
-                                                                            </span>
-                                                                        </span>
-                                                                        {seat.is_admin ? (
-                                                                            <PillButtonUI
-                                                                                tone="white"
-                                                                                size="xs"
-                                                                                loading={cancellingId === invitation.id}
-                                                                                aria-label={`Cancel the invitation to ${invitation.email}`}
-                                                                                onClick={() => void cancel(invitation.id)}
-                                                                            >
-                                                                                Cancel
-                                                                            </PillButtonUI>
-                                                                        ) : null}
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        ) : null}
-                                                    </div>
-                                                </GlassCardUI>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                                {cancelError ? (
-                                    <p role="alert" className="mt-2 text-sm text-red-600">
-                                        {cancelError}
-                                    </p>
-                                ) : null}
-                            </section>
+                            <CaseJumpBar />
 
                             <CaseSearch caseId={caseId} />
 
-                            <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
+                            <div id={CASE_STAGE_ANCHORS.gather} className="scroll-mt-16 space-y-8">
+                                <CaseDocuments caseId={caseId} seat={seat} sides={detail.sides} />
+                                <CaseDocketLoad caseId={caseId} seat={seat} />
+                                <CaseRequestGaps caseId={caseId} seat={seat} sides={detail.sides} />
+                            </div>
 
-                            <CaseDocketLoad caseId={caseId} seat={seat} />
+                            <div id={CASE_STAGE_ANCHORS.understand} className="scroll-mt-16 space-y-8">
+                                <CaseRequirements caseId={caseId} seat={seat} />
+                                <CaseTracks caseId={caseId} seat={seat} sides={detail.sides} />
+                            </div>
 
-                            <CaseRequirements caseId={caseId} seat={seat} />
+                            <div id={CASE_STAGE_ANCHORS.check} className="scroll-mt-16 space-y-8">
+                                <CaseManifest caseId={caseId} seat={seat} sides={detail.sides} />
+                            </div>
 
-                            <CaseManifest caseId={caseId} seat={seat} sides={detail.sides} />
+                            <div id={CASE_STAGE_ANCHORS.act} className="scroll-mt-16 space-y-8">
+                                <CaseScores caseId={caseId} />
+                            </div>
 
-                            <CaseRequestGaps caseId={caseId} seat={seat} sides={detail.sides} />
+                            <div id={CASE_STAGE_ANCHORS.people} className="scroll-mt-16 space-y-8">
+                                <section aria-labelledby="case-sides-heading">
+                                    <h2 id="case-sides-heading" className={SECTION_HEADING_CLASS}>
+                                        People on this case
+                                    </h2>
+                                    <ul className="grid grid-cols-1 gap-3 @min-[36rem]:grid-cols-2">
+                                        {sides.map((side) => {
+                                            const own = side.id === seat.side_id;
+                                            const members = detail.members.filter((m) => m.side_id === side.id);
+                                            const pending = detail.invitations.filter((i) => i.side_id === side.id);
+                                            return (
+                                                <li key={side.id}>
+                                                    <GlassCardUI>
+                                                        <div className="space-y-2 px-4 py-3">
+                                                            <div>
+                                                                <p className="break-words text-sm font-medium text-gray-900">
+                                                                    {side.label}
+                                                                    {own ? " (your side)" : ""}
+                                                                </p>
+                                                                <p className={MUTED_TEXT_CLASS}>
+                                                                    {SIDE_KIND_LABELS[side.kind]}
+                                                                </p>
+                                                            </div>
+                                                            {members.length === 0 ? (
+                                                                <p className={MUTED_TEXT_CLASS}>Nobody has joined yet.</p>
+                                                            ) : (
+                                                                <ul className="space-y-1" aria-label={`Members of ${side.label}`}>
+                                                                    {members.map((member) => (
+                                                                        <li key={member.id} className="text-sm text-gray-700">
+                                                                            {member.user_id === user?.id ? "You" : "Member"}
+                                                                            {" · "}
+                                                                            {ROLE_LABELS[member.role]}
+                                                                            {member.is_admin ? " · Admin" : ""}
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            )}
+                                                            {pending.length > 0 ? (
+                                                                <ul className="space-y-1.5" aria-label={`Invitations to ${side.label}`}>
+                                                                    {pending.map((invitation) => (
+                                                                        <li
+                                                                            key={invitation.id}
+                                                                            className="flex flex-wrap items-center gap-2 text-sm text-gray-700"
+                                                                        >
+                                                                            <span className="min-w-0 flex-1 basis-40 break-all">
+                                                                                {invitation.email}
+                                                                                <span className="block text-gray-500">
+                                                                                    Invited as {ROLE_LABELS[invitation.role].toLowerCase()}
+                                                                                </span>
+                                                                            </span>
+                                                                            {seat.is_admin ? (
+                                                                                <PillButtonUI
+                                                                                    tone="white"
+                                                                                    size="xs"
+                                                                                    loading={cancellingId === invitation.id}
+                                                                                    aria-label={`Cancel the invitation to ${invitation.email}`}
+                                                                                    onClick={() => void cancel(invitation.id)}
+                                                                                >
+                                                                                    Cancel
+                                                                                </PillButtonUI>
+                                                                            ) : null}
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            ) : null}
+                                                        </div>
+                                                    </GlassCardUI>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                    {cancelError ? (
+                                        <p role="alert" className="mt-2 text-sm text-red-600">
+                                            {cancelError}
+                                        </p>
+                                    ) : null}
+                                </section>
 
-                            <CaseTracks caseId={caseId} seat={seat} sides={detail.sides} />
-
-                            <CaseScores caseId={caseId} />
-
-                            {seat.is_admin && seat.status === "active" ? (
-                                <InviteForm
-                                    caseId={caseId}
-                                    detail={detail}
-                                    onInvited={() => void load()}
-                                />
-                            ) : (
-                                <p className={MUTED_TEXT_CLASS}>
-                                    Only an admin of your side can invite people.
-                                </p>
-                            )}
+                                {seat.is_admin && seat.status === "active" ? (
+                                    <InviteForm
+                                        caseId={caseId}
+                                        detail={detail}
+                                        onInvited={() => void load()}
+                                    />
+                                ) : (
+                                    <p className={MUTED_TEXT_CLASS}>
+                                        Only an admin of your side can invite people.
+                                    </p>
+                                )}
+                            </div>
                         </>
                     )}
                 </div>

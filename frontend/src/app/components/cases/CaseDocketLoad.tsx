@@ -126,7 +126,7 @@ export function CaseDocketLoad({ caseId, seat }: { caseId: string; seat: CaseMem
         <section aria-labelledby="case-docket-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-docket-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Docket loading
+                    Load a court docket
                 </h2>
                 {canWrite ? (
                     <PillButtonUI

@@ -176,7 +176,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
             setBoard(next);
             setLoadError(null);
         } catch (error) {
-            setLoadError(userFacingApiError(error, "Could not load this case's orders and requirements."));
+            setLoadError(userFacingApiError(error, "Could not load this case's court orders and to-dos."));
         }
     }, [caseId]);
 
@@ -211,7 +211,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
         <section aria-labelledby="case-requirements-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-requirements-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Orders and requirements
+                    Court orders and to-dos
                 </h2>
                 {canWrite ? (
                     <>

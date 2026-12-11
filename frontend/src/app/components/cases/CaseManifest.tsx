@@ -113,7 +113,7 @@ export function CaseManifest({
             setDocuments(docs.filter((doc) => !doc.withdrawn_at));
             setLoadError(null);
         } catch (error) {
-            setLoadError(userFacingApiError(error, "Could not load this case's manifest and flags."));
+            setLoadError(userFacingApiError(error, "Could not load what this case is missing."));
         }
     }, [caseId]);
 
@@ -158,7 +158,7 @@ export function CaseManifest({
         <section aria-labelledby="case-manifest-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-manifest-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Manifest and flags
+                    What&apos;s missing
                 </h2>
                 {canWrite && manifest?.pack ? (
                     <>

@@ -85,9 +85,34 @@ beforeEach(() => {
 });
 
 describe("CaseWorkspace", () => {
+    it("orders the page by stage and links each stage from the jump bar", async () => {
+        render(<CaseWorkspace caseId="case-1" />);
+        await screen.findByRole("heading", { name: "People on this case" });
+        const nav = screen.getByRole("navigation", { name: "Case sections" });
+        const links = within(nav).getAllByRole("link");
+        expect(links.map((link) => link.textContent)).toEqual([
+            "Gather",
+            "Understand",
+            "Check",
+            "Act",
+            "People",
+        ]);
+        const targets = links.map((link) => {
+            const id = link.getAttribute("href")?.slice(1) ?? "";
+            const target = document.getElementById(id);
+            expect(target).not.toBeNull();
+            return target as HTMLElement;
+        });
+        for (let i = 1; i < targets.length; i++) {
+            expect(
+                targets[i - 1].compareDocumentPosition(targets[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+        }
+    });
+
     it("shows every side, the caller's first, with members by role only", async () => {
         render(<CaseWorkspace caseId="case-1" />);
-        const sides = await screen.findByRole("heading", { name: "Sides" });
+        const sides = await screen.findByRole("heading", { name: "People on this case" });
         const list = within(sides.parentElement as HTMLElement).getAllByRole("listitem", {
             name: undefined,
         });
