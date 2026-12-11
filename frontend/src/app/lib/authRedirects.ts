@@ -1,5 +1,8 @@
+import { APP_HOME } from "@/app/lib/appHome";
+
 const AUTH_REDIRECT_PATHS = new Set([
     "/assistant",
+    "/cases",
     "/login",
     "/reset-password",
     "/settings",
@@ -11,7 +14,7 @@ const AUTH_REDIRECT_PATHS = new Set([
 
 export function safeAuthNext(
     candidate: string | null | undefined,
-    fallback = "/assistant",
+    fallback = APP_HOME,
 ): string {
     if (
         !candidate ||

@@ -26,7 +26,7 @@ describe("safeAuthNext", () => {
         "/settings\\evil",
         "/settings\n/assistant",
     ])("rejects unsafe destination %s", (candidate) => {
-        expect(safeAuthNext(candidate)).toBe("/assistant");
+        expect(safeAuthNext(candidate)).toBe("/cases");
     });
 
     it("uses a caller-provided fallback when no destination is supplied", () => {

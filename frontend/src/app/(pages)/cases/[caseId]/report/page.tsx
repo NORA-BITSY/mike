@@ -17,8 +17,8 @@ function ReportPage() {
                 <PageHeader
                     shrink
                     breadcrumbs={[
-                        { label: "Cases", onClick: () => router.push("/cases") },
-                        { label: "Case", onClick: () => router.push(`/cases/${encodeURIComponent(caseId)}`) },
+                        { label: "My cases", onClick: () => router.push("/cases") },
+                        { label: "Case", onClick: () => router.push(`/cases/${encodeURIComponent(caseId)}/export`) },
                         { label: "Report" },
                     ]}
                 />

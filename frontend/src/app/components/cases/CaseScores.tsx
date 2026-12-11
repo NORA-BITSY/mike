@@ -244,7 +244,7 @@ export function CaseScores({ caseId }: { caseId: string }) {
                     href={reportHref}
                     className="rounded-full border border-gray-200 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
                 >
-                    Report
+                    Report, sign-offs and downloads
                 </Link>
             </div>
 

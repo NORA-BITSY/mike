@@ -6,6 +6,7 @@ import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { needsMfaVerification } from "../popups/MfaVerificationPopup";
+import { APP_HOME } from "@/app/lib/appHome";
 
 type GateState = "idle" | "checking" | "required" | "verified";
 const MFA_VERIFIED_AT_KEY = "mike:mfa-verified-at";
@@ -121,9 +122,9 @@ export function MfaLoginGate({ children }: { children: ReactNode }) {
 
 function safeNextPath(value: string | null) {
     if (!value || !value.startsWith("/") || value.startsWith("//")) {
-        return "/assistant";
+        return APP_HOME;
     }
-    if (value.startsWith("/verify-mfa")) return "/assistant";
+    if (value.startsWith("/verify-mfa")) return APP_HOME;
     return value;
 }
 

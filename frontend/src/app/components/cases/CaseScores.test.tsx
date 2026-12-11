@@ -117,7 +117,7 @@ describe("CaseScores", () => {
         expect(byBasis).toHaveTextContent("Court order: 2 of 2 met");
         expect(byBasis).toHaveTextContent("Case plan: 0 of 1 met");
         expect(screen.getByText("Nothing on record for this item.")).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+        expect(screen.getByRole("link", { name: "Report, sign-offs and downloads" })).toHaveAttribute(
             "href",
             "/cases/case-1/report?as_of=2026-12-10",
         );

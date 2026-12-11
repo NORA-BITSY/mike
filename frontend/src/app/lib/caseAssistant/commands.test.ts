@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCaseCommand, resolveDocumentRef, viewFromPhrase } from "./commands";
+import { CASE_VIEWS } from "@mike/client";
 import { caseViewTarget } from "./views";
 
 describe("parseCaseCommand", () => {
@@ -79,8 +80,21 @@ describe("resolveDocumentRef", () => {
 });
 
 describe("caseViewTarget", () => {
-    it("routes pages and scrolls sections", () => {
+    it("routes every case view to its tab", () => {
         expect(caseViewTarget("case.report", "c1")).toEqual({ kind: "route", href: "/cases/c1/report" });
-        expect(caseViewTarget("case.documents", "c1")).toEqual({ kind: "anchor", elementId: "case-documents-heading" });
+        expect(caseViewTarget("case.documents", "c1")).toEqual({ kind: "route", href: "/cases/c1/documents" });
+        expect(caseViewTarget("case.overview", "c1")).toEqual({ kind: "route", href: "/cases/c1" });
+        expect(caseViewTarget("case.timeline", "c1").href).toBe("/cases/c1/timeline");
+        expect(caseViewTarget("case.proof", "c1").href).toBe("/cases/c1/proof");
+        expect(caseViewTarget("case.write", "c1").href).toBe("/cases/c1/write");
+        expect(caseViewTarget("case.tracks", "c1", "chips").href).toBe("/cases/c1/visits");
+        expect(caseViewTarget("case.tracks", "c1", "family").href).toBe("/cases/c1/timeline");
+    });
+
+    it("sends no case view to the bare case route except Overview", () => {
+        for (const view of CASE_VIEWS) {
+            if (view.scope !== "case" || view.id === "case.overview") continue;
+            expect(caseViewTarget(view.id, "c1").href).not.toBe("/cases/c1");
+        }
     });
 });

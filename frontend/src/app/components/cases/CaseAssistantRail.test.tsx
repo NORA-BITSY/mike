@@ -75,22 +75,20 @@ describe("CaseAssistantRail", () => {
         expect(tab.location.href).toBe("blob:x#page=3");
     });
 
-    it("routes to pages it cannot scroll to", async () => {
+    it("moves to the report page", async () => {
         render(<CaseAssistantRail caseId="case-1" />);
         await userEvent.type(screen.getByLabelText("Ask the case assistant"), "go to report{Enter}");
         expect(mocks.push).toHaveBeenCalledWith("/cases/case-1/report");
     });
 
-    it("scrolls to a section on the case page", async () => {
-        const heading = document.createElement("h2");
-        heading.id = "case-scores-heading";
-        heading.scrollIntoView = vi.fn();
-        document.body.appendChild(heading);
-        render(<CaseAssistantRail caseId="case-1" />);
-        await userEvent.type(screen.getByLabelText("Ask the case assistant"), "scores{Enter}");
-        expect(heading.scrollIntoView).toHaveBeenCalled();
-        expect(document.activeElement).toBe(heading);
-        heading.remove();
+    it("moves to a case tab by its route", async () => {
+        render(<CaseAssistantRail caseId="case-1" caseType="housing_eviction" />);
+        const input = screen.getByLabelText("Ask the case assistant");
+        await userEvent.type(input, "scores{Enter}");
+        expect(mocks.push).toHaveBeenLastCalledWith("/cases/case-1/export");
+        await userEvent.type(input, "go to visits{Enter}");
+        // Not a child-welfare case: the messages track sits under Timeline.
+        expect(mocks.push).toHaveBeenLastCalledWith("/cases/case-1/timeline");
     });
 
     describe("with a NORA model", () => {

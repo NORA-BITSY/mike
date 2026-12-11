@@ -19,6 +19,7 @@ import {
     type CaseAssistantMessage,
     type CaseAssistantProposal,
     type CaseDocument,
+    type CaseType,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
@@ -67,7 +68,15 @@ type RailMessage = RailMessageBody & { id: string };
  * mode). Either way it reads and changes only through the calls the
  * workbench makes as the signed-in person. See docs/nora-case-assistant.md.
  */
-export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose?: () => void }) {
+export function CaseAssistantRail({
+    caseId,
+    caseType,
+    onClose,
+}: {
+    caseId: string;
+    caseType?: CaseType;
+    onClose?: () => void;
+}) {
     const router = useRouter();
     const [messages, setMessages] = useState<RailMessage[]>([{ id: "help", role: "assistant", reply: HELP_REPLY }]);
     const [modelMode, setModelMode] = useState(false);
@@ -139,19 +148,7 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
     }
 
     function moveTo(view: CaseViewId) {
-        const target = caseViewTarget(view, caseId);
-        if (target.kind === "route") {
-            router.push(target.href);
-            return;
-        }
-        const heading = document.getElementById(target.elementId);
-        if (!heading) {
-            push({ role: "assistant", reply: { text: "That part of the case isn't shown to you here." } });
-            return;
-        }
-        heading.scrollIntoView({ behavior: "smooth", block: "start" });
-        if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-        heading.focus({ preventScroll: true });
+        router.push(caseViewTarget(view, caseId, caseType).href);
     }
 
     async function runCommand(text: string) {

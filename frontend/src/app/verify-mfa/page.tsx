@@ -20,6 +20,7 @@ import { reportFault,
     type UserFacingError,
 } from "@/app/lib/userFacingError";
 import { authMessages } from "@/app/lib/authMessages";
+import { APP_HOME } from "@/app/lib/appHome";
 
 /** The shared auth table with this screen's deltas. */
 const MFA_ERROR_MESSAGES = authMessages({
@@ -281,8 +282,8 @@ export default function VerifyMfaPage() {
 
 function safeNextPath(value: string | null) {
     if (!value || !value.startsWith("/") || value.startsWith("//")) {
-        return "/assistant";
+        return APP_HOME;
     }
-    if (value.startsWith("/verify-mfa")) return "/assistant";
+    if (value.startsWith("/verify-mfa")) return APP_HOME;
     return value;
 }

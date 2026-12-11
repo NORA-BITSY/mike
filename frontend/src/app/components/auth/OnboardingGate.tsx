@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
+import { APP_HOME } from "@/app/lib/appHome";
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
     const pathname = usePathname();
@@ -41,7 +42,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             return;
         }
         if (!needsOnboarding && isOnboardingRoute) {
-            router.replace("/assistant");
+            router.replace(APP_HOME);
         }
     }, [
         isOnboardingRoute,

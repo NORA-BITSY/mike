@@ -21,20 +21,24 @@ export type CaseCommand =
 
 /** Extra words people use for each view, beyond its title. */
 const VIEW_ALIASES: Record<CaseViewId, readonly string[]> = {
-    cases: ["cases", "all cases", "case list", "my cases", "home"],
-    "case.overview": ["overview", "summary", "case overview", "top"],
-    "case.search": ["search", "search box"],
-    "case.documents": ["documents", "docs", "files", "filings"],
-    "case.docket": ["docket", "docket load", "load docket"],
-    "case.orders": ["orders", "requirements", "orders and requirements", "board"],
-    "case.manifest": ["facts", "flags", "manifest", "facts and flags"],
-    "case.requests": ["requests", "records requests", "request gaps", "gaps"],
-    "case.tracks": ["tracks", "visits", "visitation", "permanency", "barriers", "assistance", "communications"],
-    "case.scores": ["scores", "scoring"],
-    "case.report": ["report", "shared report", "sign off", "sign-off", "signoffs"],
-    "case.people": ["sides", "people", "members", "invitations", "invite"],
-    packs: ["packs", "jurisdiction packs", "pack editor"],
-    settings: ["settings", "preferences", "account"],
+    cases: ["cases", "all cases", "case list", "home"],
+    "case.overview": ["summary", "case overview", "top", "what needs me next"],
+    "case.docket": ["docket", "docket load", "load docket", "load a court docket", "add", "upload"],
+    "case.documents": ["documents", "docs", "files", "filings", "papers"],
+    "case.requests": ["requests", "request gaps", "gaps"],
+    "case.timeline": ["what happened", "events", "dates", "messages", "communications"],
+    "case.orders": ["orders", "court order", "orders and requirements", "board"],
+    "case.todos": ["to-dos", "todos", "to do", "deadlines", "requirements", "tasks"],
+    "case.tracks": ["tracks", "visits", "visitation", "family time", "permanency", "plan", "barriers", "assistance"],
+    "case.manifest": ["missing", "facts", "flags", "manifest", "facts and flags", "problems"],
+    "case.proof": ["supported", "not yet proven", "evidence", "safety check"],
+    "case.search": ["search box"],
+    "case.write": ["draft", "drafting", "write a filing"],
+    "case.scores": ["scores", "scoring", "export", "download"],
+    "case.report": ["shared report", "sign off", "sign-off", "signoffs"],
+    "case.people": ["sides", "people", "members", "invitations", "invite", "case settings"],
+    packs: ["packs", "jurisdiction packs", "pack editor", "rule packs"],
+    settings: ["preferences", "account"],
 };
 
 const ADVICE = /\b(should (i|we)|will (i|we) win|can (i|we) win|what should|is (it|this) legal|legal advice|my rights|sue|appeal (it|this)|what are my chances)\b/;

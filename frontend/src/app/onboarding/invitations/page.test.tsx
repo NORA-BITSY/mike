@@ -55,7 +55,7 @@ describe("OnboardingInvitationsPage", () => {
         expect(window.localStorage.getItem("mike.activeWorkspace.user-1")).toBe("org");
         await user.click(screen.getByRole("button", { name: "Finish" }));
         await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
-        expect(mocks.replace).toHaveBeenCalledWith("/assistant");
+        expect(mocks.replace).toHaveBeenCalledWith("/cases");
         expect(mocks.push).not.toHaveBeenCalled();
     });
 
@@ -65,7 +65,7 @@ describe("OnboardingInvitationsPage", () => {
         await screen.findByRole("button", { name: "Accept Example LLP" });
         await user.click(screen.getByRole("button", { name: "Finish" }));
         expect(mocks.accept).not.toHaveBeenCalled();
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/assistant"));
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/cases"));
     });
 
     it("lets users continue when they have no pending invitations", async () => {
@@ -74,7 +74,7 @@ describe("OnboardingInvitationsPage", () => {
         render(<OnboardingInvitationsPage />);
         expect(await screen.findByText(/You have no pending invitations/)).toBeVisible();
         await user.click(screen.getByRole("button", { name: "Finish" }));
-        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/assistant"));
+        await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/cases"));
     });
 
     it("allows returning to practice without completing onboarding", async () => {

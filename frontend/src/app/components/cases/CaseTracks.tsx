@@ -29,7 +29,7 @@ const MUTED_TEXT_CLASS = "text-sm text-gray-500";
 const BODY_TEXT_CLASS = "break-words text-sm text-gray-700";
 const TEXTAREA_CLASS = cn(FORM_CONTROL_GLASS_CLASS, "min-h-20 w-full resize-y py-2");
 
-type Track = "visitation" | "permanency" | "barriers" | "assistance" | "communications";
+export type Track = "visitation" | "permanency" | "barriers" | "assistance" | "communications";
 
 const TRACKS: { value: Track; label: string }[] = [
     { value: "visitation", label: "Visits" },
@@ -336,7 +336,20 @@ type Panel =
  * statement one side made; the server derives the state of each track and the
  * flags it raises from what the reader may see.
  */
-export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: CaseMembership; sides: CaseSide[] }) {
+export function CaseTracks({
+    caseId,
+    seat,
+    sides,
+    groups,
+    heading,
+}: {
+    caseId: string;
+    seat: CaseMembership;
+    sides: CaseSide[];
+    /** Only these tracks, for a tab that holds some of them; every track the case offers when left out. */
+    groups?: readonly Track[];
+    heading?: string;
+}) {
     const [data, setData] = useState<CaseTracksResponse | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -394,9 +407,11 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
     // A case keeps only the tracks its case type offers (docs/nora-case-types.md);
     // an older backend sends no list, and then every track shows as before.
     const visibleTracks = useMemo(() => {
-        const groups = data?.track_groups;
-        return groups ? TRACKS.filter((t) => groups.includes(t.value)) : TRACKS;
-    }, [data]);
+        const offered = data?.track_groups;
+        return TRACKS.filter(
+            (t) => (!offered || offered.includes(t.value)) && (!groups || groups.includes(t.value)),
+        );
+    }, [data, groups]);
     const shownTrack: Track = visibleTracks.some((t) => t.value === track)
         ? track
         : (visibleTracks[0]?.value ?? "communications");
@@ -420,9 +435,9 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
         <section aria-labelledby="case-tracks-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-tracks-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    {visibleTracks.length === TRACKS.length
+                    {heading ?? (visibleTracks.length === TRACKS.length
                         ? "Visits, permanency, barriers, help and messages"
-                        : visibleTracks.map((t) => t.label).join(", ")}
+                        : visibleTracks.map((t) => t.label).join(", "))}
                 </h2>
             </div>
 

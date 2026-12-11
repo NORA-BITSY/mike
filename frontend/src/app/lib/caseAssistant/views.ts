@@ -1,27 +1,32 @@
 import type { CaseViewId } from "@mike/client";
+import type { CaseType } from "@/app/lib/mikeApi";
+import { caseHasTab, caseTab, caseTabHref, type CaseTabId } from "@/app/lib/caseTabs";
 
 /**
- * Where each workbench view is drawn today. The case page is one long page,
- * so most views are a heading to scroll to; the rest are routes. When the
+ * Where each workbench view lives. Every case view is a tab with its own
+ * route (docs/nora-case-tabs.md), so moving there is a page change. When the
  * navigation layout changes, change this table and nothing else: the
  * assistant and the registry only know view ids.
  */
-export type CaseViewTarget = { kind: "route"; href: string } | { kind: "anchor"; elementId: string };
+export type CaseViewTarget = { kind: "route"; href: string };
 
-const ANCHORS: Partial<Record<CaseViewId, string>> = {
-    "case.overview": "case-summary-heading",
-    "case.search": "case-search-heading",
-    "case.documents": "case-documents-heading",
-    "case.docket": "case-docket-heading",
-    "case.orders": "case-requirements-heading",
-    "case.manifest": "case-manifest-heading",
-    "case.requests": "case-request-gaps-heading",
-    "case.tracks": "case-tracks-heading",
-    "case.scores": "case-scores-heading",
-    "case.people": "case-sides-heading",
+const TABS: Partial<Record<CaseViewId, CaseTabId>> = {
+    "case.overview": "overview",
+    "case.docket": "add",
+    "case.documents": "documents",
+    "case.requests": "requests",
+    "case.timeline": "timeline",
+    "case.orders": "orders",
+    "case.todos": "todos",
+    "case.manifest": "missing",
+    "case.proof": "proof",
+    "case.search": "search",
+    "case.write": "write",
+    "case.scores": "export",
+    "case.people": "people",
 };
 
-export function caseViewTarget(view: CaseViewId, caseId: string): CaseViewTarget {
+export function caseViewTarget(view: CaseViewId, caseId: string, caseType?: CaseType): CaseViewTarget {
     switch (view) {
         case "cases":
             return { kind: "route", href: "/cases" };
@@ -31,11 +36,14 @@ export function caseViewTarget(view: CaseViewId, caseId: string): CaseViewTarget
             return { kind: "route", href: "/jurisdiction-packs" };
         case "settings":
             return { kind: "route", href: "/settings" };
-        default: {
-            const elementId = ANCHORS[view];
-            return elementId
-                ? { kind: "anchor", elementId }
-                : { kind: "route", href: `/cases/${encodeURIComponent(caseId)}` };
-        }
+        case "case.tracks":
+            // Visits and the plan are a case-type extension; on a case without
+            // them the messages track (the one every case keeps) sits under Timeline.
+            return {
+                kind: "route",
+                href: caseTabHref(caseId, caseHasTab(caseTab("visits"), caseType) ? "visits" : "timeline"),
+            };
+        default:
+            return { kind: "route", href: caseTabHref(caseId, TABS[view] ?? "overview") };
     }
 }

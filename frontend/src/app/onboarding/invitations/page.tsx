@@ -9,6 +9,7 @@ import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { PillButtonUI } from "@mike/ui";
+import { APP_HOME } from "@/app/lib/appHome";
 
 export default function OnboardingInvitationsPage() {
     const router = useRouter();
@@ -39,7 +40,7 @@ function InvitationStep({ userId }: { userId: string }) {
         setFinishError(false);
         const saved = await completeOnboarding();
         if (saved) {
-            router.replace("/assistant");
+            router.replace(APP_HOME);
         } else {
             setFinishError(true);
             setFinishing(false);

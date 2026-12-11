@@ -32,6 +32,7 @@ import {
     TOO_MANY_ATTEMPTS_MESSAGE,
     authMessages,
 } from "@/app/lib/authMessages";
+import { APP_HOME } from "@/app/lib/appHome";
 
 /**
  * The shared auth table (`@/app/lib/authMessages`) with this screen's
@@ -242,7 +243,7 @@ export default function LoginPage() {
             // Session lives in the httpOnly cookie the auth routes set, so the
             // context has to re-read it before any gated route will let us in.
             await refreshSession();
-            router.push("/assistant");
+            router.push(APP_HOME);
         } catch (error: unknown) {
             setError(
                 reportFault(error, {

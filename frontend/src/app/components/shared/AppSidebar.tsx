@@ -15,6 +15,7 @@ import {
   PanelLeft,
   ChevronsUpDown,
   ChevronDown,
+  Ellipsis,
   Loader2,
   Scale,
 } from "lucide-react";
@@ -71,19 +72,26 @@ import {
     LIQUID_GLASS_SELECTED_CLASS,
     LIQUID_GLASS_HOVER_CLASS,
 } from "@/app/components/ui/liquid-surface";
+import { APP_HOME } from "@/app/lib/appHome";
 
 /**
  * Where a workspace opens after a switch, and where the logo leads when there
  * is no workspace to switch to.
  */
-const WORKSPACE_HOME = "/assistant";
+const WORKSPACE_HOME = APP_HOME;
 
-const NAV_ITEMS = [
-    { href: "/assistant", label: "Assistant", icon: ChatSkeuoIcon },
-    { href: "/ide", label: "IDE", icon: IdeSkeuoIcon },
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
+
+/** The rail a self-represented person needs: cases first, then the assistant and their files. */
+const NAV_ITEMS: NavItem[] = [
+    { href: "/cases", label: "My cases", icon: Scale },
+    { href: "/assistant", label: "Ask NORA", icon: ChatSkeuoIcon },
+    { href: "/library", label: "My files", icon: LibrarySkeuoIcon },
+];
+
+/** Tools from the law-firm workbench NORA One is built on, folded away for the alpha rather than removed. */
+const MORE_TOOLS: NavItem[] = [
     { href: "/projects", label: "Projects", icon: FolderSkeuoIcon },
-    { href: "/cases", label: "Cases", icon: Scale },
-    { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
     {
         href: "/tabular-reviews",
         label: "Tabular Review",
@@ -91,7 +99,14 @@ const NAV_ITEMS = [
     },
     { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
     { href: "/playbooks", label: "Playbooks", icon: PlaybookSkeuoIcon },
+    { href: "/ide", label: "IDE", icon: IdeSkeuoIcon },
 ];
+
+function navItemActive(href: string, pathname: string): boolean {
+    return href === "/assistant" || href === "/projects"
+        ? pathname === href
+        : pathname === href || pathname.startsWith(href + "/");
+}
 
 const RECENT_PROJECT_PAGE_SIZE = 10;
 // A cap, not a fixed height: a few projects take only the room they need,
@@ -435,6 +450,46 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     // A failed sign-out leaves the session live, which the user must know
     // about — on a shared machine especially. Signing out again is safe, so
     // the notice carries a real Retry.
+    const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+    // Open while one of its tools is the page, so the current page always shows in the rail.
+    const showMoreTools = moreToolsOpen || MORE_TOOLS.some(({ href }) => navItemActive(href, pathname));
+    const renderNavItem = ({ href, label, icon: Icon }: NavItem) => {
+                            const isActive = navItemActive(href, pathname);
+                            return (
+                                <button
+                                    key={href}
+                                    onClick={() => router.push(href)}
+                                    title={!isOpen ? label : ""}
+                                    className={cn(
+                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
+                                        isActive
+                                            ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
+                                            : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
+                                        !isOpen ? "hidden md:flex" : "flex",
+                                    )}
+                                >
+                                    <Icon
+                                        className={`h-4 w-4 flex-shrink-0 ${
+                                            isActive
+                                                ? "text-gray-900"
+                                                : "text-black"
+                                        }`}
+                                    />
+                                    {isOpen && (
+                                        <span
+                                            className={`text-sm font-medium ${
+                                                shouldAnimate
+                                                    ? "sidebar-fade-in-2"
+                                                    : ""
+                                            }`}
+                                        >
+                                            {label}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        };
+
     function handleSignOut() {
         void signOut()
             .then(() => router.push("/"))
@@ -624,48 +679,41 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
                     {/* Nav items */}
                     <div className="flex flex-col gap-1.5 pt-1">
-                        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-                            const isActive =
-                                href === "/assistant"
-                                    ? pathname === href
-                                    : href === "/projects"
-                                      ? pathname === href
-                                      : pathname === href ||
-                                        pathname.startsWith(href + "/");
-                            return (
-                                <button
-                                    key={href}
-                                    onClick={() => router.push(href)}
-                                    title={!isOpen ? label : ""}
-                                    className={cn(
-                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
-                                        isActive
-                                            ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
-                                            : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
-                                        !isOpen ? "hidden md:flex" : "flex",
-                                    )}
-                                >
-                                    <Icon
-                                        className={`h-4 w-4 flex-shrink-0 ${
-                                            isActive
-                                                ? "text-gray-900"
-                                                : "text-black"
-                                        }`}
+                        {NAV_ITEMS.map((item) => renderNavItem(item))}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (!isOpen) handleToggle();
+                                setMoreToolsOpen((open) => (isOpen ? !open : true));
+                            }}
+                            aria-expanded={showMoreTools}
+                            aria-controls="sidebar-more-tools"
+                            title={!isOpen ? "More tools" : ""}
+                            className={cn(
+                                "w-full h-7 items-center gap-2 px-1.5 rounded-md transition-colors text-left text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                LIQUID_GLASS_HOVER_CLASS,
+                                !isOpen ? "hidden md:flex" : "flex",
+                            )}
+                        >
+                            <Ellipsis className="h-4 w-4 flex-shrink-0 text-black" aria-hidden="true" />
+                            {isOpen && (
+                                <>
+                                    <span className={`min-w-0 flex-1 text-sm font-medium ${shouldAnimate ? "sidebar-fade-in-2" : ""}`}>
+                                        More tools
+                                    </span>
+                                    <ChevronDown
+                                        aria-hidden="true"
+                                        className={`h-3.5 w-3.5 text-gray-500 transition-transform ${showMoreTools ? "" : "-rotate-90"}`}
                                     />
-                                    {isOpen && (
-                                        <span
-                                            className={`text-sm font-medium ${
-                                                shouldAnimate
-                                                    ? "sidebar-fade-in-2"
-                                                    : ""
-                                            }`}
-                                        >
-                                            {label}
-                                        </span>
-                                    )}
-                                </button>
-                            );
-                        })}
+                                </>
+                            )}
+                            {!isOpen && <span className="sr-only">More tools</span>}
+                        </button>
+                        {showMoreTools && (
+                            <div id="sidebar-more-tools" className={cn("flex flex-col gap-1.5", isOpen && "pl-2")}>
+                                {MORE_TOOLS.map((item) => renderNavItem(item))}
+                            </div>
+                        )}
                     </div>
 
                     {isOpen && (

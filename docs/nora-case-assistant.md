@@ -176,8 +176,9 @@ contract between them:
 1. Each tab or page in the new layout is one or more `CASE_VIEWS` ids. A new
    place gets a new id in `caseActions.ts`.
 2. The new layout replaces `caseViewTarget()` in
-   `frontend/src/app/lib/caseAssistant/views.ts` (anchor today, route or tab
-   later). Nothing else in the assistant changes.
+   `frontend/src/app/lib/caseAssistant/views.ts`. Done: every case view is
+   now a tab route (docs/nora-case-tabs.md). Nothing else in the assistant
+   changed.
 3. The right rail is a fixed 20rem column on wide screens and a bottom
    sheet on narrow ones; the layout should keep that column free on case
    pages.

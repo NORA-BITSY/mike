@@ -162,7 +162,18 @@ export function parseClauses(text: string): Array<{ clause_key: string; text: st
  * confirmed or disputed it. Nothing here decides a state: the server
  * derives it from the record, and this view shows it.
  */
-export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseMembership }) {
+export function CaseRequirements({
+    caseId,
+    seat,
+    view = "all",
+}: {
+    caseId: string;
+    seat: CaseMembership;
+    /** "orders" is the Court orders tab, "todos" the To-dos and deadlines tab, "all" both. */
+    view?: "all" | "orders" | "todos";
+}) {
+    const showOrders = view !== "todos";
+    const showTodos = view !== "orders";
     const [board, setBoard] = useState<CaseBoard | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -211,13 +222,16 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
         <section aria-labelledby="case-requirements-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-requirements-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Court orders and to-dos
+                    {view === "orders" ? "Court orders" : view === "todos" ? "To-dos and deadlines" : "Court orders and to-dos"}
                 </h2>
                 {canWrite ? (
                     <>
-                        <PillButtonUI tone="white" size="sm" onClick={() => setPanel(panel === "order" ? null : "order")}>
-                            Record an order
-                        </PillButtonUI>
+                        {showOrders ? (
+                            <PillButtonUI tone="white" size="sm" onClick={() => setPanel(panel === "order" ? null : "order")}>
+                                Record an order
+                            </PillButtonUI>
+                        ) : null}
+                        {showTodos ? (
                         <PillButtonUI
                             tone="white"
                             size="sm"
@@ -225,6 +239,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
                         >
                             Add a requirement
                         </PillButtonUI>
+                        ) : null}
                     </>
                 ) : null}
             </div>
@@ -280,6 +295,7 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
                 </div>
             ) : (
                 <>
+                    {showOrders ? (
                     <OrdersList
                         board={board}
                         seat={seat}
@@ -291,12 +307,15 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
                             )
                         }
                     />
+                    ) : null}
+                    {showTodos ? (
                     <RequirementsTable
                         board={board}
                         selectedId={selectedId}
                         onSelect={(id) => setSelectedId(id === selectedId ? null : id)}
                     />
-                    {selected ? (
+                    ) : null}
+                    {showTodos && selected ? (
                         <RequirementDetail
                             requirement={selected}
                             seat={seat}

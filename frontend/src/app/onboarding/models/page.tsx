@@ -16,6 +16,7 @@ import {
 import { apiKeyStateFromStatus } from "@/app/lib/apiKeyState";
 import { getOrgApiKeys, listOrgs, type ApiKeyState } from "@/app/lib/mikeApi";
 import { PillButtonUI } from "@mike/ui";
+import { APP_HOME } from "@/app/lib/appHome";
 
 export default function OnboardingModelsPage() {
     const router = useRouter();
@@ -121,7 +122,7 @@ function ModelStep({ userId }: { userId: string }) {
         setError(false);
         const saved = await completeOnboarding();
         if (saved) {
-            router.replace("/assistant");
+            router.replace(APP_HOME);
         } else {
             setError(true);
             setSubmitting(false);

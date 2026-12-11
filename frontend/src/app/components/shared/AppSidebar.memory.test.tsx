@@ -8,7 +8,7 @@ import { AppSidebar } from "./AppSidebar";
 
 const state = vi.hoisted(() => ({
   signOut: vi.fn(),
-  pathname: "/assistant",
+  pathname: "/cases",
   chats: [] as Array<{
     id: string;
     title: string;
@@ -67,7 +67,7 @@ describe("AppSidebar account dropdown", () => {
     vi.clearAllMocks();
     vi.mocked(listProjectsPage).mockResolvedValue([]);
     state.signOut.mockResolvedValue(undefined);
-    state.pathname = "/assistant";
+    state.pathname = "/cases";
     state.chats = [];
   });
 
@@ -83,13 +83,31 @@ describe("AppSidebar account dropdown", () => {
     expect(screen.queryByRole("menuitem", { name: "Memory" })).toBeNull();
   });
 
-  it("shows the IDE navigation directly below Assistant", () => {
+  it("puts cases first and folds the law-firm tools under More tools", async () => {
+    const user = userEvent.setup();
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    const assistant = screen.getByRole("button", { name: "Assistant" });
-    const ide = screen.getByRole("button", { name: "IDE" });
+    const cases = screen.getByRole("button", { name: "My cases" });
+    expect(cases.nextElementSibling).toBe(screen.getByRole("button", { name: "Ask NORA" }));
+    expect(screen.getByRole("button", { name: "Ask NORA" }).nextElementSibling).toBe(
+      screen.getByRole("button", { name: "My files" }),
+    );
+    const more = screen.getByRole("button", { name: "More tools" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "IDE" })).toBeNull();
 
-    expect(assistant.nextElementSibling).toBe(ide);
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    for (const name of ["Projects", "Tabular Review", "Workflows", "Playbooks", "IDE"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("keeps More tools open while one of its tools is the page", () => {
+    state.pathname = "/workflows";
+    render(<AppSidebar isOpen onToggle={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "More tools" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Workflows" })).toBeInTheDocument();
   });
 
   it("shows a recovery toast when sign out fails", async () => {
@@ -290,7 +308,7 @@ describe("AppSidebar account dropdown", () => {
 
     rerender(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    expect(screen.getByText("Assistant")).toHaveClass("sidebar-fade-in-2");
+    expect(screen.getByText("Ask NORA")).toHaveClass("sidebar-fade-in-2");
     expect(screen.getByText("Recent Projects").closest("button")).toHaveClass(
       "sidebar-fade-in",
     );
@@ -299,6 +317,6 @@ describe("AppSidebar account dropdown", () => {
   it("does not fade contents of a sidebar that is open on first render", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    expect(screen.getByText("Assistant")).not.toHaveClass("sidebar-fade-in-2");
+    expect(screen.getByText("Ask NORA")).not.toHaveClass("sidebar-fade-in-2");
   });
 });

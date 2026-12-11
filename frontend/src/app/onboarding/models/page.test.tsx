@@ -75,7 +75,7 @@ describe("OnboardingModelsPage", () => {
         expect(finish).toBeEnabled();
         await user.click(finish);
         expect(mocks.completeOnboarding).toHaveBeenCalledExactlyOnceWith();
-        expect(mocks.replace).toHaveBeenCalledWith("/assistant");
+        expect(mocks.replace).toHaveBeenCalledWith("/cases");
         expect(mocks.listOrgs).not.toHaveBeenCalled();
     });
 
@@ -144,6 +144,6 @@ describe("OnboardingModelsPage", () => {
         expect(mocks.replace).not.toHaveBeenCalled();
         await user.click(screen.getByRole("button", { name: "Finish" }));
         expect(mocks.completeOnboarding).toHaveBeenCalledTimes(2);
-        expect(mocks.replace).toHaveBeenCalledWith("/assistant");
+        expect(mocks.replace).toHaveBeenCalledWith("/cases");
     });
 });

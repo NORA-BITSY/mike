@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { ChevronRight, FileText, Folder, Upload } from "lucide-react";
 import { GlassCardUI, PillButtonUI } from "@mike/ui";
@@ -32,6 +33,7 @@ import {
     type DropboxStatus,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
+import { caseTabHref } from "@/app/lib/caseTabs";
 import { cn } from "@/app/lib/utils";
 
 const SECTION_HEADING_CLASS = "text-sm font-medium text-gray-900";
@@ -99,10 +101,13 @@ export function CaseDocuments({
     caseId,
     seat,
     sides,
+    mode = "all",
 }: {
     caseId: string;
     seat: CaseMembership;
     sides: CaseSide[];
+    /** "add" is the Add documents tab (getting papers in), "list" the Documents tab, "all" both. */
+    mode?: "all" | "add" | "list";
 }) {
     const [documents, setDocuments] = useState<CaseDocument[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,7 +119,7 @@ export function CaseDocuments({
     const [duplicates, setDuplicates] = useState<CaseDuplicateFinding[]>([]);
     const [dropboxOpen, setDropboxOpen] = useState(false);
     const fileInput = useRef<HTMLInputElement>(null);
-    const canAdd = seat.status === "active";
+    const canAdd = seat.status === "active" && mode !== "list";
 
     const load = useCallback(async () => {
         try {
@@ -217,8 +222,16 @@ export function CaseDocuments({
         <section aria-labelledby="case-documents-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-documents-heading" className={cn(SECTION_HEADING_CLASS, "min-w-0 flex-1")}>
-                    Documents
+                    {mode === "add" ? "Add documents" : "Documents"}
                 </h2>
+                {mode === "list" && seat.status === "active" ? (
+                    <Link
+                        href={caseTabHref(caseId, "add")}
+                        className="rounded text-sm text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
+                    >
+                        Add documents
+                    </Link>
+                ) : null}
                 {canAdd ? (
                     <>
                         <ModalSegmentedToggle
@@ -309,6 +322,16 @@ export function CaseDocuments({
                 </ul>
             ) : documents.length === 0 ? (
                 <p className={MUTED_TEXT_CLASS}>No documents yet.</p>
+            ) : mode === "add" ? (
+                <p className={MUTED_TEXT_CLASS}>
+                    {documents.length === 1 ? "1 document is" : `${documents.length} documents are`} on this case.{" "}
+                    <Link
+                        href={caseTabHref(caseId, "documents")}
+                        className="rounded text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400"
+                    >
+                        See every document
+                    </Link>
+                </p>
             ) : (
                 <div className="grid grid-cols-1 gap-3 @min-[44rem]:grid-cols-[minmax(0,1fr)_18rem]">
                     <ul className="space-y-2" aria-label="Case documents">
