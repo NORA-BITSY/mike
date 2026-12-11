@@ -89,8 +89,8 @@ export const CASE_TYPE_DEFINITIONS: Record<CaseType, CaseTypeDefinition> = {
   },
   general_civil: {
     id: "general_civil",
-    label: "Other civil matter",
-    description: "Any other civil case you are handling yourself.",
+    label: "Civil matter (contract, injury, consumer, other)",
+    description: "Any other case you are handling yourself: a contract or consumer dispute, an injury, debt collection, employment, civil rights, small claims, an appeal, or a matter after judgment.",
     extraTrackGroups: [],
   },
 };

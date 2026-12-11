@@ -1,8 +1,13 @@
 # Cases: a record shared by opposing sides
 
-A case is a child-welfare matter worked on by people who are opposed to each
-other: a parent, an agency, a child's advocate, a court. They need one record
-they can all see, and each needs somewhere the others cannot see. This page
+A case is any legal matter worked on by people who are opposed to each
+other: a tenant and a landlord, a borrower and a lender, a parent and a
+child-welfare agency, with advocates and a court around them. NORA One serves
+self-represented litigants in every practice area (see
+[`nora-product-scope.md`](nora-product-scope.md)); the case model below is
+the universal core, and nothing in it is specific to one kind of case. The
+people in a case need one record they can all see, and each needs somewhere
+the others cannot see. This page
 is the reference for how the `cases` module holds that line.
 
 Status: **phase 0**. Membership, invitations and the two-sided record exist
@@ -29,7 +34,7 @@ membership model and does not reuse `lib/access.ts` or `lib/permissions.ts`.
 | Thing | Table | What it is |
 |---|---|---|
 | Case | `nora_cases` | Title, jurisdiction pack id (`us-wi`), case number, `active` or `closed` |
-| Side | `nora_case_sides` | A group that speaks with one voice: "Father", "Mother", "Department", "Guardian ad litem", "Court". Kind is `parent`, `agency`, `child` or `court` |
+| Side | `nora_case_sides` | A group that speaks with one voice: "Tenant", "Landlord", "Plaintiff", "Father", "Department", "Guardian ad litem", "Court". Kind is `parent`, `agency`, `child` or `court`: stored ids from the first (child-welfare) build, shown in the app as individual party, agency/company/organization, child or protected person, and court |
 | Member | `nora_case_members` | One person on one side, with a role and an `is_admin` flag |
 | Invitation | `nora_case_invitations` | A pending offer of a seat, addressed by email. Grants nothing until accepted |
 | Entry | `nora_case_entries` | One statement by one side. `shared` (every side reads it) or `side` (only the authoring side) |

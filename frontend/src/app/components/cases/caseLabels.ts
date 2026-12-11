@@ -1,13 +1,17 @@
 import type { CaseRole, CaseSideKind, CaseType } from "@/app/lib/mikeApi";
 
-/** Picker order and wording; the backend's cases.caseTypes.ts holds the same ids. */
+/**
+ * Picker order and wording; the backend's cases.caseTypes.ts holds the same ids.
+ * NORA One is a workbench for any self-represented matter, so the general
+ * choice comes first and no single practice area leads the list.
+ */
 export const CASE_TYPES: CaseType[] = [
-    "chips",
+    "general_civil",
     "family",
     "housing_eviction",
-    "school_accommodations",
+    "chips",
     "public_benefits",
-    "general_civil",
+    "school_accommodations",
 ];
 
 export const CASE_TYPE_LABELS: Record<CaseType, string> = {
@@ -16,7 +20,7 @@ export const CASE_TYPE_LABELS: Record<CaseType, string> = {
     housing_eviction: "Housing or eviction",
     school_accommodations: "School accommodations",
     public_benefits: "Public benefits",
-    general_civil: "Other civil matter",
+    general_civil: "Civil matter (contract, injury, consumer, other)",
 };
 
 export const CASE_SIDE_KINDS: readonly CaseSideKind[] = [
@@ -26,10 +30,14 @@ export const CASE_SIDE_KINDS: readonly CaseSideKind[] = [
     "court",
 ];
 
+/**
+ * The stored side kinds keep their original ids (parent, agency, child,
+ * court); these labels say what each one means in any kind of case.
+ */
 export const SIDE_KIND_LABELS: Record<CaseSideKind, string> = {
-    parent: "Parent",
-    agency: "Agency",
-    child: "Child",
+    parent: "Individual party",
+    agency: "Agency, company or organization",
+    child: "Child or protected person",
     court: "Court",
 };
 
@@ -58,8 +66,8 @@ export const ROLES_FOR_SIDE: Record<CaseSideKind, readonly CaseRole[]> = {
 
 /** A suggested name for a new side of each kind; the person can change it. */
 export const DEFAULT_SIDE_LABEL: Record<CaseSideKind, string> = {
-    parent: "Parent",
-    agency: "Department",
+    parent: "Self-represented party",
+    agency: "Opposing party",
     child: "Guardian ad litem",
     court: "Court",
 };

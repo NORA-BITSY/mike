@@ -7,8 +7,11 @@ evaluator in `backend/src/lib/jurisdictionPacks/` is the same for every
 state.
 
 Status: `us-wi-chips@0.1.0` is a **draft**. Nothing in it is marked fully
-verified yet (see "Verification" below). The cases module runs it for every
-case in Wisconsin: see `docs/phase3-manifest-flags.md`.
+verified yet (see "Verification" below). The cases module picks a pack by
+state and case type (`packForJurisdiction`, see `docs/nora-case-types.md`), so
+it runs for Wisconsin child-welfare (CHIPS) cases only; `us-wi-eviction@0.1.0`
+is an unverified skeleton. Packs are how NORA One adds rules for any state and
+practice area: see `docs/phase3-manifest-flags.md`.
 
 ## Layout
 
