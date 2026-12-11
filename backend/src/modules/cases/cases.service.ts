@@ -132,6 +132,13 @@ export {
   type CaseManifest,
   type ManifestDocument,
 } from "./cases.manifest";
+export {
+  INFERENCE_LIMIT,
+  getCaseRequestGaps,
+  recordCaseRequestReceipt,
+  type RequestGap,
+  type RequestGapReport,
+} from "./cases.requestGaps";
 
 export {
   TRACK_ROUTES,

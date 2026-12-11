@@ -34,7 +34,9 @@
 //   POST   /cases/:caseId/facts                        state a fact the jurisdiction pack reads
 //   POST   /cases/:caseId/documents/:caseDocumentId/type   say which document type a filing is
 //   POST   /cases/:caseId/flag-resolutions             say why a flag does not apply, or is resolved
-//   POST   /cases/:caseId/requests                     record a request made to another side
+//   POST   /cases/:caseId/requests                     record a request made to another side (with expected items)
+//   GET    /cases/:caseId/request-gaps                 the caller's side's requests: expected against received
+//   POST   /cases/:caseId/requests/:entryId/receipts   record what came back for a request
 //   GET    /cases/:caseId/tracks                       visitation, permanency, barriers, assistance, communications (?as_of=)
 //   POST   /cases/:caseId/tracks/:track                record a visit, visitation change, permanency goal,
 //                                                     barrier, offer of assistance, its outcome, or a communication
@@ -85,6 +87,8 @@ import {
   recordCaseTrackEntry,
   recordCaseFact,
   recordCaseRequest,
+  recordCaseRequestReceipt,
+  getCaseRequestGaps,
   resolveCaseFlag,
   listCaseOrders,
   recordCaseOrder,
@@ -621,6 +625,37 @@ casesRouter.post(
       userId: res.locals.userId as string,
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Records requests: expected against received (docs/nora-request-gaps.md) -
+
+casesRouter.get(
+  "/:caseId/request-gaps",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRequestGaps(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/requests/:entryId/receipts",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await recordCaseRequestReceipt(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      requestEntryId: req.params.entryId,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);
