@@ -77,6 +77,8 @@ import {
   addCaseEntry,
   addCaseStageClaim,
   classifyCaseDocument,
+  addCaseRecordEvent,
+  getCaseRecordStatus,
   getCaseBoard,
   getCaseManifest,
   getCaseTracks,
@@ -495,6 +497,53 @@ casesRouter.post(
       userEmail: res.locals.userEmail as string | undefined,
       caseId: req.params.caseId,
       requirementId: req.params.requirementId,
+      body: req.body,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.status(201).json(result.data);
+  }),
+);
+
+// --- Court record status (docs/nora-record-status.md) ----------------------
+
+casesRouter.get(
+  "/:caseId/record-status",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRecordStatus(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/documents/:caseDocumentId/record-status",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseRecordStatus(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
+      asOf: typeof req.query.as_of === "string" ? req.query.as_of : undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.post(
+  "/:caseId/documents/:caseDocumentId/record-events",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await addCaseRecordEvent(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      caseDocumentId: req.params.caseDocumentId,
       body: req.body,
     });
     if (!result.ok) return void sendServiceFailure(res, result);

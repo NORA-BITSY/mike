@@ -97,6 +97,7 @@ All routes need a signed-in user.
 | `GET /cases/:caseId/documents` | The case's documents as the caller's side may see them, with file facts (pages, pages without text, hash, source) |
 | `POST /cases/:caseId/documents` | File one of the caller's uploaded documents: `document_id`, `visibility`, optional `title`, optional `filed_on` |
 | `GET /cases/:caseId/documents/:id/file` | Stream the file as filed; `?rendition=searchable` serves the OCR copy when there is one |
+| `GET /cases/:caseId/record-status`, `POST /cases/:caseId/documents/:id/record-events` | What the court did with each document: proposed, declined, entered, stayed, vacated, appealed ([`nora-record-status.md`](nora-record-status.md)) |
 | `GET /cases/:caseId/search?q=` | Page-cited search over the documents the caller may see ([`nora-case-search.md`](nora-case-search.md)) |
 | `POST /cases/:caseId/documents/:id/withdraw` | Withdraw one of the caller's side's filings. It stays, marked |
 | `POST /cases/:caseId/documents/dropbox-import` | Queue Dropbox files by id (`file_ids`, `visibility`, optional `filed_on`); one job per file |

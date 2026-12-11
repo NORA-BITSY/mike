@@ -108,6 +108,20 @@ export {
 } from "./cases.docket";
 
 export {
+  RECORD_EVENTS,
+  type DocumentRecordStatus,
+  type Operative,
+  type RecordEvent,
+  type RecordStatus,
+} from "./cases.recordStatus";
+
+export {
+  addCaseRecordEvent,
+  getCaseRecordStatus,
+  type CaseRecordStatus,
+} from "./cases.records";
+
+export {
   FLAG_RESOLUTION_STATES,
   classifyCaseDocument,
   evaluateCaseWithDraftPack,
