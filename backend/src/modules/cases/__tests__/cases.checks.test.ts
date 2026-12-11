@@ -167,7 +167,7 @@ describe("the case-number check job", () => {
   });
 
   it("does no work when the file, number and settings are unchanged since the last check", async () => {
-    mocks.extractPdfText.mockResolvedValue("Case No. 2024JC000051");
+    mocks.extractPdfText.mockResolvedValue("Case No. 2099JC000451");
     const first = readsThenRecords();
     await handleCaseDocumentCheck(first.db, job());
     const hash = (first.calls[3].payload as { input_hash: string }).input_hash;

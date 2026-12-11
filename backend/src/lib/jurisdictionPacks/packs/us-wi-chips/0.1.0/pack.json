@@ -870,7 +870,7 @@
       "stage": "review",
       "title": "Statement of guardian ad litem",
       "level": "optional",
-      "condition": "Blueprint marked this 'to verify': the GAL in the test case wrote that the form is not filed in Pierce County",
+      "condition": "Blueprint marked this 'to verify': the GAL in the test case wrote that the form is not filed in that county",
       "responsibleRole": "attorney",
       "forms": [
         {
@@ -2698,7 +2698,7 @@
       ]
     }
   },
-  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of the 2099JC000451 Pierce County docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines.",
+  "recognizeNote": "Hints for the phase 5 classifier, not law. Extra form numbers were read from the footers of a private CHIPS test docket on 2026-12-10; titles are case-insensitive regular expressions matched near the start of a document's first heading lines.",
   "scoring": {
     "title": "Efforts and progress on the shared record",
     "disclaimer": "These scores count what the shared record shows, item by item, and list every record counted. Disputed records are counted in neither column and records whose deadline has not passed are pending. The agency items are pegged to the federal case-review instrument (CFSR OSRI), which rates agency practice; they are not the legal test a court applies to a reasonable-efforts finding and are not a finding of any kind.",
