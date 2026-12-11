@@ -23,7 +23,11 @@ import {
     PASSWORD_LENGTH_MESSAGE,
     authMessages,
 } from "@/app/lib/authMessages";
-import { getAuthSession, updateAuthPassword } from "@/app/lib/authApi";
+import {
+    exchangeAuthTokens,
+    getAuthSession,
+    updateAuthPassword,
+} from "@/app/lib/authApi";
 import { FieldLabel } from "@/app/components/ui/form-field";
 import { MfaVerificationPopup } from "@/app/components/popups/MfaVerificationPopup";
 import {
@@ -79,8 +83,26 @@ function ResetPasswordContent() {
         if (isVerifyingPreview || isUnavailablePreview) return;
 
         let cancelled = false;
-        void getAuthSession()
-            .then((session) => {
+
+        async function verifyLink() {
+            try {
+                const hashParams = new URLSearchParams(
+                    window.location.hash.replace(/^#/, ""),
+                );
+                const hashAccessToken = hashParams.get("access_token");
+                const hashRefreshToken = hashParams.get("refresh_token");
+                if (hashAccessToken && hashRefreshToken) {
+                    await exchangeAuthTokens(hashAccessToken, hashRefreshToken);
+                    if (window.history.replaceState) {
+                        window.history.replaceState(
+                            null,
+                            "",
+                            window.location.pathname + window.location.search,
+                        );
+                    }
+                }
+
+                const session = await getAuthSession();
                 if (cancelled) return;
                 if (!session) {
                     setError(
@@ -88,8 +110,7 @@ function ResetPasswordContent() {
                     );
                 }
                 setReady(true);
-            })
-            .catch((caught: unknown) => {
+            } catch (caught: unknown) {
                 if (cancelled) return;
                 // A 401 means the link is spent; a dropped connection does
                 // not, and telling the user to request a new link then would
@@ -107,7 +128,10 @@ function ResetPasswordContent() {
                         : described.message,
                 );
                 setReady(true);
-            });
+            }
+        }
+
+        void verifyLink();
         return () => {
             cancelled = true;
         };

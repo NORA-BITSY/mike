@@ -8,7 +8,7 @@ import { SiteLogo } from "@/app/components/site-logo";
 import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkbenchNotice";
 import { pillButtonUIClassName, authGlassCardUIClassName } from "@mike/ui";
 import { authErrorDescription, safeAuthNext } from "@/app/lib/authRedirects";
-import { exchangeAuthCode, getAuthSession } from "@/app/lib/authApi";
+import { exchangeAuthCode, exchangeAuthTokens, getAuthSession } from "@/app/lib/authApi";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { reportFault,
     UserVisibleError,
@@ -84,16 +84,64 @@ function AuthCallbackContent() {
                 return;
             }
 
+            const hashParams = new URLSearchParams(
+                window.location.hash.replace(/^#/, ""),
+            );
+            const hashAccessToken = hashParams.get("access_token");
+            const hashRefreshToken = hashParams.get("refresh_token");
+            const hashType = hashParams.get("type");
+
+            const isRecoveryOrInvite =
+                hashType === "recovery" ||
+                hashType === "invite" ||
+                searchParams.get("type") === "recovery" ||
+                searchParams.get("type") === "invite";
+            const fallbackNext = isRecoveryOrInvite
+                ? "/reset-password"
+                : "/assistant";
+            const targetNext = safeAuthNext(
+                searchParams.get("next"),
+                fallbackNext,
+            );
+
             const code = searchParams.get("code");
-            if (code) {
+            if (hashAccessToken && hashRefreshToken) {
                 try {
-                    await exchangeAuthCode(code);
+                    await exchangeAuthTokens(hashAccessToken, hashRefreshToken);
                     await refreshSession();
                 } catch (caught) {
                     setError(
                         describeCallbackError(caught, "confirm your request"),
                     );
                     return;
+                }
+            } else if (code) {
+                try {
+                    await exchangeAuthCode(code);
+                    await refreshSession();
+                } catch (caught) {
+                    if (hashAccessToken && hashRefreshToken) {
+                        try {
+                            await exchangeAuthTokens(
+                                hashAccessToken,
+                                hashRefreshToken,
+                            );
+                            await refreshSession();
+                        } catch (hashCaught) {
+                            setError(
+                                describeCallbackError(
+                                    hashCaught,
+                                    "confirm your request",
+                                ),
+                            );
+                            return;
+                        }
+                    } else {
+                        setError(
+                            describeCallbackError(caught, "confirm your request"),
+                        );
+                        return;
+                    }
                 }
             } else {
                 let session;
@@ -119,7 +167,7 @@ function AuthCallbackContent() {
             }
 
             if (!cancelled) {
-                router.replace(safeAuthNext(searchParams.get("next")));
+                router.replace(targetNext);
             }
         }
 

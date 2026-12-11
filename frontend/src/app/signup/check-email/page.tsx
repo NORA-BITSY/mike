@@ -34,8 +34,9 @@ export default function SignupCheckEmailPage() {
                                 Check your email
                             </h1>
                             <p className="mt-3 text-sm leading-relaxed text-gray-600">
-                                We sent a confirmation link to your email
-                                address. Confirm your address before logging in.
+                                If you just signed up, check your inbox for a
+                                confirmation link. Confirm your address before
+                                logging in.
                             </p>
                             <Link
                                 href="/login"

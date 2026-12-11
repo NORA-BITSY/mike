@@ -57,6 +57,16 @@ describe("emailSignupOpen", () => {
     expect(emailSignupOpen({})).toBe(true);
   });
 
+  it("closes the advertised signup route when GoTrue disables registration", () => {
+    expect(emailSignupOpen({ GOTRUE_DISABLE_SIGNUP: "true" })).toBe(false);
+    expect(emailSignupOpen({ GOTRUE_DISABLE_SIGNUP: "TRUE " })).toBe(false);
+    expect(emailSignupOpen({
+      GOTRUE_DISABLE_SIGNUP: "true",
+      MIKE_FIRST_RUN_SETUP: "true",
+      MIKE_SIGNUP_EMAIL_CONFIGURED: "true",
+    })).toBe(false);
+  });
+
   it("keeps sign-up closed on a first-run deployment until email is configured", () => {
     expect(emailSignupOpen({ MIKE_FIRST_RUN_SETUP: "true" })).toBe(false);
     expect(

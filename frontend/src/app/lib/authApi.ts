@@ -211,6 +211,16 @@ export async function exchangeAuthCode(code: string) {
     });
 }
 
+export async function exchangeAuthTokens(
+    accessToken: string,
+    refreshToken: string,
+) {
+    return authRequest<{ user: AuthUser }>("auth.signin", "/exchange", {
+        method: "POST",
+        body: JSON.stringify({ accessToken, refreshToken }),
+    });
+}
+
 export async function requestPasswordReset(email: string) {
     return authRequest<void>("auth.signin", "/password-reset", {
         method: "POST",
