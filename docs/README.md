@@ -2,12 +2,28 @@
 
 ## NORA One
 
+Design docs for NORA One's case workspace, in build order. Each ends with the
+decisions taken or still open.
+
 - [Product scope](nora-product-scope.md) — NORA One is a litigation
   workbench for self-represented litigants in every practice area; CHIPS is
   one use case. Read before designing or naming anything.
 - [Cases](cases.md) — the shared, two-sided case record at the core
-- [Case types](nora-case-types.md), [jurisdiction packs](jurisdiction-packs.md)
-  and [managed models](nora-managed-models.md)
+- [Phase 2: requirements](phase2-requirements.md) — orders, clauses and stage claims
+- [Phase 3: manifest and flags](phase3-manifest-flags.md)
+- [Phase 4: tracks](phase4-tracks.md) — visitation, permanency, barriers, assistance, communications
+- [Phase 5: docket loading](phase5-docket-loading.md) — splitting and classifying a docket
+- [Phase 6: reports and scoring](phase6-reports-scoring.md)
+- [Jurisdiction packs](jurisdiction-packs.md) and the [pack editor](jurisdiction-pack-editor.md)
+- [Case types](nora-case-types.md)
+- [Case search](nora-case-search.md) and [case enrichment](nora-case-enrichment.md)
+- [Timeline and proof report](nora-case-timeline-proof.md)
+- [Managed models](nora-managed-models.md) and [usage billing design](nora-usage-billing.md)
+- [Branch cleanup and the merge into main](nora-branch-cleanup.md)
+- [Deploying on the VM](../deploy/vm/README.md) and the [marketing site](../website/README.md)
+
+These stay at the top of `docs/` because merged migrations point at them by
+path, and migrations cannot change once merged.
 
 ## Run and deploy Mike
 

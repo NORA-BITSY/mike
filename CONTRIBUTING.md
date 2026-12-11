@@ -1,5 +1,32 @@
 # Contributing
 
+## NORA branches
+
+This repository is NORA Foundation's one canonical monorepo (see the
+[README](README.md#where-everything-lives) for the map).
+
+- `main` is the canonical branch. What is on `main` is what gets deployed.
+- Work on short-lived branches cut from `main`, named for the change:
+  `feat/`, `fix/`, `docs/`, `chore/`, `refactor/` or `test/` (never `claude/`).
+  Keep one change per branch and delete the branch once its PR merges.
+- Open every PR as a draft against `main`. Say what you ran locally: hosted
+  GitHub Actions are currently blocked on this account, so local runs are the
+  check.
+- Do not stack long chains of PRs or keep long-lived integration branches.
+  If two changes depend on each other, merge the first, then rebase the second.
+- Database changes are new files in `backend/migrations/` plus the matching
+  `backend/schema.sql` edit. Never edit a migration that has been merged: they
+  are checksummed.
+- Never commit real case documents, names or case numbers, backups, `.env`
+  files or keys. Use made-up cases in tests and fixtures.
+- Upstream Mike changes come in through a merge from
+  `open-legal-products/mike`, in their own PR.
+
+Until the switch described in [docs/nora-branch-cleanup.md](docs/nora-branch-cleanup.md)
+happens, NORA work still targets the integration branch `feat/nora-case-parties`.
+
+## Upstream Mike guidelines
+
 Thanks for helping improve Mike. Please keep contributions small, focused, and easy to review.
 
 ## Guidelines

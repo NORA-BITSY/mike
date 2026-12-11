@@ -1,3 +1,48 @@
+# NORA Foundation
+
+This is the one canonical repository for NORA Foundation: **NORA One**, a
+case workspace for people representing themselves in court, plus the
+marketing site, deploy files and brand assets around it. It is a fork of
+[Mike](https://github.com/open-legal-products/mike), an open-source legal AI
+platform, and keeps Mike's layout so upstream fixes can still be merged in.
+Everything below "Mike" further down is the upstream README, still accurate
+for the app itself.
+
+`main` is the canonical branch. See [Contributing](CONTRIBUTING.md#nora-branches)
+for how branches and pull requests work here.
+
+## Where everything lives
+
+| Path | What it is |
+| --- | --- |
+| `frontend/` | Next.js web app: NORA One's case workspace (`src/app/(pages)/cases`, `components/cases`), jurisdiction pack editor, plus Mike's assistant |
+| `backend/` | Express API. NORA case code is in `src/modules/cases/`, `src/modules/packs/`, `src/modules/notices/` and `src/lib/` (`docket/`, `jurisdictionPacks/`, `search/`, `enrichment/`, `ingest/`, `llm/managed.ts`) |
+| `backend/src/lib/jurisdictionPacks/packs/` | Jurisdiction packs: rule data per state and case type (`us-wi-chips`, `us-wi-eviction`), one folder per version |
+| `backend/migrations/`, `backend/schema.sql` | Database migrations (NORA ones are `2026120*_nora_*`) and the full schema for fresh installs |
+| `backend/scripts/` | Migration runner, search backfill, docket splitter evaluation (`docket-split-eval.ts`) |
+| `packages/` | Shared TypeScript packages (contracts, UI, client) used by the apps |
+| `website/` | Static marketing site for norafoundation.io and its build script |
+| `deploy/vm/` | Lightsail VM deploy: compose override, backup and smoke scripts, tunnel template |
+| `brand/` | NORA Foundation logos and app icons |
+| `docs/` | Design docs and guides. NORA's are listed under "NORA One" in [docs/README.md](docs/README.md) |
+| `docker-compose.yml`, `docker/` | Local and VM stack: app, Supabase, storage, Redis, Mailpit |
+| `scripts/` | Repository tooling: local stack, audit gate, image publishing |
+| `e2e/`, `loadtest/` | Playwright end-to-end tests, SSE load harness |
+| `word-addin/`, `desktop/`, `studio-mcp/` | Upstream Mike clients, kept for merges; not used by NORA One today |
+
+### NORA One quick links
+
+- [Cases: a record shared by opposing sides](docs/cases.md), the core design
+- [Jurisdiction packs](docs/jurisdiction-packs.md) and the [pack editor](docs/jurisdiction-pack-editor.md)
+- [Deploying on the VM](deploy/vm/README.md)
+- [Marketing site](website/README.md)
+- [Branch cleanup and the merge into `main`](docs/nora-branch-cleanup.md)
+
+Real case files, backups and keys never go in this repository: tests and
+fixtures use made-up cases only.
+
+---
+
 # Mike
 
 ![Mike](docs/assets/link-image.jpg)
