@@ -32,6 +32,7 @@ import {
 } from "./modules/memory/memory.routes";
 import { playbooksRouter } from "./modules/playbooks/playbooks.routes";
 import { casesRouter } from "./modules/cases/cases.routes";
+import { caseAssistantRouter } from "./modules/case-assistant/caseAssistant.routes";
 import { packsRouter } from "./modules/packs/packs.routes";
 import { noticesRouter } from "./modules/notices/notices.routes";
 import { manifestPublicKey } from "./lib/manifestSigning";
@@ -281,6 +282,7 @@ app.post("/tabular-review/:reviewId/generate", chatLimiter);
 // A playbook review is one large model call (or a tool loop when the playbook
 // has supplementary documents), so it shares the chat lane's budget.
 app.post("/playbooks/:playbookId/review", chatLimiter);
+app.post("/cases/:caseId/assistant/turns", chatLimiter);
 app.post("/chat/create", chatCreateLimiter);
 app.post("/workflow-addons/:addonId/import", workflowImportLimiter);
 app.post(
@@ -350,6 +352,7 @@ app.use("/documents", sourceDocumentsRouter);
 app.use("/audit", auditRouter);
 app.use("/playbooks", playbooksRouter);
 app.use("/cases", casesRouter);
+app.use("/cases", caseAssistantRouter);
 app.use("/jurisdiction-packs", packsRouter);
 app.use("/notices", noticesRouter);
 app.use("/upload-sessions", uploadSessionsRouter);

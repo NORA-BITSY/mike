@@ -1,20 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, MessageSquare, Send, X } from "lucide-react";
+import { FileText, MessageSquare, Send, Trash2, X } from "lucide-react";
 import { PillButtonUI } from "@mike/ui";
+import { isCaseViewId, type CaseViewId } from "@mike/client";
 import {
+    clearCaseAssistant,
+    decideCaseAssistantProposal,
+    getCaseAssistant,
     getCaseBoard,
     getCaseRequestGaps,
     getCaseTimeline,
     listCaseDocuments,
     searchCaseDocuments,
+    sendCaseAssistantTurn,
+    type CaseAssistantCommandReason,
+    type CaseAssistantMessage,
+    type CaseAssistantProposal,
     type CaseDocument,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
 import { parseCaseCommand } from "@/app/lib/caseAssistant/commands";
+import { describeProposal, proposalExecutor, proposalFormView } from "@/app/lib/caseAssistant/proposals";
 import {
     HELP_REPLY,
     runCaseCommand,
@@ -35,23 +44,40 @@ const API: CaseAssistantApi = {
 
 const MAX_INPUT = 500;
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1";
+const MUTED = "text-xs text-gray-500";
 
-type RailMessageBody = { role: "person"; text: string } | { role: "assistant"; reply: RailReply; error?: boolean };
-type RailMessage = RailMessageBody & { id: number };
+/** Why the rail answered in command mode, said once. */
+const REASON_TEXT: Record<CaseAssistantCommandReason, string> = {
+    no_model: "NORA models are not connected yet, so I understand short requests only.",
+    daily_limit: "You've used today's assistant turns. Short requests still work until tomorrow.",
+    spend_cap: "The assistant has reached today's limit for everyone. Short requests still work until tomorrow.",
+    model_failed: "The NORA model didn't answer just now, so I answered as a short request.",
+};
+
+type RailMessageBody =
+    | { role: "person"; text: string }
+    | { role: "assistant"; reply: RailReply; error?: boolean }
+    | { role: "model"; message: CaseAssistantMessage };
+type RailMessage = RailMessageBody & { id: string };
 
 /**
- * The case assistant, in a rail beside the workbench. Phase 1: it moves
- * around and reads, through the same calls the workbench makes as the
- * signed-in person, so it sees exactly what they see. Nothing typed here is
- * stored or sent to a model. See docs/nora-case-assistant.md.
+ * The case assistant, in a rail beside the workbench. With a NORA model it
+ * answers in words, citing document pages, and proposes changes on cards
+ * the person confirms; without one it understands short requests (command
+ * mode). Either way it reads and changes only through the calls the
+ * workbench makes as the signed-in person. See docs/nora-case-assistant.md.
  */
 export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose?: () => void }) {
     const router = useRouter();
-    const [messages, setMessages] = useState<RailMessage[]>([{ id: 0, role: "assistant", reply: HELP_REPLY }]);
+    const [messages, setMessages] = useState<RailMessage[]>([{ id: "help", role: "assistant", reply: HELP_REPLY }]);
+    const [modelMode, setModelMode] = useState(false);
+    const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
     const [input, setInput] = useState("");
     const [busy, setBusy] = useState(false);
-    const [openError, setOpenError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [titles, setTitles] = useState<Record<string, string>>({});
     const lastListed = useRef<CaseDocument[]>([]);
+    const toldReason = useRef<CaseAssistantCommandReason | null>(null);
     const nextId = useRef(1);
     const endRef = useRef<HTMLDivElement>(null);
 
@@ -59,7 +85,60 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
         endRef.current?.scrollIntoView?.({ block: "end" });
     }, [messages]);
 
-    function moveTo(view: NonNullable<RailReply["navigate"]>) {
+    const loadTitles = useCallback(async () => {
+        try {
+            const docs = await listCaseDocuments(caseId);
+            setTitles(Object.fromEntries(docs.map((doc) => [doc.id, doc.title])));
+        } catch {
+            // Citations then show "Document" until the next answer; nothing else depends on titles.
+        }
+    }, [caseId]);
+
+    useEffect(() => {
+        let cancelled = false;
+        void (async () => {
+            try {
+                const state = await getCaseAssistant(caseId);
+                if (cancelled) return;
+                setTurnsLeft(state.turns_left);
+                if (state.mode === "model") {
+                    setModelMode(true);
+                    if (state.messages.length > 0) {
+                        setMessages(
+                            state.messages.map((message) =>
+                                message.role === "person"
+                                    ? { id: message.id, role: "person", text: message.text ?? "" }
+                                    : { id: message.id, role: "model", message },
+                            ),
+                        );
+                        void loadTitles();
+                    } else {
+                        setMessages([
+                            {
+                                id: "hello",
+                                role: "assistant",
+                                reply: {
+                                    text: "Ask about this case, or ask me to take you somewhere. I show only what you can already open, with the page it comes from.",
+                                },
+                            },
+                        ]);
+                    }
+                }
+            } catch {
+                // No assistant on this server yet: command mode, as the first message says.
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [caseId, loadTitles]);
+
+    function push(message: RailMessageBody) {
+        const id = `local-${nextId.current++}`;
+        setMessages((current) => [...current, { ...message, id }]);
+    }
+
+    function moveTo(view: CaseViewId) {
         const target = caseViewTarget(view, caseId);
         if (target.kind === "route") {
             router.push(target.href);
@@ -75,26 +154,48 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
         heading.focus({ preventScroll: true });
     }
 
-    function push(message: RailMessageBody) {
-        const id = nextId.current++;
-        setMessages((current) => [...current, { ...message, id }]);
+    async function runCommand(text: string) {
+        const reply = await runCaseCommand(parseCaseCommand(text), {
+            caseId,
+            api: API,
+            lastListed: lastListed.current,
+        });
+        if (reply.listed) lastListed.current = reply.listed;
+        push({ role: "assistant", reply });
+        if (reply.navigate) moveTo(reply.navigate);
     }
 
     async function run(text: string) {
         const trimmed = text.trim().slice(0, MAX_INPUT);
         if (!trimmed || busy) return;
-        push({ role: "person", text: trimmed });
         setInput("");
         setBusy(true);
         try {
-            const reply = await runCaseCommand(parseCaseCommand(trimmed), {
-                caseId,
-                api: API,
-                lastListed: lastListed.current,
-            });
-            if (reply.listed) lastListed.current = reply.listed;
-            push({ role: "assistant", reply });
-            if (reply.navigate) moveTo(reply.navigate);
+            if (modelMode) {
+                const turn = await sendCaseAssistantTurn(caseId, trimmed);
+                if (turn.mode === "model") {
+                    setTurnsLeft(turn.turns_left);
+                    setMessages((current) => [
+                        ...current,
+                        { id: turn.person.id, role: "person", text: trimmed },
+                        { id: turn.assistant.id, role: "model", message: turn.assistant },
+                    ]);
+                    void loadTitles();
+                    for (const effect of turn.assistant.effects ?? []) {
+                        if (effect.kind === "navigate" && isCaseViewId(effect.view)) moveTo(effect.view);
+                    }
+                    return;
+                }
+                push({ role: "person", text: trimmed });
+                if (toldReason.current !== turn.reason) {
+                    toldReason.current = turn.reason;
+                    push({ role: "assistant", reply: { text: REASON_TEXT[turn.reason] } });
+                }
+                await runCommand(trimmed);
+                return;
+            }
+            push({ role: "person", text: trimmed });
+            await runCommand(trimmed);
         } catch (error) {
             push({
                 role: "assistant",
@@ -107,17 +208,128 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
     }
 
     async function openCitation(cite: RailCitation) {
-        setOpenError(null);
+        setNotice(null);
         try {
             await openCaseDocumentAtPage(caseId, cite.caseDocumentId, cite.page);
         } catch (error) {
-            setOpenError(userFacingApiError(error, "Could not open that document."));
+            setNotice(userFacingApiError(error, "Could not open that document."));
+        }
+    }
+
+    function updateProposal(messageId: string, proposalId: string, status: CaseAssistantProposal["status"]) {
+        setMessages((current) =>
+            current.map((entry) =>
+                entry.id === messageId && entry.role === "model"
+                    ? {
+                          ...entry,
+                          message: {
+                              ...entry.message,
+                              proposals: entry.message.proposals?.map((proposal) =>
+                                  proposal.id === proposalId ? { ...proposal, status } : proposal,
+                              ),
+                          },
+                      }
+                    : entry,
+            ),
+        );
+    }
+
+    async function decide(messageId: string, proposal: CaseAssistantProposal, confirmed: boolean) {
+        setNotice(null);
+        try {
+            if (confirmed) {
+                const execute = proposalExecutor(proposal.action_id);
+                if (!execute) return;
+                // The ordinary case route makes the change and records it;
+                // only then is the proposal marked confirmed.
+                await execute(caseId, proposal.params);
+                await decideCaseAssistantProposal(caseId, proposal.id, "confirmed");
+                updateProposal(messageId, proposal.id, "confirmed");
+            } else {
+                await decideCaseAssistantProposal(caseId, proposal.id, "declined");
+                updateProposal(messageId, proposal.id, "declined");
+            }
+        } catch (error) {
+            setNotice(userFacingApiError(error, confirmed ? "That change was not made." : "Could not dismiss that."));
+        }
+    }
+
+    async function clear() {
+        setNotice(null);
+        try {
+            await clearCaseAssistant(caseId);
+            setMessages([{ id: "cleared", role: "assistant", reply: { text: "Conversation cleared." } }]);
+        } catch (error) {
+            setNotice(userFacingApiError(error, "Could not clear the conversation."));
         }
     }
 
     function submit(event: FormEvent) {
         event.preventDefault();
         void run(input);
+    }
+
+    const citeButton = (cite: RailCitation) => (
+        <button
+            type="button"
+            onClick={() => void openCitation(cite)}
+            className={cn(
+                "mt-0.5 inline-flex items-center gap-1 rounded text-xs font-medium text-blue-700 hover:underline",
+                FOCUS_RING,
+            )}
+        >
+            <FileText className="h-3 w-3" aria-hidden />
+            {cite.title}, page {cite.page}
+            <span className="sr-only"> (opens the document in a new tab)</span>
+        </button>
+    );
+
+    function renderModel(entry: RailMessage & { role: "model" }) {
+        const message = entry.message;
+        return (
+            <div className="space-y-2 text-sm text-gray-800">
+                {(message.blocks ?? []).map((block, index) => (
+                    <div key={index} className="break-words">
+                        <p className={cn(block.kind === "note" && "text-gray-600", block.unsupported && "text-gray-500")}>
+                            {block.text}
+                        </p>
+                        {block.unsupported ? <p className={MUTED}>No source in the record for this.</p> : null}
+                        {block.caution ? <p className="text-xs text-amber-800">{block.caution}</p> : null}
+                        {block.cites.map((cite) => (
+                            <div key={`${cite.case_document_id}:${cite.page}`}>
+                                {citeButton({
+                                    caseDocumentId: cite.case_document_id,
+                                    title: titles[cite.case_document_id] ?? "Document",
+                                    page: cite.page,
+                                })}
+                            </div>
+                        ))}
+                    </div>
+                ))}
+                {(message.effects ?? []).map((effect, index) =>
+                    effect.kind === "open_document" ? (
+                        <div key={`effect-${index}`}>
+                            {citeButton({
+                                caseDocumentId: effect.case_document_id,
+                                title: titles[effect.case_document_id] ?? "Document",
+                                page: effect.page,
+                            })}
+                        </div>
+                    ) : null,
+                )}
+                {(message.proposals ?? []).map((proposal) => (
+                    <ProposalCard
+                        key={proposal.id}
+                        proposal={proposal}
+                        titles={titles}
+                        busy={busy}
+                        onConfirm={() => void decide(entry.id, proposal, true)}
+                        onDecline={() => void decide(entry.id, proposal, false)}
+                        onOpenForm={(view) => moveTo(view)}
+                    />
+                ))}
+            </div>
+        );
     }
 
     return (
@@ -127,6 +339,16 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                 <h2 id="case-assistant-heading" className="min-w-0 flex-1 text-sm font-medium text-gray-900">
                     Case assistant
                 </h2>
+                {modelMode ? (
+                    <button
+                        type="button"
+                        aria-label="Clear this conversation"
+                        onClick={() => void clear()}
+                        className={cn("rounded p-1 text-gray-500 hover:bg-gray-100", FOCUS_RING)}
+                    >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
+                ) : null}
                 {onClose ? (
                     <button
                         type="button"
@@ -145,6 +367,8 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         <p key={message.id} className="ml-6 break-words rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-900">
                             {message.text}
                         </p>
+                    ) : message.role === "model" ? (
+                        <div key={message.id}>{renderModel(message)}</div>
                     ) : (
                         <div key={message.id} className="space-y-2 text-sm text-gray-800">
                             <p className={cn("break-words", message.error && "text-red-700")} role={message.error ? "alert" : undefined}>
@@ -155,27 +379,14 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                                     {message.reply.items.map((item, index) => (
                                         <li key={index} className="break-words">
                                             <span className="text-gray-900">{item.text}</span>
-                                            {item.detail ? <span className="block text-xs text-gray-500">{item.detail}</span> : null}
-                                            {item.cite ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => void openCitation(item.cite!)}
-                                                    className={cn(
-                                                        "mt-0.5 inline-flex items-center gap-1 rounded text-xs font-medium text-blue-700 hover:underline",
-                                                        FOCUS_RING,
-                                                    )}
-                                                >
-                                                    <FileText className="h-3 w-3" aria-hidden />
-                                                    {item.cite.title}, page {item.cite.page}
-                                                    <span className="sr-only"> (opens the document in a new tab)</span>
-                                                </button>
-                                            ) : null}
+                                            {item.detail ? <span className={cn("block", MUTED)}>{item.detail}</span> : null}
+                                            {item.cite ? citeButton(item.cite) : null}
                                         </li>
                                     ))}
                                 </ul>
                             ) : null}
                             {message.reply.more ? (
-                                <p className="text-xs text-gray-500">
+                                <p className={MUTED}>
                                     And {message.reply.more} more. Narrow the request, or go to that part of the case to see them all.
                                 </p>
                             ) : null}
@@ -187,10 +398,10 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         </div>
                     ),
                 )}
-                {busy ? <p className="text-xs text-gray-500">Working…</p> : null}
-                {openError ? (
+                {busy ? <p className={MUTED}>Working…</p> : null}
+                {notice ? (
                     <p className="text-xs text-red-700" role="alert">
-                        {openError}
+                        {notice}
                     </p>
                 ) : null}
                 <div ref={endRef} />
@@ -206,7 +417,7 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         value={input}
                         maxLength={MAX_INPUT}
                         onChange={(event) => setInput(event.target.value)}
-                        placeholder="Try: search for visit schedule"
+                        placeholder={modelMode ? "Ask about this case" : "Try: search for visit schedule"}
                         autoComplete="off"
                         className={cn(
                             "min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400",
@@ -222,10 +433,68 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         <Send className="h-4 w-4" aria-hidden />
                     </button>
                 </div>
-                <p className="text-xs text-gray-500">
-                    Shows only what you can already open. Not legal advice. Nothing here is saved.
+                <p className={MUTED}>
+                    Shows only what you can already open. Not legal advice.{" "}
+                    {modelMode
+                        ? `Only you see this conversation.${turnsLeft !== null ? ` ${turnsLeft} turns left today.` : ""}`
+                        : "Nothing here is saved."}
                 </p>
             </form>
         </section>
+    );
+}
+
+/** A change the assistant proposed. Nothing happens until the person confirms. */
+function ProposalCard({
+    proposal,
+    titles,
+    busy,
+    onConfirm,
+    onDecline,
+    onOpenForm,
+}: {
+    proposal: CaseAssistantProposal;
+    titles: Record<string, string>;
+    busy: boolean;
+    onConfirm: () => void;
+    onDecline: () => void;
+    onOpenForm: (view: CaseViewId) => void;
+}) {
+    const { title, lines, audience } = describeProposal(proposal.action_id, proposal.params, (id) => titles[id] ?? null);
+    const canRun = proposalExecutor(proposal.action_id) !== null;
+    const formView = proposalFormView(proposal.action_id);
+    return (
+        <div className="space-y-2 rounded-lg border border-gray-200 px-3 py-2" role="group" aria-label={`Proposed: ${title}`}>
+            <p className="text-sm font-medium text-gray-900">Proposed: {title}</p>
+            {lines.length ? (
+                <dl className="space-y-1 text-xs">
+                    {lines.map((line) => (
+                        <div key={line.label}>
+                            <dt className="text-gray-500">{line.label}</dt>
+                            <dd className="break-words text-gray-900">{line.value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            ) : null}
+            {audience ? <p className="text-xs font-medium text-gray-700">{audience}</p> : null}
+            {proposal.status === "proposed" ? (
+                <div className="flex flex-wrap gap-2">
+                    {canRun ? (
+                        <PillButtonUI tone="black" size="xs" disabled={busy} onClick={onConfirm}>
+                            Confirm
+                        </PillButtonUI>
+                    ) : formView ? (
+                        <PillButtonUI tone="black" size="xs" disabled={busy} onClick={() => onOpenForm(formView)}>
+                            Open the form
+                        </PillButtonUI>
+                    ) : null}
+                    <PillButtonUI tone="white" size="xs" disabled={busy} onClick={onDecline}>
+                        {canRun ? "Decline" : "Dismiss"}
+                    </PillButtonUI>
+                </div>
+            ) : (
+                <p className={MUTED}>{proposal.status === "confirmed" ? "Done. Recorded on the case." : "Declined."}</p>
+            )}
+        </div>
     );
 }
