@@ -4,7 +4,7 @@ Search finds passages in the documents on one case and says which page each
 came from. Choosing a result opens the document as filed at that page.
 
 Status: **phase 1 of the search and enrichment plan**. Enrichment (quote
-verification, JSONL export) is a later phase. Marketing copy does not
+verification, JSONL export) is phase 2: docs/nora-case-enrichment.md. Marketing copy does not
 describe this feature yet.
 
 ## What a reader can find

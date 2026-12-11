@@ -67,6 +67,16 @@ export {
 export { handleCaseDocumentCheck } from "./cases.checks";
 
 export {
+  CASE_ENRICH_JOB,
+  backfillCaseEnrichment,
+  exportCaseCollection,
+  getCaseEnrichment,
+  handleCaseEnrich,
+  queueCaseEnrichment,
+  type CaseEnrichmentItem,
+} from "./cases.enrichment";
+
+export {
   backfillCaseSearch,
   handleCaseSearchIndex,
   searchCase,

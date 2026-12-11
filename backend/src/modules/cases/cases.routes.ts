@@ -43,6 +43,8 @@
 //   GET    /cases/:caseId/docket/loads                 the caller's docket loads on the case
 //   GET    /cases/:caseId/proposals                    the caller's side's open proposals
 //   GET    /cases/:caseId/search?q=&limit=             page-cited search over the documents the caller may see
+//   GET    /cases/:caseId/enrichment?kind=&document=   quote-checked findings on the documents the caller may see
+//   GET    /cases/:caseId/export/collection?include_private=true  sealed JSONL of shared documents (+ own side's private, opt-in), passages and findings
 //   POST   /cases/:caseId/proposals/:entryId/adopt     make a proposal the side's shared statement
 //   GET    /cases/:caseId/scores                       the pack's scores over the shared record (?as_of=)
 //   GET    /cases/:caseId/report                       the sealed shared-record report and its sign-offs (?as_of=)
@@ -66,6 +68,8 @@ import {
   listCaseDocketLoads,
   listCaseProposals,
   searchCase,
+  getCaseEnrichment,
+  exportCaseCollection,
   startCaseDocketLoad,
   addCaseEntry,
   addCaseStageClaim,
@@ -660,6 +664,39 @@ casesRouter.get(
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/enrichment",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await getCaseEnrichment(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      caseId: req.params.caseId,
+      kind: req.query.kind,
+      documentId: req.query.document,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
+  }),
+);
+
+casesRouter.get(
+  "/:caseId/export/collection",
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const result = await exportCaseCollection(createServerSupabase(), {
+      userId: res.locals.userId as string,
+      userEmail: res.locals.userEmail as string | undefined,
+      caseId: req.params.caseId,
+      includeOwnPrivate: req.query.include_private,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Content-Type", result.data.contentType);
+    res.setHeader("Content-Disposition", buildContentDisposition("attachment", result.data.filename));
+    res.setHeader("Cache-Control", "no-store");
+    res.send(result.data.body);
   }),
 );
 

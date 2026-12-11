@@ -151,6 +151,7 @@ describe("handleCaseSearchIndex", () => {
       ...target,
       { table: "nora_case_document_search_index", data: null },
       { rpc: "nora_replace_case_document_passages", data: 2 },
+      { table: "db_jobs", op: "insert", data: { id: "enrich-job" } },
     ]);
     const out = await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toEqual({ outcome: "indexed", pages: 3, passages: 2, embedded: true });
@@ -168,6 +169,7 @@ describe("handleCaseSearchIndex", () => {
       ...target,
       { table: "nora_case_document_search_index", data: null },
       { rpc: "nora_replace_case_document_passages", data: 1 },
+      { table: "db_jobs", op: "insert", data: { id: "enrich-job" } },
     ]);
     const out = await handleCaseSearchIndex(fake.db, job({ caseId: CASE, caseDocumentId: FILED }));
     expect(out).toMatchObject({ outcome: "indexed", embedded: false });
