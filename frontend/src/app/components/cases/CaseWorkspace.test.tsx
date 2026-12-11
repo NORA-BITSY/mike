@@ -149,4 +149,20 @@ describe("CaseWorkspace", () => {
         render(<CaseWorkspace caseId="case-x" />);
         expect(await screen.findByRole("alert")).toHaveTextContent("does not exist, or you are not on it");
     });
+
+    it("shows the case assistant only when the build turns it on", async () => {
+        render(<CaseWorkspace caseId="case-1" />);
+        await screen.findByText("In re A.B.", { selector: "h1" });
+        expect(screen.queryByRole("complementary", { name: "Case assistant" })).toBeNull();
+    });
+
+    it("puts the case assistant beside the workbench with the flag on", async () => {
+        vi.stubEnv("NEXT_PUBLIC_NORA_CASE_ASSISTANT", "true");
+        try {
+            render(<CaseWorkspace caseId="case-1" />);
+            expect(await screen.findByRole("complementary", { name: "Case assistant" })).toBeTruthy();
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
 });

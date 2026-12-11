@@ -1,0 +1,212 @@
+# NORA case assistant: the right rail that operates the workbench
+
+Status: phase 1 built behind `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true` (frontend
+build flag, off by default). Phases 2 to 4 are designs. No real case data is
+used anywhere in this work; tests use made-up titles.
+
+Goal (Pat, 2026-12-11): the assistant in the right rail can move around the
+whole workbench and do anything the UI can do, through chat.
+
+## What exists today (audit at `54dcb82`)
+
+- **The general assistant** (`/assistant`, `modules/chat/engine/`) is a
+  project and document chat. Its tools (`tools/toolSchemas.ts`) are document
+  tools (`read_document`, `find_in_document`, `edit_document`,
+  `generate_docx`…), workflows and playbooks. It knows nothing about cases:
+  no case tools, no case ids in the request, no side awareness.
+- **Case documents** are `documents` rows with `library_kind = 'case_file'`.
+  The chat's own access check (`contextBuilders.ts`, `ensureDocAccess`)
+  resolves by uploader, project, workflow or org, not by case side or
+  visibility. So the general chat must never be the way into case data: it
+  would let the uploader read a case file outside the case's rules and
+  would not let a side colleague read a shared one. The case assistant goes
+  through the cases module only.
+- **A client-tool bridge already exists** for the Word add-in
+  (`tools/wordClientTools.ts`, `ClientToolsAdapter` in `streaming.ts`): the
+  model calls a tool, the backend forwards it over SSE, the client runs it
+  and posts the result back. Phase 2 reuses this shape for screen actions.
+- **Managed models** (`lib/llm/managed.ts`, PR #14): `nora-drafting`,
+  `nora-quick`, `nora-docket`, each a fallback chain. On the VM no Anthropic
+  or Bedrock key is set yet, so all three report unavailable.
+- **The case page** (`CaseWorkspace.tsx`) is one long page of sections:
+  summary, sides, search, documents, docket load, requirements, manifest,
+  request gaps, tracks, scores, invite form; the report has its own route.
+  Timeline (`GET /timeline`) and record status (`GET /record-status`) have
+  API routes but no screen yet.
+- **The action surface**: 54 routes in `cases.routes.ts`. Every one is now
+  listed (or deliberately left out, see below) in the action registry.
+
+## Design
+
+### One action registry
+
+`packages/client/src/caseActions.ts` is the single list of everything a
+person can do in a case: id, lifecycle area, effect, title, one-sentence
+summary, parameters, the API call or page it uses (`via`), and the phase
+that lets the assistant use it. It also defines `CASE_VIEWS`, the ids of the
+places in the workbench (`case.documents`, `case.requests`, `case.report`,
+`packs`, `settings`…).
+
+- The UI uses it for labels, and the navigation layout maps each view id to
+  where it is drawn (`frontend/src/app/lib/caseAssistant/views.ts`). A
+  navigation redesign changes that one table.
+- The assistant uses the same entries as its tools. In phase 2 the backend
+  gets a generated copy (the backend builds with plain `tsc` and cannot
+  import `packages/` at run time, the same constraint as
+  `packages/pdf-text-order`); a drift test compares the two.
+- A test (`caseActions.test.ts`) reads `cases.routes.ts` and fails if an
+  action names a route that does not exist, so the registry cannot drift
+  from the API silently.
+
+Effects:
+
+| Effect | Meaning | Assistant may |
+| --- | --- | --- |
+| `navigate` | moves the screen | do it |
+| `read` | fetches what the person can already open | do it |
+| `change` | writes a case record | propose it; the person confirms |
+| `send` | files, shares, signs, exports, imports, invites | propose it; the person confirms, seeing the audience |
+
+Left out on purpose: accepting or declining invitations, leaving a case and
+removing members (account-level, done by hand), pack editing (its own
+screen, navigation only), and settings changes (navigation only).
+
+### Permissions mirror the person's own
+
+The assistant never has a data path of its own.
+
+- Phase 1: actions run in the browser through `mikeApi`, the same calls the
+  workbench makes, with the person's session. It sees exactly what they see.
+- Phase 2: read tools run server-side through the cases facade with the
+  caller's user id: the same service functions the routes call, behind the
+  same `requireMembership` and the same side and visibility filters in the
+  RPCs. No service-role shortcut, no new query.
+- Changes and sends never run from the model. The server returns a
+  *proposed action* (action id and parameters). The rail shows a card; on
+  Confirm the frontend calls the same `mikeApi` function the UI form calls.
+  If the person could not do it by hand, it fails the same way.
+
+### Privacy rules
+
+- The model's context for a turn is only what that turn's tools returned
+  under the caller's identity. Nothing from other sides' side-only records
+  can reach it, because the API never returns them.
+- Every item handed to the model carries its visibility (`side` or
+  `shared`). A proposed change that would put side-only content into a
+  shared record shows "Visible to every side on this case" on the card, and
+  `visibility` has no default: the person picks.
+- Docket proposals are private to the side that ran the load; the assistant
+  can list and adopt them for that side only (as the API already enforces).
+- The conversation is stored per person per case (phase 2), readable by that
+  person only (RLS on `user_id`), not by side colleagues; it is not listed in
+  the general assistant history and is deleted when the person leaves the
+  case. Decision 1 below.
+- The case assistant never calls web search, connectors or the general
+  document tools, and never sends case content anywhere but the managed
+  model provider.
+
+### Confirmation
+
+Every `change` and `send` action needs a click on a confirmation card that
+shows the action title, every parameter in plain words, the visibility and,
+for `send`, who will receive or see it. Signing the shared report and
+exporting the case record also ask the person to type the case's short
+title (decision 4). A test in the registry keeps every `change`/`send`
+action flagged for confirmation.
+
+### Citations for every claim
+
+- Phase 1: every line the rail shows is a record from the API, and every
+  line that comes from a document carries a citation chip (document title,
+  page) that opens the filed PDF at that page.
+- Phase 2: the model answers in structured blocks, each sentence with
+  `cites: [{case_document_id, page}]` or `entry_ids`. The server checks
+  every cited document and page was in that turn's tool results (the same
+  idea as `engine/verifyCitations.ts`); a sentence with no valid citation is
+  shown greyed as "no source in the record", never as fact.
+
+### No legal advice
+
+- Fixed wording: the assistant describes what the record shows ("the
+  record shows", "no receipt is recorded"), and never tells the person what
+  to file, whether to appeal, or how a court will rule.
+- Phase 1 already declines advice questions with a fixed reply and points
+  to legal aid.
+- Phase 2: system prompt rules plus a post-check with `lib/caseSafety.ts`
+  (`legal_conclusion`, `overclaim_from_absence`); a flagged answer is
+  replaced with the fixed reply. The rail footer always says "Not legal
+  advice".
+
+### Audit log
+
+Phase 2 adds case audit actions (through `cases.audit.ts`):
+`assistant.turn` (model id, tokens in and out, tool ids called, cost),
+`assistant.action_proposed`, `assistant.action_confirmed`,
+`assistant.action_declined` (action id and a hash of the parameters, never
+the text). The confirmed action itself is audited by its own route as
+today, so the log shows both that the assistant proposed it and that the
+person did it. Phase 1 stores and logs nothing; its reads are the same reads
+the workbench already makes.
+
+### Models and cost, with no key yet
+
+- Command mode (phase 1) needs no model and stays as the fallback whenever
+  `managedModelAvailable()` is false, the daily cap is reached, or the
+  provider refuses.
+- Phase 2 routes a turn to `nora-quick` (picking actions, short answers)
+  and uses `nora-drafting` only when the person asks for a draft;
+  `nora-docket` is not used by the assistant.
+- Limits (env, with these defaults): 40 turns per person per day, 6 tool
+  calls per turn, 24k input tokens per turn, 1k output tokens,
+  `NORA_ASSISTANT_DAILY_USD` deployment cap (default 5). Over a limit, the
+  rail says so and drops to command mode.
+- Bedrock: Sonnet 4.6 is capped at 10 requests a minute on NORA's account;
+  `nora-quick`'s Haiku 4.5 member avoids most of that. Nothing in phase 2
+  can ship to the VM until a Bedrock key (or Anthropic key) is in
+  `backend/.env`.
+
+## Working with the navigation redesign
+
+The navigation redesign thread owns where things are drawn and what the
+left-rail tabs are called. This design owns the view ids and actions. The
+contract between them:
+
+1. Each tab or page in the new layout is one or more `CASE_VIEWS` ids. A new
+   place gets a new id in `caseActions.ts`.
+2. The new layout replaces `caseViewTarget()` in
+   `frontend/src/app/lib/caseAssistant/views.ts` (anchor today, route or tab
+   later). Nothing else in the assistant changes.
+3. The right rail is a fixed 20rem column on wide screens and a bottom
+   sheet on narrow ones; the layout should keep that column free on case
+   pages.
+4. Timeline and record status have no screen today; the assistant can show
+   them in the rail until the layout gives them one.
+
+## Phases
+
+| Phase | What | Effort | Needs |
+| --- | --- | --- | --- |
+| 1 (this PR) | Registry with the full surface; rail behind a flag; command mode: navigate, open a document at a page, search, list documents, timeline, requirements, request gaps; advice decline | 1 day, done | nothing |
+| 2 | Backend `POST /cases/:id/assistant/turns` (SSE); model tool loop over registry reads; screen actions as client effects; citation check; conversation table (migration); audit; limits; generated backend registry copy + drift test | 4 to 5 days | Bedrock key for real use; can be built and tested with a stub model |
+| 3 | `change` actions as confirmation cards (facts, responses, proposals, document type, order status events, orders, requirements, stage claims, requests, receipts, flags, track entries, withdraw) | 3 to 4 days | phase 2 |
+| 4 | `send` actions (upload, Dropbox import, docket load, report sign-off, exports, invitations) with audience on the card and typed confirmation for sign-off and export; a red-team set on a made-up two-side case checking no cross-side leakage | 3 days | phase 3 |
+
+## Decisions for Pat
+
+1. **Who sees a case conversation.** Recommended: only the person who had
+   it. Alternative: everyone on their side.
+2. **Daily limits.** Recommended: 40 turns per person and $5 a day for the
+   whole deployment during the alpha.
+3. **Default model for the assistant.** Recommended: NORA Quick, with NORA
+   Drafting only for drafts.
+4. **Signing and exporting through the assistant.** Recommended: allowed,
+   but only with a typed confirmation. Alternative: the assistant only opens
+   the right screen with the form filled in.
+5. **Keeping conversations.** Recommended: until the person leaves the case
+   or deletes it, with a "clear" button. Alternative: 30 days.
+
+## Turning phase 1 on
+
+Build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true` (a build-time
+variable, like `NEXT_PUBLIC_MANAGED_ROUTING`). No backend change, no
+migration.
