@@ -33,6 +33,7 @@ import {
 import { playbooksRouter } from "./modules/playbooks/playbooks.routes";
 import { casesRouter } from "./modules/cases/cases.routes";
 import { packsRouter } from "./modules/packs/packs.routes";
+import { noticesRouter } from "./modules/notices/notices.routes";
 import { manifestPublicKey } from "./lib/manifestSigning";
 import {
   handleUnhandledError,
@@ -350,6 +351,7 @@ app.use("/audit", auditRouter);
 app.use("/playbooks", playbooksRouter);
 app.use("/cases", casesRouter);
 app.use("/jurisdiction-packs", packsRouter);
+app.use("/notices", noticesRouter);
 app.use("/upload-sessions", uploadSessionsRouter);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));

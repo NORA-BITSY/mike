@@ -13,6 +13,7 @@ import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import { useContentAreaInsets } from "@/app/hooks/useContentAreaInsets";
 import { preloadSidebarIcons } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
+import { AlphaBanner } from "@/app/components/alpha/AlphaBanner";
 import { HeaderButtonUI, HeaderButtonsUI } from "@mike/ui";
 import { cn } from "@/app/lib/utils";
 
@@ -164,6 +165,7 @@ export default function MikeLayout({
                                     <main className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden print:h-auto print:overflow-visible">
                                         {children}
                                     </main>
+                                    <AlphaBanner />
                                 </div>
                             </div>
                         </div>
