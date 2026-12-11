@@ -201,6 +201,9 @@ jobs:
       - name: Search finds only what the reader may see (NORA case search isolation)
         run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-search.isolation.sql
 
+      - name: Findings and exports keep to case and side (NORA case enrichment isolation)
+        run: psql "$SUPABASE_TEST_DB_URL" -X --set ON_ERROR_STOP=1 -f backend/src/__tests__/sql/nora-case-enrichment.isolation.sql
+
       - name: Concurrent document lifecycle operations
         run: node backend/scripts/test-document-lifecycle-concurrency.mjs
 
