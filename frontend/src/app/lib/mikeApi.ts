@@ -5084,6 +5084,26 @@ export interface CaseRequirementTerms {
     recurrence?: string;
     clause_quote?: string;
     notes?: string;
+    authority_ref?: string;
+    control?: CaseRequirementControl;
+    implementation_owner?: string;
+    funding?: string;
+    completion_proof?: string;
+}
+
+export const CASE_REQUIREMENT_CONTROLS = ["obligor", "other_side", "shared", "third_party", "unknown"] as const;
+export type CaseRequirementControl = (typeof CASE_REQUIREMENT_CONTROLS)[number];
+
+export interface CaseRequirementDetailGap {
+    code:
+        | "authority_not_recorded"
+        | "benchmark_missing"
+        | "control_not_recorded"
+        | "implementation_owner_missing"
+        | "completion_proof_not_defined"
+        | "completion_claimed_without_evidence";
+    field: string;
+    message: string;
 }
 
 export interface CaseStageCell {
@@ -5125,6 +5145,7 @@ export interface CaseRequirement {
         gaps: CaseStage[];
     }>;
     claims: CaseStageClaim[];
+    detail_gaps: CaseRequirementDetailGap[];
 }
 
 export interface CaseBoard {
@@ -5499,9 +5520,96 @@ export async function resolveCaseFlag(
 
 export async function recordCaseRequest(
     caseId: string,
-    input: { visibility: CaseVisibility; title: string; sent_on?: string; to_side_id?: string; detail?: string },
+    input: {
+        visibility: CaseVisibility;
+        title: string;
+        sent_on?: string;
+        to_side_id?: string;
+        detail?: string;
+        expected?: Array<{ label: string; category?: string; basis?: string }>;
+        supersedes_id?: string;
+    },
 ): Promise<{ entry_id: string }> {
     return postJson("cases.manifest", casePath(caseId, "/requests"), input);
+}
+
+// Records requests: what a side asked for against what came back
+// (docs/nora-request-gaps.md). Computed on the server for the caller's own
+// side's requests; every report carries its inference limit.
+
+export type CaseReceiptCompleteness = "said_complete" | "said_partial" | "not_said";
+
+export interface CaseExpectedItem {
+    category: string;
+    label: string;
+    basis?: string;
+}
+
+export interface CaseReceivedItem {
+    category: string;
+    case_document_id?: string;
+    description?: string;
+}
+
+export interface CaseRequestReceipt {
+    entry_id: string;
+    side_id: string;
+    visibility: CaseVisibility;
+    received_on: string;
+    completeness: CaseReceiptCompleteness;
+    responder_statement: string | null;
+    items: CaseReceivedItem[];
+    stances: Record<string, "confirm" | "dispute">;
+    disputed: boolean;
+    draft: boolean;
+}
+
+export type CaseRequestGapStatus = "no_expected_items" | "nothing_recorded" | "gaps" | "all_expected_seen";
+
+export interface CaseRequestGap {
+    entry_id: string;
+    entry_ids: string[];
+    visibility: CaseVisibility;
+    title: string;
+    sent_on: string | null;
+    to_side_id: string | null;
+    expected: CaseExpectedItem[];
+    received_categories: string[];
+    missing: CaseExpectedItem[];
+    unlisted: string[];
+    receipts: CaseRequestReceipt[];
+    responder_said: CaseReceiptCompleteness | null;
+    status: CaseRequestGapStatus;
+}
+
+export interface CaseRequestGapReport {
+    side_id: string;
+    inference_limit: string;
+    requests: CaseRequestGap[];
+    counts: Record<CaseRequestGapStatus, number>;
+}
+
+export async function getCaseRequestGaps(caseId: string): Promise<CaseRequestGapReport> {
+    return apiRequest<CaseRequestGapReport>("cases.requestGaps", casePath(caseId, "/request-gaps"));
+}
+
+export async function recordCaseRequestReceipt(
+    caseId: string,
+    requestEntryId: string,
+    input: {
+        visibility: CaseVisibility;
+        received_on: string;
+        completeness?: CaseReceiptCompleteness;
+        responder_statement?: string;
+        items: CaseReceivedItem[];
+        supersedes_id?: string;
+    },
+): Promise<{ entry_id: string }> {
+    return postJson(
+        "cases.requestGaps",
+        casePath(caseId, `/requests/${encodeURIComponent(requestEntryId)}/receipts`),
+        input,
+    );
 }
 
 // Phase 4: the tracks of a case (docs/phase4-tracks.md): visitation,

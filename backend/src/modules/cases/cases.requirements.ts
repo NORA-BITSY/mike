@@ -61,6 +61,12 @@ import {
   type CaseMembership,
   type CaseSideKind,
 } from "./cases.shared";
+import {
+  REQUIREMENT_CONTROLS,
+  requirementDetailGaps,
+  type RequirementControl,
+  type RequirementDetailGap,
+} from "./cases.requirementDetails";
 
 export const ORDER_KINDS = [
   "temporary_custody",
@@ -215,6 +221,16 @@ export type RequirementTerms = {
   recurrence?: string;
   clause_quote?: string;
   notes?: string;
+  /** Where the requirement comes from, when it rests on no order clause. */
+  authority_ref?: string;
+  /** Whose control finishing it depends on. */
+  control?: RequirementControl;
+  /** Who arranges or carries it out, when that is not the obligor itself. */
+  implementation_owner?: string;
+  /** How it is paid for, as the author records it. */
+  funding?: string;
+  /** What counts as proof that it was done. */
+  completion_proof?: string;
 };
 
 export type CaseStageClaim = RecordStatement & {
@@ -252,6 +268,8 @@ export type CaseRequirement = {
     gaps: Stage[];
   }>;
   claims: CaseStageClaim[];
+  /** Details the record does not yet say (cases.requirementDetails.ts). */
+  detail_gaps: RequirementDetailGap[];
 };
 
 export type CaseBoard = {
@@ -370,6 +388,17 @@ function termsOf(value: unknown): Check<RequirementTerms> {
   if (!quote.ok) return quote;
   const notes = optionalText(value.notes, "terms.notes", 5000);
   if (!notes.ok) return notes;
+  const authorityRef = optionalText(value.authority_ref, "terms.authority_ref", 2000);
+  if (!authorityRef.ok) return authorityRef;
+  if (value.control !== undefined && value.control !== null && !isOneOf(REQUIREMENT_CONTROLS, value.control)) {
+    return bad(`terms.control must be one of: ${REQUIREMENT_CONTROLS.join(", ")}.`);
+  }
+  const owner = optionalText(value.implementation_owner, "terms.implementation_owner", 300);
+  if (!owner.ok) return owner;
+  const funding = optionalText(value.funding, "terms.funding", 2000);
+  if (!funding.ok) return funding;
+  const proof = optionalText(value.completion_proof, "terms.completion_proof", 2000);
+  if (!proof.ok) return proof;
 
   const terms: RequirementTerms = { action: action.value, obligor_kind: obligor.value as CaseSideKind };
   if (obligorSide.value) terms.obligor_side_id = obligorSide.value;
@@ -378,6 +407,11 @@ function termsOf(value: unknown): Check<RequirementTerms> {
   if (recurrence.value) terms.recurrence = recurrence.value;
   if (quote.value) terms.clause_quote = quote.value;
   if (notes.value) terms.notes = notes.value;
+  if (authorityRef.value) terms.authority_ref = authorityRef.value;
+  if (isOneOf(REQUIREMENT_CONTROLS, value.control)) terms.control = value.control;
+  if (owner.value) terms.implementation_owner = owner.value;
+  if (funding.value) terms.funding = funding.value;
+  if (proof.value) terms.completion_proof = proof.value;
 
   const due = value.due;
   if (due !== undefined && due !== null) {
@@ -644,7 +678,7 @@ function assembleRequirements(loaded: Loaded, orders: CaseOrder[]): CaseRequirem
     const stages = [requiredStageState(loaded.ctx, currentEntryId), ...stagesFor(loaded, whole, verifier)];
     const occurrenceKeys = [...new Set(claims.map((claim) => claim.occurrence).filter(Boolean))].sort();
 
-    return {
+    const assembled: Omit<CaseRequirement, "detail_gaps"> = {
       id: requirement.id,
       clause_id: requirement.clause_id,
       order_id: orderId,
@@ -685,6 +719,7 @@ function assembleRequirements(loaded: Loaded, orders: CaseOrder[]): CaseRequirem
         };
       }),
     };
+    return { ...assembled, detail_gaps: requirementDetailGaps(assembled) };
   });
 }
 

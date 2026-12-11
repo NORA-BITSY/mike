@@ -133,6 +133,13 @@ function board(): CaseBoard {
                         supersedes_id: null,
                     },
                 ],
+                detail_gaps: [
+                    {
+                        code: "completion_proof_not_defined",
+                        field: "completion_proof",
+                        message: "The record does not say what counts as proof that it was done.",
+                    },
+                ],
             },
         ],
     };
@@ -194,6 +201,15 @@ describe("CaseRequirements", () => {
         // Own terms: none; the department's claim: confirm only (already disputed).
         expect(within(detail).getAllByRole("button", { name: "Confirm" })).toHaveLength(1);
         expect(within(detail).queryByRole("button", { name: "Dispute" })).toBeNull();
+    });
+
+    it("lists the details the record does not yet say, and the ones it does", async () => {
+        render(<CaseRequirements caseId="case-1" seat={seat} />);
+        await userEvent.click(await screen.findByRole("button", { name: /Complete an AODA assessment/ }));
+        const detail = screen.getByLabelText("Requirement details");
+        const missing = within(detail).getByLabelText("Details not yet on the record");
+        expect(within(missing).getByText("The record does not say what counts as proof that it was done.")).toBeInTheDocument();
+        expect(within(detail).getByText("An order clause")).toBeInTheDocument();
     });
 
     it("records an order from pasted conditions", async () => {

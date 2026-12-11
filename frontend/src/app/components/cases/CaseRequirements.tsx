@@ -6,6 +6,7 @@ import { ModalSegmentedToggle } from "@/app/components/modals/ModalSegmentedTogg
 import { ModalSelect } from "@/app/components/modals/ModalSelect";
 import { FieldLabel, FORM_CONTROL_GLASS_CLASS, FormTextInput } from "@/app/components/ui/form-field";
 import {
+    CASE_REQUIREMENT_CONTROLS,
     addCaseStageClaim,
     getCaseBoard,
     recordCaseOrder,
@@ -25,6 +26,7 @@ import {
     type CaseStageState,
     type CaseStanding,
     type CaseVisibility,
+    type CaseRequirementControl,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
@@ -32,6 +34,14 @@ import { cn } from "@/app/lib/utils";
 const SECTION_HEADING_CLASS = "text-sm font-medium text-gray-900";
 const MUTED_TEXT_CLASS = "text-sm text-gray-500";
 const TEXTAREA_CLASS = cn(FORM_CONTROL_GLASS_CLASS, "min-h-24 w-full resize-y py-2");
+
+export const CONTROL_LABELS: Record<CaseRequirementControl, string> = {
+    obligor: "The side that must do it",
+    other_side: "Another side",
+    shared: "More than one side",
+    third_party: "Someone outside the case",
+    unknown: "Not known",
+};
 
 export const STAGE_LABELS: Record<CaseStage, string> = {
     required: "Required",
@@ -572,6 +582,11 @@ function RequirementDetail({
         ],
         ["Category", CATEGORY_LABELS[requirement.category]],
         ["Status", STATUS_LABELS[requirement.status]],
+        ["Comes from", terms.authority_ref ?? (requirement.clause_id ? "An order clause" : "Not stated")],
+        ["Depends on", terms.control ? CONTROL_LABELS[terms.control] : "Not stated"],
+        ["Carried out by", terms.implementation_owner ?? "Not stated"],
+        ["Paid for by", terms.funding ?? "Not stated"],
+        ["Proof it was done", terms.completion_proof ?? "Not stated"],
     ];
     return (
         <GlassCardUI>
@@ -589,6 +604,16 @@ function RequirementDetail({
                         </div>
                     ))}
                 </dl>
+                {requirement.detail_gaps?.length ? (
+                    <div className="space-y-1" aria-label="Details not yet on the record">
+                        <h3 className={SECTION_HEADING_CLASS}>Not yet on the record</h3>
+                        <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-700">
+                            {requirement.detail_gaps.map((gap) => (
+                                <li key={gap.code}>{gap.message}</li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : null}
                 {requirement.gaps.length ? (
                     <p className="text-sm text-gray-700">
                         Later stages are settled while these are not: {requirement.gaps.map((stage) => STAGE_LABELS[stage]).join(", ")}.
@@ -833,6 +858,11 @@ function RequirementForm({
             verifier_side_kind?: CaseSideKind;
             standard?: string;
             due?: { kind: "date"; on: string };
+            authority_ref?: string;
+            control?: CaseRequirementControl;
+            implementation_owner?: string;
+            funding?: string;
+            completion_proof?: string;
         };
     }) => Promise<void>;
     onCancel: () => void;
@@ -862,6 +892,11 @@ function RequirementForm({
     const [verifier, setVerifier] = useState<CaseSideKind | "">("agency");
     const [standard, setStandard] = useState("");
     const [due, setDue] = useState("");
+    const [authorityRef, setAuthorityRef] = useState("");
+    const [control, setControl] = useState<CaseRequirementControl | "">("");
+    const [owner, setOwner] = useState("");
+    const [funding, setFunding] = useState("");
+    const [proof, setProof] = useState("");
     const [visibility, setVisibility] = useState<CaseVisibility>("side");
     const [busy, setBusy] = useState(false);
     const fromOrder = clauseId !== NOT_FROM_ORDER;
@@ -880,6 +915,11 @@ function RequirementForm({
                 ...(verifier ? { verifier_side_kind: verifier } : {}),
                 ...(standard.trim() ? { standard: standard.trim() } : {}),
                 ...(due ? { due: { kind: "date" as const, on: due } } : {}),
+                ...(!fromOrder && authorityRef.trim() ? { authority_ref: authorityRef.trim() } : {}),
+                ...(control ? { control } : {}),
+                ...(owner.trim() ? { implementation_owner: owner.trim() } : {}),
+                ...(funding.trim() ? { funding: funding.trim() } : {}),
+                ...(proof.trim() ? { completion_proof: proof.trim() } : {}),
             },
         });
         setBusy(false);
@@ -989,6 +1029,45 @@ function RequirementForm({
                     <div>
                         <FieldLabel htmlFor="requirement-due">Due (optional)</FieldLabel>
                         <FormTextInput id="requirement-due" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+                    </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 @min-[32rem]:grid-cols-2">
+                    {!fromOrder ? (
+                        <div>
+                            <FieldLabel htmlFor="requirement-authority">Where it comes from (optional)</FieldLabel>
+                            <FormTextInput
+                                id="requirement-authority"
+                                value={authorityRef}
+                                maxLength={2000}
+                                placeholder="For example: case plan of 5 January, section 3"
+                                onChange={(event) => setAuthorityRef(event.target.value)}
+                            />
+                        </div>
+                    ) : null}
+                    <div>
+                        <FieldLabel as="p" id="requirement-control-label">Finishing it depends on (optional)</FieldLabel>
+                        <ModalSelect
+                            id="requirement-control"
+                            aria-label="Finishing it depends on"
+                            value={control}
+                            options={[
+                                { value: "", label: "Not stated" },
+                                ...CASE_REQUIREMENT_CONTROLS.map((value) => ({ value, label: CONTROL_LABELS[value] })),
+                            ]}
+                            onChange={(value) => setControl(value as CaseRequirementControl | "")}
+                        />
+                    </div>
+                    <div>
+                        <FieldLabel htmlFor="requirement-owner">Who arranges or carries it out (optional)</FieldLabel>
+                        <FormTextInput id="requirement-owner" value={owner} maxLength={300} onChange={(event) => setOwner(event.target.value)} />
+                    </div>
+                    <div>
+                        <FieldLabel htmlFor="requirement-funding">How it is paid for (optional)</FieldLabel>
+                        <FormTextInput id="requirement-funding" value={funding} maxLength={2000} onChange={(event) => setFunding(event.target.value)} />
+                    </div>
+                    <div className="@min-[32rem]:col-span-2">
+                        <FieldLabel htmlFor="requirement-proof">What counts as proof it was done (optional)</FieldLabel>
+                        <FormTextInput id="requirement-proof" value={proof} maxLength={2000} onChange={(event) => setProof(event.target.value)} />
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

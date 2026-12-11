@@ -964,16 +964,37 @@ function DocumentTypeForm({
     );
 }
 
-function RequestForm({
+/** Expected items typed one per line, as the API takes them. */
+export function expectedFromLines(text: string): Array<{ label: string }> {
+    const seen = new Set<string>();
+    const out: Array<{ label: string }> = [];
+    for (const line of text.split("\n")) {
+        const label = line.trim().slice(0, 300);
+        const key = label.toLowerCase();
+        if (!label || seen.has(key)) continue;
+        seen.add(key);
+        out.push({ label });
+    }
+    return out.slice(0, 100);
+}
+
+export function RequestForm({
     sides,
     onCancel,
     onSubmit,
 }: {
     sides: CaseSide[];
     onCancel: () => void;
-    onSubmit: (input: { visibility: CaseVisibility; title: string; sent_on?: string; to_side_id?: string }) => Promise<void>;
+    onSubmit: (input: {
+        visibility: CaseVisibility;
+        title: string;
+        sent_on?: string;
+        to_side_id?: string;
+        expected?: Array<{ label: string }>;
+    }) => Promise<void>;
 }) {
     const [title, setTitle] = useState("");
+    const [expected, setExpected] = useState("");
     const [sentOn, setSentOn] = useState("");
     const [toSide, setToSide] = useState(sides[0]?.id ?? "");
     const [busy, setBusy] = useState(false);
@@ -990,6 +1011,7 @@ function RequestForm({
                         title: title.trim(),
                         ...(sentOn ? { sent_on: sentOn } : {}),
                         ...(toSide ? { to_side_id: toSide } : {}),
+                        ...(expectedFromLines(expected).length ? { expected: expectedFromLines(expected) } : {}),
                     });
                     setBusy(false);
                 }}
@@ -997,6 +1019,16 @@ function RequestForm({
                 <div>
                     <FieldLabel htmlFor="request-title">What was asked for</FieldLabel>
                     <FormTextInput id="request-title" value={title} maxLength={300} onChange={(event) => setTitle(event.target.value)} required />
+                </div>
+                <div>
+                    <FieldLabel htmlFor="request-expected">What should come back, one per line (optional)</FieldLabel>
+                    <textarea
+                        id="request-expected"
+                        className={TEXTAREA_CLASS}
+                        value={expected}
+                        placeholder={"Rent ledger\nInspection reports"}
+                        onChange={(event) => setExpected(event.target.value)}
+                    />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div>
