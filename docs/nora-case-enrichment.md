@@ -53,15 +53,15 @@ node dist/jobs/backfillCaseSearch.js --enrichment --limit=5000
 | `case_number` | CCAP-style numbers (`2099JC000451`, `2099 JC 412`), normalized to 4+2+6 |
 | `date` | "March 3, 2099", "3/2/2099", "03-02-99"; impossible dates dropped; value is ISO |
 | `court` | Circuit Court (optionally "for X County"), Court of Appeals (with district), Supreme Court |
-| `statute` | `Wis. Stat. § 48.38(5)(c)`, `§ 48.355`, `s. 48.363`, `42 U.S.C. § 671(a)(15)` |
-| `citation` | Wisconsin public-domain cites (`2006 WI 93`, `2010 WI App 4`) and common reporters (Wis. 2d, N.W.2d, U.S., S. Ct., F.3d, F. Supp.) |
+| `statute` | Federal and state codes (`42 U.S.C. § 671(a)(15)`, `Minn. Stat. § 260C.301`, `Cal. Welf. & Inst. Code § 300`, `750 ILCS 5/602.7`, …). A bare `§ 48.355` (or `s. 48.363` in Wisconsin and Florida) is read as the case's own state; `detail.assumed` says so. See [nora-citations.md](nora-citations.md). |
+| `citation` | Federal, regional and state reporters and public-domain cites in many states (`2006 WI 93`, `2011 IL App (1st) 101234`, `2019-Ohio-1234`, `750 N.W.2d 293 (Minn. Ct. App. 2008)`). `detail` holds the jurisdiction, reporter, pin, year and case name when the text gives them. See [nora-citations.md](nora-citations.md). |
 | `person` | Only a name right after a title or role: Judge, Hon., Attorney, Commissioner, Guardian ad Litem/GAL, Caseworker, Dr., Mr., Ms., Mrs. The role goes in `detail.role`. |
 | `document_type` | A title phrase starting in the first 140 characters of page 1 (order, proposed order, motion, petition, notice, report, permanency plan, transcript, declaration, letter, invoice) |
 
 Not done, and why: there is no general name recogniser (GLiNER-style NER
 was judged too heavy to add beside the embedding model on the 7.6 GB VM,
 and names without a title are a privacy-sensitive guess), and Eyecite is a
-Python library, so citations are regex only. The jurisdiction pack's own
+Python library, so citations are rules in TypeScript (lib/citations). The jurisdiction pack's own
 document-type classifier (phase 5) is richer than the title rule here and
 stays the source of truth for a document's type in the case record; the
 enrichment `document_type` is a quoted hint.

@@ -36,10 +36,14 @@ RUN ort=node_modules/onnxruntime-node/bin/napi-v6 \
          case "$d" in *"/$keep") ;; *) rm -rf "$d" ;; esac; done; \
        rm -f "$ort"/linux/*/libonnxruntime_providers_cuda.so "$ort"/linux/*/libonnxruntime_providers_tensorrt.so; \
      fi
-# Set NORA_EMBEDDING_MODEL_FETCH=on to bake the model's weights (~35 MB)
-# into /app/models at build time; otherwise mount them there.
+# Set NORA_EMBEDDING_MODEL_FETCH=on to bake the embedding model's weights
+# (~35 MB) and the optional rerank model's (~23 MB) into /app/models at
+# build time; otherwise mount them there.
 ARG NORA_EMBEDDING_MODEL_FETCH=off
-RUN if [ "$NORA_EMBEDDING_MODEL_FETCH" = "on" ]; then node scripts/fetch-embedding-model.mjs /app/models; fi
+RUN if [ "$NORA_EMBEDDING_MODEL_FETCH" = "on" ]; then \
+      node scripts/fetch-embedding-model.mjs /app/models \
+      && node scripts/fetch-embedding-model.mjs /app/models Xenova/ms-marco-MiniLM-L-6-v2; \
+    fi
 
 # Copy the pruned tree into a fresh runtime so the install layer with dev
 # dependencies stays in the build stage.

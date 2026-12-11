@@ -5935,6 +5935,8 @@ export interface CaseSearchResult {
 export interface CaseSearchView {
     query: string;
     mode: "hybrid" | "keyword";
+    /** True when the server's optional rerank model ordered the results. */
+    reranked?: boolean;
     results: CaseSearchResult[];
     coverage: { visible: number; indexed: number; embedded: number; no_text: number; failed: number };
 }

@@ -131,7 +131,7 @@ export async function handleCaseEnrich(db: Db, job: DbJob): Promise<Record<strin
   }
   const { data: doc, error } = await db
     .from("nora_case_documents")
-    .select("id, content_sha256, withdrawn_at")
+    .select("id, case_id, content_sha256, withdrawn_at")
     .eq("id", payload.caseDocumentId)
     .maybeSingle();
   if (error) throw error;
@@ -170,8 +170,19 @@ export async function handleCaseEnrich(db: Db, job: DbJob): Promise<Record<strin
   const out: Record<string, unknown> = { outcome: "enriched", passages: passages.length };
   if (rulesDue) {
     const firstId = passages.find((p) => p.page === 1)?.id;
+    // The case's state reads bare section numbers ("§ 48.355").
+    const { data: kase, error: caseError } = await db
+      .from("nora_cases")
+      .select("jurisdiction")
+      .eq("id", doc.case_id)
+      .maybeSingle();
+    if (caseError) throw caseError;
+    const jurisdiction = (kase as { jurisdiction?: string } | null)?.jurisdiction ?? null;
     const verified = verifyCandidates(
-      passages.map((p) => ({ passage: p, candidates: ruleCandidates(p.body, { firstOfDocument: p.id === firstId }) })),
+      passages.map((p) => ({
+        passage: p,
+        candidates: ruleCandidates(p.body, { firstOfDocument: p.id === firstId, jurisdiction }),
+      })),
     );
     out.rules_kept = await writePass(db, doc, "rules", RULES_VERSION, null, verified);
     await markPassCurrent(db, doc.id, "rules", expected.rules);

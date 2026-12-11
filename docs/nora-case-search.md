@@ -122,6 +122,45 @@ against a local stack with `npx tsx scripts/case-search-eval/run.ts`.
 A sample this small shows direction, not accuracy. Build a labelled set
 from real (consented) dockets before quoting numbers.
 
+## Reranking (optional)
+
+Ported from litdb-platform's retrieval engine, which ran a cross-encoder
+over passages that had already passed the access check. Here the database
+function does the access check and fusion as before; when
+`NORA_SEARCH_RERANK=local`, the API asks it for a wider pool (at least 30,
+at most 50), reads the bodies of exactly those passages by id, has a small
+cross-encoder score each (query, passage) pair, reorders, and cuts back to
+the requested limit. It never sees a passage the reader could not, so it
+cannot widen access; it only reorders. If the model is off, fails to load,
+throws, or a passage is missing, the fused order stands. The response says
+`"reranked": true` when it applied.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NORA_SEARCH_RERANK` | `off` | `local` loads the rerank model in the API process |
+| `NORA_RERANK_MODEL` | `Xenova/ms-marco-MiniLM-L-6-v2` | Cross-encoder id (one relevance logit per pair) |
+
+Weights come from `NORA_EMBEDDING_MODEL_DIR` like the embedding model:
+`node backend/scripts/fetch-embedding-model.mjs <dir> Xenova/ms-marco-MiniLM-L-6-v2`
+(Apache-2.0, 23 MB 8-bit ONNX), or `NORA_EMBEDDING_MODEL_FETCH=on` at image
+build, which now bakes both. The worker never loads it.
+
+### Measured (2026-12-11, 4-core cloud container, Node 22)
+
+`npx tsx scripts/case-search-eval/rerank.ts` on the made-up sample; the
+"meaning" row is the embedding order standing in for the fused order.
+
+| Model | RAM loaded | RAM peak | Per query (17 passages) | hit@1 all 22 | hit@1 other words | MRR |
+|---|---|---|---|---|---|---|
+| none (meaning order) | | | | 0.86 | 0.75 | 0.93 |
+| `Xenova/ms-marco-MiniLM-L-6-v2` | +37 MB | +70 MB | ~95 ms | 0.95 | 0.92 | 0.98 |
+| `Xenova/bge-reranker-base` | +398 MB | +540 MB | ~270 ms | 0.86 | 0.75 | 0.92 |
+
+The larger model was no better on this sample and costs about eight times
+the memory, so the small one is the default. With a 30-passage pool, expect
+roughly 150–250 ms more per search on the VM's 2 vCPUs. The VM (7.6 GB,
+about 5 GB available with both stacks up on 2026-12-11) has room for it.
+
 ## API
 
 `GET /cases/:caseId/search?q=…&limit=…` (q 1–300 characters, limit 1–50,
@@ -131,6 +170,7 @@ default 20). Not a member: 404, the same as for any foreign case.
 {
   "query": "missed visits",
   "mode": "hybrid",
+  "reranked": false,
   "results": [
     {
       "case_document_id": "…",
