@@ -15,7 +15,8 @@
 //
 // --model uses DOCKET_SPLIT_MODEL and sends page text to that provider.
 // --gate exits 1 when boundary precision or recall is below the minimums
-// (proposed gate: precision 0.90, recall 0.97; not yet confirmed).
+// (the splitter gate, confirmed 2026-12-11: precision 0.90, recall 0.97;
+// see docs/phase5-docket-loading.md).
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
