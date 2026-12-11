@@ -6013,3 +6013,133 @@ export async function listDropboxFolder(input: {
         `/user/integrations/dropbox/folder${query ? `?${query}` : ""}`,
     );
 }
+
+// Jurisdiction-pack editor (docs/jurisdiction-pack-editor.md). Drafts are
+// private to their author; the bundled packs never change from here.
+
+export type PackFile = "pack" | "manifest" | "flags";
+
+export interface JurisdictionPackSummary {
+    id: string;
+    version: string;
+    status: string;
+}
+
+export interface PackDraft {
+    id: string;
+    pack_id: string;
+    base_version: string;
+    version: string;
+    note: string;
+    discarded_at: string | null;
+    created_at: string;
+}
+
+export interface PackProblem {
+    check: string;
+    message: string;
+}
+
+export interface PackDraftEdit {
+    id: string;
+    file: PackFile;
+    op: "set" | "remove" | "revert";
+    path: string;
+    value: unknown;
+    reverts_id: string | null;
+    reason: string;
+    created_at: string;
+    state: "applied" | "rejected" | "reverted" | "revert";
+}
+
+export interface PackDraftView {
+    draft: PackDraft;
+    edits: PackDraftEdit[];
+    rejected: Array<{ edit_id: string; message: string }>;
+    files: Record<PackFile, unknown>;
+    problems: PackProblem[];
+    base_problems: number;
+}
+
+export interface PackFlagSummary {
+    key: string;
+    type: string;
+    severity: string;
+    title: string;
+    state: string;
+}
+
+export interface PackDiffPart<T> {
+    added: T[];
+    removed: T[];
+    changed: Array<{ before: T; after: T }>;
+    unchanged: number;
+}
+
+export interface PackDraftPreview {
+    case_id: string;
+    as_of: string;
+    diff: {
+        flags: PackDiffPart<PackFlagSummary>;
+        documents: PackDiffPart<{ documentTypeId: string; instanceKey: string | null; title: string; level: string }>;
+        clocks: PackDiffPart<{ clockId: string; instanceKey: string | null; title: string; dueOn: string; satisfied: boolean }>;
+    };
+}
+
+export interface PackDraftExport {
+    directory: string;
+    files: Array<{ name: string; content: string }>;
+    registry_note: string;
+}
+
+const packDraftPath = (draftId: string, suffix = "") =>
+    `/jurisdiction-packs/drafts/${encodeURIComponent(draftId)}${suffix}`;
+
+export async function listJurisdictionPacks(): Promise<JurisdictionPackSummary[]> {
+    const result = await apiRequest<{ packs: JurisdictionPackSummary[] }>("packs.list", "/jurisdiction-packs");
+    return result.packs;
+}
+
+export async function listPackDrafts(): Promise<PackDraft[]> {
+    const result = await apiRequest<{ drafts: PackDraft[] }>("packs.drafts", "/jurisdiction-packs/drafts");
+    return result.drafts;
+}
+
+export async function createPackDraft(input: {
+    pack_id: string;
+    base_version: string;
+    version: string;
+    note?: string;
+}): Promise<PackDraft> {
+    return postJson("packs.drafts", "/jurisdiction-packs/drafts", input);
+}
+
+export async function getPackDraft(draftId: string): Promise<PackDraftView> {
+    return apiRequest<PackDraftView>("packs.draft", packDraftPath(draftId));
+}
+
+export async function addPackDraftEdit(
+    draftId: string,
+    input: { file: PackFile; op: "set" | "remove"; path: string; value?: unknown; reason: string },
+): Promise<{ edit_id: string; problems: PackProblem[] }> {
+    return postJson("packs.draft", packDraftPath(draftId, "/edits"), input);
+}
+
+export async function revertPackDraftEdit(draftId: string, editId: string, reason?: string): Promise<{ edit_id: string }> {
+    return postJson("packs.draft", packDraftPath(draftId, `/edits/${encodeURIComponent(editId)}/revert`), { reason });
+}
+
+export async function discardPackDraft(draftId: string): Promise<{ discarded: true }> {
+    return postJson("packs.draft", packDraftPath(draftId, "/discard"), {});
+}
+
+export async function previewPackDraft(
+    draftId: string,
+    input: { case_id: string; as_of?: string },
+): Promise<PackDraftPreview> {
+    return postJson("packs.preview", packDraftPath(draftId, "/preview"), input);
+}
+
+export async function exportPackDraft(draftId: string): Promise<PackDraftExport> {
+    return apiRequest<PackDraftExport>("packs.export", packDraftPath(draftId, "/export"));
+}

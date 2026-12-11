@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ZenEngine } from "@gorules/zen-engine";
 import { describe, expect, it } from "vitest";
 import { getPack, listPacks } from "../registry";
+import { validatePack } from "../validate";
 import { SCORE_MEASURES, SCORE_SUBJECTS, type LoadedPack, type Verification } from "../types";
 
 const PACKS_DIR = join(__dirname, "..", "packs");
@@ -59,6 +60,10 @@ describe.each(listPacks())("jurisdiction pack $id@$version", ({ id, version }) =
       expect(item.weight, item.id).toBeGreaterThanOrEqual(0);
       if (item.reference) expect(item.reference.verification.status, item.id).not.toBe("verified");
     }
+  });
+
+  it("passes the runtime checks the pack editor applies to drafts", () => {
+    expect(validatePack(loaded)).toEqual([]);
   });
 
   it("has unique document and clock ids", () => {

@@ -184,6 +184,8 @@ export type CaseEvaluation = {
 export async function evaluateCaseRecord(
   db: Db,
   input: { userId: string; caseId: string; asOf?: unknown },
+  /** Evaluate with this pack instead of the bundled one (pack-editor preview); must be the same pack id. */
+  packOverride?: LoadedPack,
 ): Promise<ServiceResult<CaseEvaluation>> {
   const asOf = optionalDate(input.asOf, "as_of");
   if (!asOf.ok) return failure("validation", asOf.message);
@@ -192,7 +194,11 @@ export async function evaluateCaseRecord(
   const { board, ctx, entries, responses } = record.data;
   const seat = board.case;
   const day = asOf.value ?? todayUtc();
-  const loaded = packForJurisdiction(seat.jurisdiction);
+  const bundled = packForJurisdiction(seat.jurisdiction);
+  if (packOverride && bundled?.pack.id !== packOverride.pack.id) {
+    return failure("validation", "This case does not use that jurisdiction pack.");
+  }
+  const loaded = packOverride ?? bundled;
 
   const facts = resolveFacts({ ctx, entries, readerSideId: seat.side_id });
   const derived = derivedFacts(board);
@@ -258,6 +264,8 @@ export async function evaluateCaseRecord(
   try {
     result = await evaluateCase(loaded, caseInput);
   } catch (error) {
+    // A draft's rules may not run; that is the draft's problem, not a fault.
+    if (packOverride) return failure("validation", "The draft's rules could not be evaluated for this case.");
     return internalFailure(error);
   }
   return ok({
@@ -743,4 +751,23 @@ export async function recordCaseRequest(
     },
   });
   return ok({ entry_id: entry.data });
+}
+
+/**
+ * One case evaluated twice, as the caller's side sees it: with the bundled
+ * pack and with a draft of the same pack (the pack editor's preview). Nothing
+ * is written; the case keeps running on the bundled pack.
+ */
+export async function evaluateCaseWithDraftPack(
+  db: Db,
+  input: { userId: string; caseId: string; asOf?: unknown },
+  draft: LoadedPack,
+): Promise<ServiceResult<{ as_of: string; current: EvaluationResult; draft: EvaluationResult }>> {
+  const current = await evaluateCaseRecord(db, input);
+  if (!current.ok) return current;
+  if (!current.data.result) return failure("validation", "This case has no jurisdiction pack.");
+  const drafted = await evaluateCaseRecord(db, { ...input, asOf: current.data.day }, draft);
+  if (!drafted.ok) return drafted;
+  if (!drafted.data.result) return failure("validation", "This case has no jurisdiction pack.");
+  return ok({ as_of: current.data.day, current: current.data.result, draft: drafted.data.result });
 }

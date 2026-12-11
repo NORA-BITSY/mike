@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GlassCardUI, PillButtonUI } from "@mike/ui";
 import { PageHeader } from "@/app/components/shared/PageHeader";
@@ -231,6 +232,13 @@ export function CasesOverview() {
                             </ul>
                         )}
                     </section>
+
+                    <p className={MUTED_TEXT_CLASS}>
+                        <Link href="/jurisdiction-packs" className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+                            Jurisdiction packs
+                        </Link>{" "}
+                        hold the rules each case is checked against.
+                    </p>
                 </div>
             </div>
         </PageSheet>

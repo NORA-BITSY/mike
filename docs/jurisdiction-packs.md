@@ -176,7 +176,9 @@ A shipped version is immutable, because flags and reports name the version
 that produced them. To change rules or wording:
 
 1. Copy `packs/<id>/<current>/` to a new version directory and edit it
-   (the ZEN editor can open and save the `.jdm.json` files).
+   (the ZEN editor can open and save the `.jdm.json` files), or draft the
+   change in the app's pack editor and export it
+   (`docs/jurisdiction-pack-editor.md`).
 2. Register the new files in `registry.ts`.
 3. When an entry is read in full on the official site, set its status to
    `verified`, method `official-full-text`, the date and the source URL, and
