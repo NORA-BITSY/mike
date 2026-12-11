@@ -6299,6 +6299,87 @@ export async function exportCaseRecord(
     return apiBlobRequest("cases.reports", casePath(caseId, `/export?${query.toString()}`));
 }
 
+// Case assistant (docs/nora-case-assistant.md). Command mode needs none of
+// these; they serve the model-driven rail once a NORA model is available.
+
+export type CaseAssistantCommandReason = "no_model" | "daily_limit" | "spend_cap" | "model_failed";
+
+export interface CaseAssistantCitation {
+    case_document_id: string;
+    page: number;
+}
+
+export interface CaseAssistantBlock {
+    text: string;
+    kind: "fact" | "note";
+    cites: CaseAssistantCitation[];
+    unsupported?: true;
+    caution?: string;
+}
+
+export type CaseAssistantEffect =
+    | { kind: "navigate"; view: string }
+    | { kind: "open_document"; case_document_id: string; page: number };
+
+export interface CaseAssistantProposal {
+    id: string;
+    action_id: string;
+    params: Record<string, unknown>;
+    status: "proposed" | "confirmed" | "declined";
+}
+
+export interface CaseAssistantMessage {
+    id: string;
+    role: "person" | "assistant";
+    created_at: string;
+    text?: string;
+    blocks?: CaseAssistantBlock[];
+    effects?: CaseAssistantEffect[];
+    proposals?: CaseAssistantProposal[];
+}
+
+export interface CaseAssistantState {
+    mode: "model" | "commands";
+    reason?: CaseAssistantCommandReason;
+    model: string | null;
+    turns_left: number;
+    messages: CaseAssistantMessage[];
+}
+
+export type CaseAssistantTurn =
+    | { mode: "commands"; reason: CaseAssistantCommandReason }
+    | {
+          mode: "model";
+          model: string;
+          turns_left: number;
+          person: CaseAssistantMessage;
+          assistant: CaseAssistantMessage;
+      };
+
+export async function getCaseAssistant(caseId: string): Promise<CaseAssistantState> {
+    return apiRequest<CaseAssistantState>("cases.assistant", casePath(caseId, "/assistant"));
+}
+
+export async function sendCaseAssistantTurn(caseId: string, text: string): Promise<CaseAssistantTurn> {
+    return postJson("cases.assistant", casePath(caseId, "/assistant/turns"), { text });
+}
+
+export async function decideCaseAssistantProposal(
+    caseId: string,
+    proposalId: string,
+    decision: "confirmed" | "declined",
+): Promise<{ id: string; status: "confirmed" | "declined" }> {
+    return postJson(
+        "cases.assistant",
+        casePath(caseId, `/assistant/proposals/${encodeURIComponent(proposalId)}`),
+        { decision },
+    );
+}
+
+export async function clearCaseAssistant(caseId: string): Promise<void> {
+    await apiRequest("cases.assistant", casePath(caseId, "/assistant"), { method: "DELETE" });
+}
+
 // Dropbox connection (read-only), used to import files into a case.
 
 export interface DropboxStatus {

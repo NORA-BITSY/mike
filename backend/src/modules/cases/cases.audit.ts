@@ -49,6 +49,13 @@ export const CASE_AUDIT_ACTIONS = [
   "case.report.signed",
   "case.report.exported",
   "case.collection.exported",
+  // The case assistant (docs/nora-case-assistant.md). A confirmed change is
+  // also recorded by its own route under its own action.
+  "case.assistant.turn",
+  "case.assistant.action_proposed",
+  "case.assistant.action_confirmed",
+  "case.assistant.action_declined",
+  "case.assistant.cleared",
 ] as const;
 export type CaseAuditAction = (typeof CASE_AUDIT_ACTIONS)[number];
 

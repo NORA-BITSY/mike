@@ -1,7 +1,9 @@
 # NORA case assistant: the right rail that operates the workbench
 
-Status: phase 1 built behind `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true` (frontend
-build flag, off by default). Phases 2 to 4 are designs. No real case data is
+Status: phase 1 merged (PR 29) behind `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true`
+(frontend build flag, off by default). Phases 2 and 3 are built and tested
+with a fake model (PR "case assistant model turn"): they need only a Bedrock
+key and `NORA_CASE_ASSISTANT_MODEL=on` to run for real. Phase 4 is a design. No real case data is
 used anywhere in this work; tests use made-up titles.
 
 Goal (Pat, 2026-12-11): the assistant in the right rail can move around the
@@ -202,8 +204,44 @@ contract between them:
 5. **Keeping conversations:** until the person leaves the case or clears
    them, with a "clear" button.
 
-## Turning phase 1 on
+## What is built for phases 2 and 3
 
-Build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true` (a build-time
-variable, like `NEXT_PUBLIC_MANAGED_ROUTING`). No backend change, no
-migration.
+- `backend/src/modules/case-assistant/`: `POST /cases/:id/assistant/turns`,
+  `GET` and `DELETE /cases/:id/assistant`, `POST
+  /cases/:id/assistant/proposals/:proposalId`. The model sits behind
+  `CaseAssistantModel` (`caseAssistant.model.ts`); the real one runs a
+  managed model through `streamChatWithTools`, tests use a scripted fake.
+- Tools come from `caseActions.generated.ts`, written by
+  `node scripts/gen-case-actions.mjs` from the registry; a test fails when
+  the copy is stale. Reads go through `caseAssistant.reader.ts`, which calls
+  only cases facade functions as the caller.
+- Answers are checked in `caseAssistant.answer.ts`: citations the turn's
+  tools did not return are dropped, a fact with none left is marked "no
+  source in the record", directive or predictive wording replaces the whole
+  answer with the fixed no-advice reply, and the case safety word lists
+  (legal conclusions, overclaims from absence) add a caution line.
+- Storage: migration `20261211_11_nora_case_assistant.sql`
+  (`nora_case_assistant_messages`, `nora_case_assistant_proposals`,
+  service-role only, deleted by trigger when the person leaves the case).
+  Proof: `backend/src/__tests__/sql/nora-case-assistant.isolation.sql`.
+- Audit: `case.assistant.turn` (model, token and tool counts),
+  `case.assistant.action_proposed|confirmed|declined` (action id only, never
+  parameters), `case.assistant.cleared`.
+- Limits (`caseAssistant.limits.ts`): defaults from decision 2; over a
+  limit, or with no model, the turn endpoint answers `mode: "commands"` and
+  the rail falls back to command mode, saying why once.
+- Rail: cited answer blocks, proposal cards that show every parameter and
+  who will see the change. Confirm calls the ordinary case API (record a
+  fact, respond to or withdraw an entry, adopt a docket proposal, set a
+  document's type, resolve a flag) and only then marks the proposal
+  confirmed. Orders, requirements, stage claims, record events, requests,
+  receipts and track entries take the person to the form instead.
+
+## Turning it on
+
+1. Phase 1: build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true`.
+2. Model answers: set a Bedrock (or Anthropic) key, `NORA_MANAGED_MODELS=on`
+   and `NORA_CASE_ASSISTANT_MODEL=on` in `backend/.env`, run the migration,
+   restart the backend. The model then sees what the asker can see of the
+   case, so keep it off until the key's provider does not train on or keep
+   the data.
