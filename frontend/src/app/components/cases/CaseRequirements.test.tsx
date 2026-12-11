@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CaseBoard, CaseMembership, CaseRecordStatement } from "@/app/lib/mikeApi";
+import { act } from "@testing-library/react";
+import { offerCasePrefill } from "@/app/lib/caseAssistant/prefill";
 import { CaseRequirements, parseClauses } from "./CaseRequirements";
 
 vi.stubGlobal(
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     respondToCaseEntry: vi.fn(),
     recordCaseOrder: vi.fn(),
     addCaseStageClaim: vi.fn(),
+    decideCaseAssistantProposal: vi.fn(),
 }));
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
@@ -26,6 +29,7 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     respondToCaseEntry: mocks.respondToCaseEntry,
     recordCaseOrder: mocks.recordCaseOrder,
     addCaseStageClaim: mocks.addCaseStageClaim,
+    decideCaseAssistantProposal: mocks.decideCaseAssistantProposal,
 }));
 
 const seat: CaseMembership = {
@@ -234,5 +238,47 @@ describe("CaseRequirements", () => {
                 { clause_key: "2", text: "Keep a safe home" },
             ],
         });
+    });
+
+    it("opens an order form the case assistant filled in, and notes the proposal only once it is saved", async () => {
+        mocks.recordCaseOrder.mockResolvedValue({ order_id: "o2", version_id: "v2", entry_id: "e2" });
+        mocks.decideCaseAssistantProposal.mockResolvedValue({ id: "p9", status: "confirmed" });
+        render(<CaseRequirements caseId="case-1" seat={seat} />);
+        await screen.findByText("Dispositional order");
+        act(() =>
+            offerCasePrefill("case-1", "p9", "record_order", {
+                visibility: "shared",
+                title: "Permanency order",
+                order_kind: "permanency",
+                signed_on: "2026-03-04",
+                clauses: "1. Attend visits\n2. Keep a safe home",
+            }),
+        );
+        expect(await screen.findByLabelText("Title")).toHaveValue("Permanency order");
+        expect(screen.getByText("2 clauses will be recorded.")).toBeInTheDocument();
+        expect(mocks.recordCaseOrder).not.toHaveBeenCalled();
+        expect(mocks.decideCaseAssistantProposal).not.toHaveBeenCalled();
+
+        await userEvent.click(screen.getByRole("button", { name: "Record order" }));
+        expect(mocks.recordCaseOrder).toHaveBeenCalledWith("case-1", {
+            visibility: "shared",
+            order_kind: "permanency",
+            title: "Permanency order",
+            signed_on: "2026-03-04",
+            clauses: [
+                { clause_key: "1", text: "Attend visits" },
+                { clause_key: "2", text: "Keep a safe home" },
+            ],
+        });
+        expect(mocks.decideCaseAssistantProposal).toHaveBeenCalledWith("case-1", "p9", "confirmed");
+    });
+
+    it("ignores a filled-in value that is not one of the form's choices", async () => {
+        render(<CaseRequirements caseId="case-1" seat={seat} />);
+        await screen.findByText("Dispositional order");
+        act(() => offerCasePrefill("case-1", "p8", "record_order", { title: "X", order_kind: "drop table", signed_on: "soon" }));
+        expect(await screen.findByLabelText("Title")).toHaveValue("X");
+        await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(mocks.decideCaseAssistantProposal).not.toHaveBeenCalled();
     });
 });

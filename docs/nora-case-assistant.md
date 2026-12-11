@@ -256,6 +256,20 @@ contract between them:
 - A second click never sends twice; if the send ran but noting the decision
   failed, Confirm only retries the note.
 
+## Filling bigger forms from chat
+
+- Orders, requirements, requirement stage claims and records requests take
+  more than a few fields, so the assistant does not save them. Its card
+  offers "Fill in the form": the rail hands the proposal's values to the
+  workbench form (`frontend/src/app/lib/caseAssistant/prefill.ts`), opens
+  it, and the person checks and saves it with the form's own button.
+- Values that do not fit a field (an unknown order kind, a date that is not
+  YYYY-MM-DD) are dropped, not guessed. A requirement filled in from chat is
+  never tied to an order clause; the person picks one if it applies.
+- Only the save marks the proposal confirmed. Cancelling leaves it open.
+- Track entries, request receipts and filing status events still open their
+  form empty, because each has its own per-item fields.
+
 ## Turning it on
 
 1. Phase 1: build the frontend with `NEXT_PUBLIC_NORA_CASE_ASSISTANT=true`.

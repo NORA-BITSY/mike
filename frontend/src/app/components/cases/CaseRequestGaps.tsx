@@ -27,6 +27,7 @@ import {
     type CaseSide,
     type CaseVisibility,
 } from "@/app/lib/mikeApi";
+import { notePrefillSaved, useCasePrefill, type CasePrefill } from "@/app/lib/caseAssistant/prefill";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
 
@@ -54,13 +55,23 @@ const VISIBILITY_OPTIONS: Array<{ value: CaseVisibility; label: string }> = [
 
 const NO_DOCUMENT = "";
 
+const REQUEST_PREFILL = ["record_request"] as const;
+
 export function CaseRequestGaps({ caseId, seat, sides }: { caseId: string; seat: CaseMembership; sides: CaseSide[] }) {
     const [report, setReport] = useState<CaseRequestGapReport | null>(null);
     const [documents, setDocuments] = useState<CaseDocument[]>([]);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [asking, setAsking] = useState(false);
+    // A request the case assistant filled in; the person checks and saves it.
+    const [prefill, setPrefill] = useState<CasePrefill | null>(null);
     const canWrite = seat.status === "active";
+
+    useCasePrefill(caseId, REQUEST_PREFILL, (next) => {
+        if (!canWrite) return;
+        setPrefill(next);
+        setAsking(true);
+    });
 
     const load = useCallback(async () => {
         try {
@@ -119,11 +130,20 @@ export function CaseRequestGaps({ caseId, seat, sides }: { caseId: string; seat:
             ) : null}
             {asking ? (
                 <RequestForm
+                    key={prefill?.seq ?? 0}
+                    initial={prefill?.params}
                     sides={sides.filter((side) => side.id !== seat.side_id)}
-                    onCancel={() => setAsking(false)}
+                    onCancel={() => {
+                        setAsking(false);
+                        setPrefill(null);
+                    }}
                     onSubmit={async (input) => {
                         const done = await act(() => recordCaseRequest(caseId, input), "Could not record the request.");
-                        if (done) setAsking(false);
+                        if (done) {
+                            setAsking(false);
+                            if (prefill) void notePrefillSaved(prefill);
+                            setPrefill(null);
+                        }
                     }}
                 />
             ) : null}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CaseAssistantRail } from "./CaseAssistantRail";
 
@@ -201,6 +201,40 @@ describe("CaseAssistantRail", () => {
             expect(mocks.inviteToCase).toHaveBeenCalledWith("case-1", { email: "sam@example.org", role: "counsel" });
             expect(mocks.decideCaseAssistantProposal).toHaveBeenCalledWith("case-1", "p1", "confirmed", "Invite");
             expect(await screen.findByText("Done.")).toBeTruthy();
+        });
+
+        it("fills in a bigger form instead of saving it, and shows it done once the person saves", async () => {
+            mocks.sendCaseAssistantTurn.mockResolvedValue({
+                mode: "model",
+                model: "nora-quick",
+                turns_left: 39,
+                person: { id: "m1", role: "person", created_at: "t", text: "record the order" },
+                assistant: {
+                    id: "m2",
+                    role: "assistant",
+                    created_at: "t",
+                    blocks: [],
+                    effects: [],
+                    proposals: [
+                        { id: "p1", action_id: "record_order", params: { visibility: "side", title: "Order" }, status: "proposed" },
+                    ],
+                },
+            });
+            const offered = vi.fn();
+            window.addEventListener("nora:case-prefill", offered);
+            render(<CaseAssistantRail caseId="case-1" />);
+            await screen.findByText(/Only you see this conversation/);
+            await userEvent.type(screen.getByLabelText("Ask the case assistant"), "record{Enter}");
+            await userEvent.click(await screen.findByRole("button", { name: "Fill in the form" }));
+            expect(offered).toHaveBeenCalledTimes(1);
+            expect(mocks.decideCaseAssistantProposal).not.toHaveBeenCalled();
+            expect(screen.getByText("Filled in. Check the form and save it there.")).toBeTruthy();
+
+            act(() => {
+                window.dispatchEvent(new CustomEvent("nora:case-prefill-saved", { detail: { proposalId: "p1" } }));
+            });
+            expect(await screen.findByText("Done. Recorded on the case.")).toBeTruthy();
+            window.removeEventListener("nora:case-prefill", offered);
         });
 
         it("answers in command mode, saying why once, when the model cannot", async () => {

@@ -439,7 +439,7 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
     "area": "orders",
     "effect": "change",
     "title": "Record an order",
-    "summary": "Record a court order and its clauses.",
+    "summary": "Record a court order and its clauses. The person checks the filled-in form and saves it.",
     "params": [
       {
         "name": "visibility",
@@ -458,6 +458,30 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         "description": "Order title."
       },
       {
+        "name": "order_kind",
+        "type": "string",
+        "description": "The kind of order.",
+        "values": [
+          "temporary_custody",
+          "dispositional",
+          "permanency",
+          "revision",
+          "change_of_placement",
+          "visitation",
+          "other"
+        ]
+      },
+      {
+        "name": "signed_on",
+        "type": "string",
+        "description": "Date signed, YYYY-MM-DD."
+      },
+      {
+        "name": "clauses",
+        "type": "string",
+        "description": "The order's clauses, one per line, each starting with its number as written."
+      },
+      {
         "name": "case_document_id",
         "type": "string",
         "required": false,
@@ -472,47 +496,7 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
     "area": "orders",
     "effect": "change",
     "title": "Record a requirement",
-    "summary": "Record what an order requires, of whom and by when.",
-    "params": [
-      {
-        "name": "action",
-        "type": "string",
-        "required": true,
-        "description": "What must be done."
-      }
-    ],
-    "via": "POST /cases/:caseId/requirements",
-    "phase": 3
-  },
-  {
-    "id": "add_stage_claim",
-    "area": "orders",
-    "effect": "change",
-    "title": "Claim a requirement stage",
-    "summary": "Record that a requirement reached a stage, citing evidence.",
-    "params": [
-      {
-        "name": "requirement_id",
-        "type": "string",
-        "required": true,
-        "description": "The requirement."
-      },
-      {
-        "name": "stage",
-        "type": "string",
-        "required": true,
-        "description": "The stage reached."
-      }
-    ],
-    "via": "POST /cases/:caseId/requirements/:requirementId/claims",
-    "phase": 3
-  },
-  {
-    "id": "record_request",
-    "area": "requests",
-    "effect": "change",
-    "title": "Record a records request",
-    "summary": "Record a request your side sent and the items you expect.",
+    "summary": "Record what an order or plan requires, of whom and by when. The person checks the filled-in form and saves it.",
     "params": [
       {
         "name": "visibility",
@@ -525,6 +509,131 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         ]
       },
       {
+        "name": "action",
+        "type": "string",
+        "required": true,
+        "description": "What must be done."
+      },
+      {
+        "name": "obligor_kind",
+        "type": "string",
+        "description": "Which side must do it.",
+        "values": [
+          "parent",
+          "agency",
+          "child",
+          "court"
+        ]
+      },
+      {
+        "name": "basis",
+        "type": "string",
+        "description": "Where it comes from, when not an order clause.",
+        "values": [
+          "case_plan",
+          "statute",
+          "agreement",
+          "other"
+        ]
+      },
+      {
+        "name": "category",
+        "type": "string",
+        "description": "What kind of requirement it is.",
+        "values": [
+          "condition_for_return",
+          "service",
+          "visitation",
+          "testing",
+          "assessment",
+          "communication",
+          "court_action",
+          "other"
+        ]
+      },
+      {
+        "name": "due_on",
+        "type": "string",
+        "description": "Due date, YYYY-MM-DD."
+      },
+      {
+        "name": "standard",
+        "type": "string",
+        "description": "How completion is judged, as written."
+      }
+    ],
+    "via": "POST /cases/:caseId/requirements",
+    "phase": 3
+  },
+  {
+    "id": "add_stage_claim",
+    "area": "orders",
+    "effect": "change",
+    "title": "Claim a requirement stage",
+    "summary": "Record that a requirement reached a stage. The person checks the filled-in form and saves it.",
+    "params": [
+      {
+        "name": "visibility",
+        "type": "string",
+        "required": true,
+        "description": "Who can see it: only your side, or every side on the case.",
+        "values": [
+          "side",
+          "shared"
+        ]
+      },
+      {
+        "name": "requirement_id",
+        "type": "string",
+        "required": true,
+        "description": "The requirement."
+      },
+      {
+        "name": "stage",
+        "type": "string",
+        "required": true,
+        "description": "The stage reached.",
+        "values": [
+          "communicated",
+          "enabled",
+          "attempted",
+          "completed",
+          "verified"
+        ]
+      },
+      {
+        "name": "claim",
+        "type": "string",
+        "description": "How far it was met.",
+        "values": [
+          "met",
+          "partly_met",
+          "not_met",
+          "not_applicable"
+        ]
+      },
+      {
+        "name": "as_of",
+        "type": "string",
+        "description": "Date, YYYY-MM-DD."
+      },
+      {
+        "name": "detail",
+        "type": "string",
+        "description": "What happened, in a sentence."
+      }
+    ],
+    "via": "POST /cases/:caseId/requirements/:requirementId/claims",
+    "phase": 3
+  },
+  {
+    "id": "record_request",
+    "area": "requests",
+    "effect": "change",
+    "title": "Record a records request",
+    "summary": "Record a request your side sent and the items you expect. The person checks the filled-in form and saves it.",
+    "params": [
+      {
         "name": "title",
         "type": "string",
         "required": true,
@@ -534,6 +643,11 @@ export const CASE_ACTIONS: readonly CaseAction[] = [
         "name": "sent_on",
         "type": "string",
         "description": "Date sent, YYYY-MM-DD."
+      },
+      {
+        "name": "expected",
+        "type": "string",
+        "description": "The items expected back, one per line."
       }
     ],
     "via": "POST /cases/:caseId/requests",

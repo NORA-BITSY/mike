@@ -23,6 +23,7 @@ import {
     type CaseSide,
     type CaseVisibility,
 } from "@/app/lib/mikeApi";
+import { prefillDate, prefillText } from "@/app/lib/caseAssistant/prefill";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
 
@@ -982,8 +983,11 @@ export function RequestForm({
     sides,
     onCancel,
     onSubmit,
+    initial = {},
 }: {
     sides: CaseSide[];
+    /** Values the case assistant filled in (title, sent_on, expected lines). */
+    initial?: Record<string, unknown>;
     onCancel: () => void;
     onSubmit: (input: {
         visibility: CaseVisibility;
@@ -993,9 +997,9 @@ export function RequestForm({
         expected?: Array<{ label: string }>;
     }) => Promise<void>;
 }) {
-    const [title, setTitle] = useState("");
-    const [expected, setExpected] = useState("");
-    const [sentOn, setSentOn] = useState("");
+    const [title, setTitle] = useState(() => prefillText(initial, "title"));
+    const [expected, setExpected] = useState(() => prefillText(initial, "expected"));
+    const [sentOn, setSentOn] = useState(() => prefillDate(initial, "sent_on"));
     const [toSide, setToSide] = useState(sides[0]?.id ?? "");
     const [busy, setBusy] = useState(false);
     return (

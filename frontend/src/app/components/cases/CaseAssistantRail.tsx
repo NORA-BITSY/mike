@@ -23,7 +23,13 @@ import {
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
 import { parseCaseCommand } from "@/app/lib/caseAssistant/commands";
-import { describeProposal, proposalExecutor, proposalFormView } from "@/app/lib/caseAssistant/proposals";
+import { offerCasePrefill, PREFILL_SAVED_EVENT } from "@/app/lib/caseAssistant/prefill";
+import {
+    describeProposal,
+    proposalExecutor,
+    proposalFillView,
+    proposalFormView,
+} from "@/app/lib/caseAssistant/proposals";
 import {
     HELP_REPLY,
     runCaseCommand,
@@ -78,6 +84,8 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
     const deciding = useRef(new Set<string>());
     // Proposals whose change already ran; a retry only records the decision.
     const executed = useRef(new Set<string>());
+    // Proposals whose form the rail filled in, waiting for the person to save it.
+    const [filled, setFilled] = useState<Set<string>>(new Set());
     const [notice, setNotice] = useState<string | null>(null);
     const [titles, setTitles] = useState<Record<string, string>>({});
     const lastListed = useRef<CaseDocument[]>([]);
@@ -220,6 +228,31 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
         }
     }
 
+    // A form the rail filled in was saved: show its card as done.
+    useEffect(() => {
+        const saved = (event: Event) => {
+            const proposalId = (event as CustomEvent<{ proposalId: string }>).detail?.proposalId;
+            if (!proposalId) return;
+            setMessages((current) =>
+                current.map((entry) =>
+                    entry.role === "model" && entry.message.proposals?.some((proposal) => proposal.id === proposalId)
+                        ? {
+                              ...entry,
+                              message: {
+                                  ...entry.message,
+                                  proposals: entry.message.proposals.map((proposal) =>
+                                      proposal.id === proposalId ? { ...proposal, status: "confirmed" as const } : proposal,
+                                  ),
+                              },
+                          }
+                        : entry,
+                ),
+            );
+        };
+        window.addEventListener(PREFILL_SAVED_EVENT, saved);
+        return () => window.removeEventListener(PREFILL_SAVED_EVENT, saved);
+    }, []);
+
     function updateProposal(messageId: string, proposalId: string, status: CaseAssistantProposal["status"]) {
         setMessages((current) =>
             current.map((entry) =>
@@ -344,6 +377,12 @@ export function CaseAssistantRail({ caseId, onClose }: { caseId: string; onClose
                         onConfirm={(typed) => void decide(entry.id, proposal, true, typed)}
                         onDecline={() => void decide(entry.id, proposal, false)}
                         onOpenForm={(view) => moveTo(view)}
+                        onFillForm={(view) => {
+                            offerCasePrefill(caseId, proposal.id, proposal.action_id, proposal.params);
+                            setFilled((current) => new Set(current).add(proposal.id));
+                            moveTo(view);
+                        }}
+                        filled={filled.has(proposal.id)}
                     />
                 ))}
             </div>
@@ -470,6 +509,8 @@ function ProposalCard({
     onConfirm,
     onDecline,
     onOpenForm,
+    onFillForm,
+    filled,
 }: {
     proposal: CaseAssistantProposal;
     titles: Record<string, string>;
@@ -477,6 +518,8 @@ function ProposalCard({
     onConfirm: (typed?: string) => void;
     onDecline: () => void;
     onOpenForm: (view: CaseViewId) => void;
+    onFillForm: (view: CaseViewId) => void;
+    filled: boolean;
 }) {
     const { title, lines, audience, confirmWord } = describeProposal(
         proposal.action_id,
@@ -485,6 +528,7 @@ function ProposalCard({
     );
     const canRun = proposalExecutor(proposal.action_id) !== null;
     const formView = proposalFormView(proposal.action_id);
+    const fillView = proposalFillView(proposal.action_id);
     const [typed, setTyped] = useState("");
     const typedOk = !confirmWord || typed.trim().toLowerCase() === confirmWord;
     const inputId = `confirm-${proposal.id}`;
@@ -531,6 +575,10 @@ function ProposalCard({
                         >
                             {confirmWord ? "Confirm and send" : "Confirm"}
                         </PillButtonUI>
+                    ) : fillView ? (
+                        <PillButtonUI tone="black" size="xs" disabled={busy} onClick={() => onFillForm(fillView)}>
+                            {filled ? "Fill in the form again" : "Fill in the form"}
+                        </PillButtonUI>
                     ) : formView ? (
                         <PillButtonUI tone="black" size="xs" disabled={busy} onClick={() => onOpenForm(formView)}>
                             Open the form
@@ -539,6 +587,9 @@ function ProposalCard({
                     <PillButtonUI tone="white" size="xs" disabled={busy} onClick={onDecline}>
                         {canRun ? "Decline" : "Dismiss"}
                     </PillButtonUI>
+                    {filled ? (
+                        <p className={cn("basis-full", MUTED)}>Filled in. Check the form and save it there.</p>
+                    ) : null}
                 </div>
             ) : (
                 <p className={MUTED}>

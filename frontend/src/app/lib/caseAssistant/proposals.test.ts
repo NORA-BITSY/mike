@@ -1,11 +1,14 @@
 import { CASE_ACTIONS } from "@mike/client";
 import { describe, expect, it } from "vitest";
-import { describeProposal, proposalExecutor, proposalFormView } from "./proposals";
+import { describeProposal, proposalExecutor, proposalFillView, proposalFormView } from "./proposals";
 
 describe("proposal cards", () => {
     it("has a way forward for every change the assistant may propose", () => {
         for (const action of CASE_ACTIONS.filter((a) => a.effect === "change" || a.effect === "send")) {
-            expect(proposalExecutor(action.id) !== null || proposalFormView(action.id) !== null, action.id).toBe(true);
+            const ways = [proposalExecutor(action.id), proposalFillView(action.id), proposalFormView(action.id)].filter(
+                (way) => way !== null,
+            );
+            expect(ways.length, action.id).toBe(1);
         }
     });
 

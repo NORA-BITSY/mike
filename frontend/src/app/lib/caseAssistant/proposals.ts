@@ -90,13 +90,20 @@ const EXECUTORS: Record<string, Executor> = {
     invite_member: (caseId, p) => inviteToCase(caseId, { email: text(p.email).trim(), role: text(p.role) as CaseRole }),
 };
 
-/** The view holding the form for an action the rail does not fill in. */
-const FORM_VIEW: Record<string, CaseViewId> = {
+/**
+ * Actions whose form the rail fills in from the proposal (prefill.ts). The
+ * person checks it and saves with the form's own button.
+ */
+const FILL_VIEW: Record<string, CaseViewId> = {
     record_order: "case.orders",
     record_requirement: "case.orders",
     add_stage_claim: "case.orders",
-    record_order_status: "case.documents",
     record_request: "case.requests",
+};
+
+/** The view holding the form for an action the rail neither runs nor fills in. */
+const FORM_VIEW: Record<string, CaseViewId> = {
+    record_order_status: "case.documents",
     record_receipt: "case.requests",
     record_track_entry: "case.tracks",
     upload_document: "case.documents",
@@ -111,10 +118,15 @@ export function proposalFormView(actionId: string): CaseViewId | null {
     return FORM_VIEW[actionId] ?? null;
 }
 
+export function proposalFillView(actionId: string): CaseViewId | null {
+    return FILL_VIEW[actionId] ?? null;
+}
+
 export type ProposalLine = { label: string; value: string };
 
-/** Who a send reaches, in plain words, for its card. */
-const SEND_AUDIENCE: Record<string, (params: Record<string, unknown>) => string | null> = {
+/** Who an action reaches, in plain words, when its params do not say. */
+const ACTION_AUDIENCE: Record<string, (params: Record<string, unknown>) => string | null> = {
+    record_request: () => "Every side on this case will see the request.",
     load_docket: () => "Only your side sees the proposals the load makes.",
     sign_report: () => "Every side on this case will see your sign-off.",
     export_record: () => "Downloads a file to this device. Anyone you give it to can read it.",
@@ -140,7 +152,7 @@ export function describeProposal(
         lines.push({ label: param.description.replace(/\.$/, ""), value: shown });
     }
     const audience =
-        SEND_AUDIENCE[actionId]?.(params) ??
+        ACTION_AUDIENCE[actionId]?.(params) ??
         (params.visibility === "shared"
             ? "Visible to every side on this case."
             : params.visibility === "side"

@@ -28,6 +28,14 @@ import {
     type CaseVisibility,
     type CaseRequirementControl,
 } from "@/app/lib/mikeApi";
+import {
+    notePrefillSaved,
+    prefillChoice,
+    prefillDate,
+    prefillText,
+    useCasePrefill,
+    type CasePrefill,
+} from "@/app/lib/caseAssistant/prefill";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { cn } from "@/app/lib/utils";
 
@@ -134,6 +142,32 @@ const VISIBILITY_OPTIONS: { value: CaseVisibility; label: string }[] = [
  * key ("1.", "C-3:", "(b)") begins a clause; other lines continue the one
  * before. Lines with no key at all are numbered in order.
  */
+/** The actions whose forms here the case assistant can fill in. */
+const PREFILL_ACTIONS = ["record_order", "record_requirement", "add_stage_claim"] as const;
+const VISIBILITIES = ["side", "shared"] as const satisfies readonly CaseVisibility[];
+const ORDER_KINDS = [
+    "temporary_custody",
+    "dispositional",
+    "permanency",
+    "revision",
+    "change_of_placement",
+    "visitation",
+    "other",
+] as const satisfies readonly CaseOrderKind[];
+const REQUIREMENT_BASES = ["case_plan", "statute", "agreement", "other"] as const satisfies readonly CaseRequirementBasis[];
+const REQUIREMENT_CATEGORIES = [
+    "condition_for_return",
+    "service",
+    "visitation",
+    "testing",
+    "assessment",
+    "communication",
+    "court_action",
+    "other",
+] as const satisfies readonly CaseRequirementCategory[];
+const SIDE_KINDS = ["parent", "agency", "child", "court"] as const satisfies readonly CaseSideKind[];
+const CLAIM_VALUES = ["met", "partly_met", "not_met", "not_applicable"] as const satisfies readonly CaseClaimValue[];
+
 export function parseClauses(text: string): Array<{ clause_key: string; text: string }> {
     const clauses: Array<{ clause_key: string; text: string }> = [];
     for (const raw of text.split(/\r?\n/)) {
@@ -168,7 +202,23 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
     const [actionError, setActionError] = useState<string | null>(null);
     const [panel, setPanel] = useState<"order" | "requirement" | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    // Values the case assistant filled in; the person checks and saves them.
+    const [prefill, setPrefill] = useState<CasePrefill | null>(null);
     const canWrite = seat.status === "active";
+
+    useCasePrefill(caseId, PREFILL_ACTIONS, (next) => {
+        if (!canWrite) return;
+        setPrefill(next);
+        if (next.actionId === "record_order") setPanel("order");
+        else if (next.actionId === "record_requirement") setPanel("requirement");
+        else setSelectedId(prefillText(next.params, "requirement_id") || null);
+    });
+    const prefillFor = (actionId: string) => (prefill?.actionId === actionId ? prefill : null);
+    const savedPrefill = (actionId: string) => {
+        const done = prefillFor(actionId);
+        if (done) void notePrefillSaved(done);
+        setPrefill(null);
+    };
 
     const load = useCallback(async () => {
         try {
@@ -237,23 +287,39 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
 
             {panel === "order" ? (
                 <OrderForm
-                    onCancel={() => setPanel(null)}
+                    key={prefillFor("record_order")?.seq ?? 0}
+                    initial={prefillFor("record_order")?.params}
+                    onCancel={() => {
+                        setPanel(null);
+                        setPrefill(null);
+                    }}
                     onSubmit={async (input) => {
                         const done = await act(() => recordCaseOrder(caseId, input), "Could not record the order.");
-                        if (done) setPanel(null);
+                        if (done) {
+                            setPanel(null);
+                            savedPrefill("record_order");
+                        }
                     }}
                 />
             ) : null}
             {panel === "requirement" && board ? (
                 <RequirementForm
+                    key={prefillFor("record_requirement")?.seq ?? 0}
                     board={board}
-                    onCancel={() => setPanel(null)}
+                    initial={prefillFor("record_requirement")?.params}
+                    onCancel={() => {
+                        setPanel(null);
+                        setPrefill(null);
+                    }}
                     onSubmit={async (input) => {
                         const done = await act(
                             () => recordCaseRequirement(caseId, input),
                             "Could not record the requirement.",
                         );
-                        if (done) setPanel(null);
+                        if (done) {
+                            setPanel(null);
+                            savedPrefill("record_requirement");
+                        }
                     }}
                 />
             ) : null}
@@ -308,12 +374,19 @@ export function CaseRequirements({ caseId, seat }: { caseId: string; seat: CaseM
                                     "Could not record your response.",
                                 )
                             }
-                            onClaim={(input) =>
-                                act(
+                            claimPrefill={
+                                prefillText(prefillFor("add_stage_claim")?.params ?? {}, "requirement_id") === selected.id
+                                    ? prefillFor("add_stage_claim")
+                                    : null
+                            }
+                            onClaim={async (input) => {
+                                const done = await act(
                                     () => addCaseStageClaim(caseId, selected.id, input),
                                     "Could not record the claim.",
-                                )
-                            }
+                                );
+                                if (done) savedPrefill("add_stage_claim");
+                                return done;
+                            }}
                         />
                     ) : null}
                 </>
@@ -551,7 +624,9 @@ function RequirementDetail({
     sideLabel,
     onRespond,
     onClaim,
+    claimPrefill = null,
 }: {
+    claimPrefill?: CasePrefill | null;
     requirement: CaseRequirement;
     seat: CaseMembership;
     canWrite: boolean;
@@ -655,7 +730,7 @@ function RequirementDetail({
                         </ul>
                     )}
                 </div>
-                {canWrite && requirement.status !== "withdrawn" ? <ClaimForm onSubmit={onClaim} /> : null}
+                {canWrite && requirement.status !== "withdrawn" ? <ClaimForm key={claimPrefill?.seq ?? 0} initial={claimPrefill?.params} onSubmit={onClaim} /> : null}
             </div>
         </GlassCardUI>
     );
@@ -663,7 +738,9 @@ function RequirementDetail({
 
 function ClaimForm({
     onSubmit,
+    initial = {},
 }: {
+    initial?: Record<string, unknown>;
     onSubmit: (input: {
         visibility: CaseVisibility;
         stage: CaseClaimStage;
@@ -672,11 +749,11 @@ function ClaimForm({
         detail?: string | null;
     }) => Promise<boolean>;
 }) {
-    const [stage, setStage] = useState<CaseClaimStage>("communicated");
-    const [claim, setClaim] = useState<CaseClaimValue>("met");
-    const [asOf, setAsOf] = useState("");
-    const [detail, setDetail] = useState("");
-    const [visibility, setVisibility] = useState<CaseVisibility>("side");
+    const [stage, setStage] = useState<CaseClaimStage>(() => prefillChoice(initial, "stage", CLAIM_STAGES, "communicated"));
+    const [claim, setClaim] = useState<CaseClaimValue>(() => prefillChoice(initial, "claim", CLAIM_VALUES, "met"));
+    const [asOf, setAsOf] = useState(() => prefillDate(initial, "as_of"));
+    const [detail, setDetail] = useState(() => prefillText(initial, "detail"));
+    const [visibility, setVisibility] = useState<CaseVisibility>(() => prefillChoice(initial, "visibility", VISIBILITIES, "side"));
     const [busy, setBusy] = useState(false);
     const needsDetail = claim === "not_applicable";
     const submit = async (event: FormEvent) => {
@@ -753,7 +830,9 @@ function ClaimForm({
 function OrderForm({
     onSubmit,
     onCancel,
+    initial = {},
 }: {
+    initial?: Record<string, unknown>;
     onSubmit: (input: {
         visibility: CaseVisibility;
         order_kind: CaseOrderKind;
@@ -763,11 +842,11 @@ function OrderForm({
     }) => Promise<void>;
     onCancel: () => void;
 }) {
-    const [kind, setKind] = useState<CaseOrderKind>("dispositional");
-    const [title, setTitle] = useState("");
-    const [signedOn, setSignedOn] = useState("");
-    const [text, setText] = useState("");
-    const [visibility, setVisibility] = useState<CaseVisibility>("side");
+    const [kind, setKind] = useState<CaseOrderKind>(() => prefillChoice(initial, "order_kind", ORDER_KINDS, "dispositional"));
+    const [title, setTitle] = useState(() => prefillText(initial, "title"));
+    const [signedOn, setSignedOn] = useState(() => prefillDate(initial, "signed_on"));
+    const [text, setText] = useState(() => prefillText(initial, "clauses"));
+    const [visibility, setVisibility] = useState<CaseVisibility>(() => prefillChoice(initial, "visibility", VISIBILITIES, "side"));
     const [busy, setBusy] = useState(false);
     const clauses = useMemo(() => parseClauses(text), [text]);
     const submit = async (event: FormEvent) => {
@@ -845,8 +924,11 @@ function RequirementForm({
     board,
     onSubmit,
     onCancel,
+    initial,
 }: {
     board: CaseBoard;
+    /** Values the case assistant filled in. A requirement it proposes is never tied to a clause. */
+    initial?: Record<string, unknown>;
     onSubmit: (input: {
         visibility: CaseVisibility;
         basis: CaseRequirementBasis;
@@ -884,20 +966,25 @@ function RequirementForm({
             }),
         [board.orders],
     );
-    const [clauseId, setClauseId] = useState<string>(clauseOptions[0]?.id ?? NOT_FROM_ORDER);
-    const [basis, setBasis] = useState<Exclude<CaseRequirementBasis, "order">>("case_plan");
-    const [category, setCategory] = useState<CaseRequirementCategory>("condition_for_return");
-    const [action, setAction] = useState(clauseOptions[0]?.text ?? "");
-    const [obligor, setObligor] = useState<CaseSideKind>("parent");
+    const filled = initial ?? null;
+    const [clauseId, setClauseId] = useState<string>(filled ? NOT_FROM_ORDER : (clauseOptions[0]?.id ?? NOT_FROM_ORDER));
+    const [basis, setBasis] = useState<Exclude<CaseRequirementBasis, "order">>(() =>
+        prefillChoice(filled ?? {}, "basis", REQUIREMENT_BASES, "case_plan"),
+    );
+    const [category, setCategory] = useState<CaseRequirementCategory>(() =>
+        prefillChoice(filled ?? {}, "category", REQUIREMENT_CATEGORIES, "condition_for_return"),
+    );
+    const [action, setAction] = useState(filled ? prefillText(filled, "action") : (clauseOptions[0]?.text ?? ""));
+    const [obligor, setObligor] = useState<CaseSideKind>(() => prefillChoice(filled ?? {}, "obligor_kind", SIDE_KINDS, "parent"));
     const [verifier, setVerifier] = useState<CaseSideKind | "">("agency");
-    const [standard, setStandard] = useState("");
-    const [due, setDue] = useState("");
+    const [standard, setStandard] = useState(() => prefillText(filled ?? {}, "standard"));
+    const [due, setDue] = useState(() => prefillDate(filled ?? {}, "due_on"));
     const [authorityRef, setAuthorityRef] = useState("");
     const [control, setControl] = useState<CaseRequirementControl | "">("");
     const [owner, setOwner] = useState("");
     const [funding, setFunding] = useState("");
     const [proof, setProof] = useState("");
-    const [visibility, setVisibility] = useState<CaseVisibility>("side");
+    const [visibility, setVisibility] = useState<CaseVisibility>(() => prefillChoice(filled ?? {}, "visibility", VISIBILITIES, "side"));
     const [busy, setBusy] = useState(false);
     const fromOrder = clauseId !== NOT_FROM_ORDER;
 
