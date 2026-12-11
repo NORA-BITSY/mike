@@ -81,11 +81,14 @@ describe("CasesOverview", () => {
         await userEvent.type(screen.getByLabelText("Title"), "In re C.D.");
         await userEvent.clear(screen.getByLabelText("Side name"));
         await userEvent.type(screen.getByLabelText("Side name"), "Mother");
+        await userEvent.click(screen.getByRole("button", { name: "Kind of case" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: "Child welfare (CHIPS / dependency)" }));
         await userEvent.click(screen.getByRole("button", { name: "Open case" }));
         await waitFor(() =>
             expect(mocks.createCase).toHaveBeenCalledWith({
                 title: "In re C.D.",
                 jurisdiction: "us-wi",
+                case_type: "chips",
                 case_number: null,
                 side_kind: "parent",
                 side_label: "Mother",
@@ -93,6 +96,25 @@ describe("CasesOverview", () => {
             }),
         );
         expect(mocks.push).toHaveBeenCalledWith("/cases/case-2");
+    });
+
+    it("asks for the kind of case instead of assuming one", async () => {
+        mocks.createCase.mockResolvedValue({ ...SEAT, case_id: "case-3" });
+        render(<CasesOverview />);
+        await screen.findByRole("button", { name: /In re A\.B\./ });
+        await userEvent.click(screen.getByRole("button", { name: "New case" }));
+        expect(screen.getByRole("button", { name: "Kind of case" })).toHaveTextContent("Choose one");
+        await userEvent.type(screen.getByLabelText("Title"), "Smith v. Jones");
+        await userEvent.click(screen.getByRole("button", { name: "Open case" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Choose the kind of case first.");
+        expect(mocks.createCase).not.toHaveBeenCalled();
+
+        await userEvent.click(screen.getByRole("button", { name: "Kind of case" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: "Housing or eviction" }));
+        await userEvent.click(screen.getByRole("button", { name: "Open case" }));
+        await waitFor(() =>
+            expect(mocks.createCase).toHaveBeenCalledWith(expect.objectContaining({ case_type: "housing_eviction" })),
+        );
     });
 
     it("accepts an invitation and reloads the list", async () => {

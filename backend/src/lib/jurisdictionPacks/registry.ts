@@ -6,6 +6,9 @@ import type { JurisdictionPack, LoadedPack } from "./types";
 import wiChips010 from "./packs/us-wi-chips/0.1.0/pack.json";
 import wiChips010Manifest from "./packs/us-wi-chips/0.1.0/manifest.jdm.json";
 import wiChips010Flags from "./packs/us-wi-chips/0.1.0/flags.jdm.json";
+import wiEviction010 from "./packs/us-wi-eviction/0.1.0/pack.json";
+import wiEviction010Manifest from "./packs/us-wi-eviction/0.1.0/manifest.jdm.json";
+import wiEviction010Flags from "./packs/us-wi-eviction/0.1.0/flags.jdm.json";
 
 const BUNDLED: LoadedPack[] = [
   {
@@ -13,6 +16,12 @@ const BUNDLED: LoadedPack[] = [
     pack: wiChips010 as unknown as JurisdictionPack,
     manifestDecision: wiChips010Manifest,
     flagsDecision: wiChips010Flags,
+  },
+  {
+    // Unverified skeleton for housing eviction cases (docs/nora-case-types.md).
+    pack: wiEviction010 as unknown as JurisdictionPack,
+    manifestDecision: wiEviction010Manifest,
+    flagsDecision: wiEviction010Flags,
   },
 ];
 
@@ -37,24 +46,34 @@ export function getPack(id: string, version?: string): LoadedPack | null {
   return candidates.sort((a, b) => compareVersions(b.pack.version, a.pack.version))[0] ?? null;
 }
 
+/** A pack's case type ("CHIPS", "housing_eviction") as a case-type id. */
+export function packCaseType(pack: JurisdictionPack): string {
+  return pack.jurisdiction.caseType.trim().toLowerCase();
+}
+
 /**
  * The pack that applies to a case's jurisdiction code ("us-wi",
- * "us-wi-pierce", or a pack id such as "us-wi-chips"): the pack with that id,
- * else the highest version of the one pack for the same country and state.
- * Null when no pack, or more than one, fits: the case then has no manifest,
- * and says so, rather than borrowing another state's rules.
+ * "us-wi-pierce", or a pack id such as "us-wi-chips") and case type: the
+ * pack with that id, else the highest version of the one pack for the same
+ * country and state. With a case type, only packs written for that case type
+ * count (docs/nora-case-types.md), so a Wisconsin eviction case never gets
+ * the CHIPS pack. Null when no pack, or more than one, fits: the case then
+ * has no manifest, and says so, rather than borrowing another state's or
+ * another matter's rules.
  */
-export function packForJurisdiction(jurisdiction: string): LoadedPack | null {
+export function packForJurisdiction(jurisdiction: string, caseType?: string): LoadedPack | null {
   const code = jurisdiction.trim().toLowerCase();
+  const fits = ({ pack }: LoadedPack) => caseType === undefined || packCaseType(pack) === caseType;
   const exact = getPack(code);
-  if (exact) return exact;
+  if (exact) return fits(exact) ? exact : null;
   const [country, state] = code.split("-");
   if (!country || !state) return null;
   const ids = new Set(
     BUNDLED.filter(
-      ({ pack }) =>
-        pack.jurisdiction.country.toLowerCase() === country &&
-        pack.jurisdiction.state.toLowerCase() === state,
+      (loaded) =>
+        loaded.pack.jurisdiction.country.toLowerCase() === country &&
+        loaded.pack.jurisdiction.state.toLowerCase() === state &&
+        fits(loaded),
     ).map(({ pack }) => pack.id),
   );
   return ids.size === 1 ? getPack([...ids][0]) : null;

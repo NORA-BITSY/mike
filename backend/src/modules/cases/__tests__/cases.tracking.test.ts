@@ -116,6 +116,28 @@ describe("recordCaseTrackEntry", () => {
     fake.done();
   });
 
+  it("keeps CHIPS tracks to CHIPS cases, and messages to every case type", async () => {
+    const eviction = () => {
+      const g = gate();
+      return { ...g, data: [{ ...g.data[0], case_type: "housing_eviction" }] };
+    };
+    let fake = scriptedDb([eviction()]);
+    expect(
+      await recordCaseTrackEntry(fake.db, { userId: USER, caseId: CASE, track: "visits", body: { visibility: "shared", ...VALID.visits } }),
+    ).toMatchObject({ ok: false, kind: "validation", detail: "This kind of case does not keep that track." });
+    fake.done();
+    fake = scriptedDb([eviction(), { rpc: "nora_add_case_track_entry", data: ENTRY }]);
+    expect(
+      await recordCaseTrackEntry(fake.db, {
+        userId: USER,
+        caseId: CASE,
+        track: "communications",
+        body: { visibility: "shared", ...VALID.communications },
+      }),
+    ).toMatchObject({ ok: true });
+    fake.done();
+  });
+
   it("hides a case the caller is not on", async () => {
     const fake = scriptedDb([{ rpc: "nora_case_memberships", data: [] }]);
     expect(

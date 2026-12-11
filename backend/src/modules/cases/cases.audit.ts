@@ -61,6 +61,7 @@ export type CaseAuditDetail = {
   response_id?: string | null;
   role?: string | null;
   side_kind?: string | null;
+  case_type?: string | null;
   new_side?: boolean;
   visibility?: string | null;
   kind?: string | null;

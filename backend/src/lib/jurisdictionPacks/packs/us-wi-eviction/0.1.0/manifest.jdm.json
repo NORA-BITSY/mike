@@ -1,0 +1,111 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "request",
+      "type": "inputNode",
+      "name": "Request",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "table",
+      "type": "decisionTableNode",
+      "name": "Wisconsin eviction document manifest (unverified skeleton)",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "content": {
+        "hitPolicy": "collect",
+        "inputs": [
+          {
+            "id": "scope",
+            "name": "Scope",
+            "field": "scope"
+          },
+          {
+            "id": "when",
+            "name": "When (expression over facts and item)"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ruleId",
+            "name": "Rule",
+            "field": "ruleId"
+          },
+          {
+            "id": "documentId",
+            "name": "Document",
+            "field": "documentId"
+          },
+          {
+            "id": "level",
+            "name": "Level",
+            "field": "level"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "m001",
+            "ruleId": "\"m001\"",
+            "scope": "\"case\"",
+            "when": "facts.terminationNoticeGiven == true",
+            "documentId": "\"termination_notice\"",
+            "level": "\"conditional\""
+          },
+          {
+            "_id": "m002",
+            "ruleId": "\"m002\"",
+            "scope": "\"case\"",
+            "when": "",
+            "documentId": "\"summons_and_complaint\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m003",
+            "ruleId": "\"m003\"",
+            "scope": "\"case\"",
+            "when": "",
+            "documentId": "\"proof_of_service\"",
+            "level": "\"required\""
+          },
+          {
+            "_id": "m004",
+            "ruleId": "\"m004\"",
+            "scope": "\"case\"",
+            "when": "facts.judgmentEntered == true",
+            "documentId": "\"judgment\"",
+            "level": "\"conditional\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "response",
+      "type": "outputNode",
+      "name": "Response",
+      "position": {
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "request-table",
+      "sourceId": "request",
+      "targetId": "table",
+      "type": "edge"
+    },
+    {
+      "id": "table-response",
+      "sourceId": "table",
+      "targetId": "response",
+      "type": "edge"
+    }
+  ]
+}

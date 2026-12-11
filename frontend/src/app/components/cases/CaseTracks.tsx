@@ -391,6 +391,16 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
         [act, caseId],
     );
 
+    // A case keeps only the tracks its case type offers (docs/nora-case-types.md);
+    // an older backend sends no list, and then every track shows as before.
+    const visibleTracks = useMemo(() => {
+        const groups = data?.track_groups;
+        return groups ? TRACKS.filter((t) => groups.includes(t.value)) : TRACKS;
+    }, [data]);
+    const shownTrack: Track = visibleTracks.some((t) => t.value === track)
+        ? track
+        : (visibleTracks[0]?.value ?? "communications");
+
     const flagsByTrack = useMemo(() => {
         const out: Record<Track, CaseManifestFlag[]> = {
             visitation: [],
@@ -410,7 +420,9 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
         <section aria-labelledby="case-tracks-heading" className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h2 id="case-tracks-heading" className={cn("min-w-0 flex-1", SECTION_HEADING_CLASS)}>
-                    Visits, permanency, barriers, help and messages
+                    {visibleTracks.length === TRACKS.length
+                        ? "Visits, permanency, barriers, help and messages"
+                        : visibleTracks.map((t) => t.label).join(", ")}
                 </h2>
             </div>
 
@@ -443,29 +455,31 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                 </div>
             ) : (
                 <>
-                    <ModalSegmentedToggle
-                        value={track}
-                        onChange={(next) => {
-                            setTrack(next);
-                            setPanel(null);
-                        }}
-                        options={TRACKS.map((t) => ({
-                            value: t.value,
-                            label: flagsByTrack[t.value].some((f) => f.state === "open") ? `${t.label} •` : t.label,
-                        }))}
-                        size="sm"
-                        surface="flat"
-                        className="w-full max-w-xl"
-                    />
+                    {visibleTracks.length > 1 ? (
+                        <ModalSegmentedToggle
+                            value={shownTrack}
+                            onChange={(next) => {
+                                setTrack(next);
+                                setPanel(null);
+                            }}
+                            options={visibleTracks.map((t) => ({
+                                value: t.value,
+                                label: flagsByTrack[t.value].some((f) => f.state === "open") ? `${t.label} •` : t.label,
+                            }))}
+                            size="sm"
+                            surface="flat"
+                            className="w-full max-w-xl"
+                        />
+                    ) : null}
                     <p className={MUTED_TEXT_CLASS}>
                         As of {data.as_of}.{" "}
                         {data.pack
                             ? "Flags come from the case's jurisdiction pack; resolve them under Manifest and flags."
                             : "No jurisdiction pack covers this case, so the tracks raise no flags."}
                     </p>
-                    <TrackFlags flags={flagsByTrack[track]} />
+                    <TrackFlags flags={flagsByTrack[shownTrack]} />
 
-                    {track === "visitation" ? (
+                    {shownTrack === "visitation" ? (
                         <VisitationTrack
                             data={data}
                             seat={seat}
@@ -477,7 +491,7 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                             onRespond={respond}
                         />
                     ) : null}
-                    {track === "permanency" ? (
+                    {shownTrack === "permanency" ? (
                         <PermanencyTrack
                             data={data}
                             seat={seat}
@@ -489,7 +503,7 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                             onRespond={respond}
                         />
                     ) : null}
-                    {track === "barriers" ? (
+                    {shownTrack === "barriers" ? (
                         <BarrierTrack
                             data={data}
                             seat={seat}
@@ -501,7 +515,7 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                             onRespond={respond}
                         />
                     ) : null}
-                    {track === "assistance" ? (
+                    {shownTrack === "assistance" ? (
                         <AssistanceTrack
                             data={data}
                             seat={seat}
@@ -513,7 +527,7 @@ export function CaseTracks({ caseId, seat, sides }: { caseId: string; seat: Case
                             onRespond={respond}
                         />
                     ) : null}
-                    {track === "communications" ? (
+                    {shownTrack === "communications" ? (
                         <CommunicationTrack
                             data={data}
                             seat={seat}

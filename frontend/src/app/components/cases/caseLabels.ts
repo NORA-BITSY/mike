@@ -1,4 +1,23 @@
-import type { CaseRole, CaseSideKind } from "@/app/lib/mikeApi";
+import type { CaseRole, CaseSideKind, CaseType } from "@/app/lib/mikeApi";
+
+/** Picker order and wording; the backend's cases.caseTypes.ts holds the same ids. */
+export const CASE_TYPES: CaseType[] = [
+    "chips",
+    "family",
+    "housing_eviction",
+    "school_accommodations",
+    "public_benefits",
+    "general_civil",
+];
+
+export const CASE_TYPE_LABELS: Record<CaseType, string> = {
+    chips: "Child welfare (CHIPS / dependency)",
+    family: "Family court",
+    housing_eviction: "Housing or eviction",
+    school_accommodations: "School accommodations",
+    public_benefits: "Public benefits",
+    general_civil: "Other civil matter",
+};
 
 export const CASE_SIDE_KINDS: readonly CaseSideKind[] = [
     "parent",

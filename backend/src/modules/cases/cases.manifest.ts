@@ -37,6 +37,7 @@ import {
   type ServiceResult,
 } from "../../lib/serviceResult";
 import { auditCaseAction } from "./cases.audit";
+import { caseTypeOf } from "./cases.caseTypes";
 import {
   buildCaseInput,
   derivedFacts,
@@ -194,7 +195,7 @@ export async function evaluateCaseRecord(
   const { board, ctx, entries, responses } = record.data;
   const seat = board.case;
   const day = asOf.value ?? todayUtc();
-  const bundled = packForJurisdiction(seat.jurisdiction);
+  const bundled = packForJurisdiction(seat.jurisdiction, caseTypeOf(seat.case_type));
   if (packOverride && bundled?.pack.id !== packOverride.pack.id) {
     return failure("validation", "This case does not use that jurisdiction pack.");
   }
@@ -385,7 +386,7 @@ export type Seated = { seat: CaseMembership; loaded: LoadedPack };
 export async function seatWithPack(db: Db, userId: string, caseId: string): Promise<ServiceResult<Seated>> {
   const seat = await requireMembership(db, userId, caseId);
   if (!seat.ok) return seat;
-  const loaded = packForJurisdiction(seat.data.jurisdiction);
+  const loaded = packForJurisdiction(seat.data.jurisdiction, caseTypeOf(seat.data.case_type));
   if (!loaded) return failure("conflict", NO_PACK);
   return ok({ seat: seat.data, loaded });
 }
