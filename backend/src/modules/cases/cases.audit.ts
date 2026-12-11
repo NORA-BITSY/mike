@@ -38,6 +38,7 @@ export const CASE_AUDIT_ACTIONS = [
   "case.stage.claimed",
   "case.fact.recorded",
   "case.document.typed",
+  "case.record.event_recorded",
   "case.flag.resolved",
   "case.request.recorded",
   "case.track.recorded",
