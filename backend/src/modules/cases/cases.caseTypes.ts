@@ -8,7 +8,7 @@
 // jurisdiction pack applies to a case only when it was written for that case
 // type (registry.packForJurisdiction).
 //
-// migrations/20261211_11_nora_case_parties.sql checks the same id list (the
+// migrations/20261211_12_nora_case_parties.sql checks the same id list (the
 // first six came with 20261211_04_nora_case_types.sql);
 // noraCaseParties.migration.test.ts keeps the two in step.
 

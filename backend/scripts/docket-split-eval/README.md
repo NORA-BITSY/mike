@@ -7,6 +7,13 @@ npm run eval:docket-split -- --strip-stamps    # no stamps at all
 npm run eval:docket-split -- --gate            # exit 1 below precision 0.90 / recall 0.97
 ```
 
+`--gate` applies the splitter gate, confirmed 2026-12-11: boundary recall at
+least 0.97 and precision at least 0.90, on input with half the documents
+unstamped (the default `--strip-fraction 0.5`). The rules alone do not pass it
+yet (recall 0.931 on the made-up docket); the model step is meant to close the
+gap. A splitter change is ready to turn on by default only when the gate passes
+on the made-up docket and on the private holdout.
+
 The command builds a fictional docket with `generate.py`, splits its page
 streams with `src/lib/docket` and scores the result with
 `src/lib/docket/evalScore.ts` (the harness metrics: boundary P/R/F1 with

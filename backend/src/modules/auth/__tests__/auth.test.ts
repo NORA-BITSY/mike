@@ -391,11 +391,27 @@ describe("auth routes", () => {
       expect(response.status).toBe(403);
       expect(response.body).toEqual({
         code: "signup_email_not_configured",
-        detail: expect.stringContaining("can't send confirmation emails"),
+        detail: expect.stringContaining("New accounts aren't open"),
       });
       expect(authClient.auth.signUp).not.toHaveBeenCalled();
     } finally {
       delete process.env.MIKE_FIRST_RUN_SETUP;
+    }
+  });
+
+  it("refuses public sign-up when GoTrue disables registration", async () => {
+    process.env.GOTRUE_DISABLE_SIGNUP = "true";
+    try {
+      const response = await request(app)
+        .post("/auth/signup")
+        .set("Origin", origin)
+        .send({ email: user.email, password: "correct-horse-battery" });
+
+      expect(response.status).toBe(403);
+      expect(response.body.detail).toContain("New accounts aren't open");
+      expect(authClient.auth.signUp).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.GOTRUE_DISABLE_SIGNUP;
     }
   });
 
@@ -658,6 +674,32 @@ describe("auth routes", () => {
         session,
       }),
     );
+  });
+
+  it("exchanges direct access/refresh tokens for a cookie session", async () => {
+    authClient.auth.setSession.mockResolvedValue({
+      data: { user, session },
+      error: null,
+    });
+
+    const response = await request(app)
+      .post("/auth/exchange")
+      .set("Origin", origin)
+      .send({ accessToken: "test-access-token", refreshToken: "test-refresh-token" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      user: {
+        id: user.id,
+        email: user.email,
+        pendingEmail: null,
+        createdWithGoogle: false,
+      },
+    });
+    expect(authClient.auth.setSession).toHaveBeenCalledWith({
+      access_token: "test-access-token",
+      refresh_token: "test-refresh-token",
+    });
   });
 
   it("redeems a Word handoff into an HttpOnly session without returning tokens", async () => {

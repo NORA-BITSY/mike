@@ -235,10 +235,16 @@ export {
 export {
   CASE_ROLES,
   CASE_SIDE_KINDS,
+  requireMembership,
   type CaseMembership,
   type CaseRole,
   type CaseSideKind,
 } from "./cases.shared";
+
+// The case assistant (modules/case-assistant) reads through these, under the
+// caller's own seat, and records its turns in the case audit trail.
+export { checkCaseSafety, getCaseTimeline } from "./cases.proof";
+export { auditCaseAction, type CaseAuditDetail } from "./cases.audit";
 
 
 /**

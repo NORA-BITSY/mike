@@ -1,4 +1,4 @@
--- Behavioural proof for backend/migrations/20261211_11_nora_case_parties.sql:
+-- Behavioural proof for backend/migrations/20261211_12_nora_case_parties.sql:
 -- cases that exist before party roles keep working, and their sides get the
 -- role their kind meant in the CHIPS cases they were made for.
 --
@@ -66,7 +66,7 @@ create temporary table before_seat on commit drop as
                                              (select v from t where k = 'old'));
 
 -- 2. The migration. -----------------------------------------------------------
-\ir ../../../migrations/20261211_11_nora_case_parties.sql
+\ir ../../../migrations/20261211_12_nora_case_parties.sql
 
 -- 3. The old side has the CHIPS role of its kind; its seat reads the same. -----
 select pg_temp.expect(

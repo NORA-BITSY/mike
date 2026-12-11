@@ -6,7 +6,7 @@ self-represented litigants in every practice area, so a case has to say who
 is in it in terms that fit any matter: a tenant and a landlord, a borrower
 and a lender, a parent and an agency.
 
-Migration: `backend/migrations/20261211_11_nora_case_parties.sql`.
+Migration: `backend/migrations/20261211_12_nora_case_parties.sql`.
 
 ## What changed
 

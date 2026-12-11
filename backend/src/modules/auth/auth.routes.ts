@@ -315,10 +315,13 @@ authRouter.post("/exchange", asyncRoute(async (req, res) => {
   if (!parsed.success) return invalidBody(res);
   try {
     const client = createRequestSupabase(req, res);
-    const { data, error } = await exchangeCodeForSession(
-      client,
-      parsed.data.code,
-    );
+    const { data, error } =
+      "code" in parsed.data
+        ? await exchangeCodeForSession(client, parsed.data.code)
+        : await applyHandoffSession(client, {
+            accessToken: parsed.data.accessToken,
+            refreshToken: parsed.data.refreshToken,
+          });
     if (error || !data.user || !data.session) return authError(res, error);
     if (parsed.data.handoffRequestId) {
       setOperation("auth.handoff");

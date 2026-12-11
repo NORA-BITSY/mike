@@ -83,10 +83,16 @@ export const handoffRequestIdSchema = z
   .min(16)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
-export const exchangeSchema = z.object({
+export const exchangeCodeSchema = z.object({
   code: z.string().trim().min(1).max(4096),
   handoffRequestId: handoffRequestIdSchema.optional(),
 });
+export const exchangeTokensSchema = z.object({
+  accessToken: z.string().trim().min(1).max(8192),
+  refreshToken: z.string().trim().min(1).max(8192),
+  handoffRequestId: handoffRequestIdSchema.optional(),
+});
+export const exchangeSchema = z.union([exchangeCodeSchema, exchangeTokensSchema]);
 export const handoffSchema = z.object({
   ticket: z
     .string()
@@ -320,15 +326,16 @@ export function firstRunSetupEnabled(env: NodeJS.ProcessEnv = process.env): bool
  * unchanged.
  */
 export function emailSignupOpen(env: NodeJS.ProcessEnv = process.env): boolean {
+  // The public options endpoint must agree with GoTrue's actual registration gate.
+  if (env.GOTRUE_DISABLE_SIGNUP?.trim().toLowerCase() === "true") return false;
   if (!firstRunSetupEnabled(env)) return true;
   return env.MIKE_SIGNUP_EMAIL_CONFIGURED?.trim().toLowerCase() === "true";
 }
 
 /** The sentence a would-be user sees while sign-up is closed. */
 export const SIGNUP_EMAIL_NOT_CONFIGURED_DETAIL =
-  "Sign-up isn't open on this NORA One deployment yet, because it can't send " +
-  "confirmation emails. Ask the person who set it up to configure email, or " +
-  "log in if you already have an account.";
+  "New accounts aren't open on this NORA One deployment. If you received " +
+  "an invitation, use the link in that email. Existing account holders can log in.";
 
 const PROVIDER_SETTINGS_TTL_MS = 60_000;
 let cachedGoogleEnabled: { value: boolean; expiresAt: number } | undefined;

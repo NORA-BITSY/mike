@@ -32,6 +32,8 @@ describe("SignupCheckEmailPage", () => {
         expect(
             screen.getByRole("heading", { name: "Check your email" }),
         ).toBeInTheDocument();
+        expect(screen.getByText(/If you just signed up/)).toBeInTheDocument();
+        expect(screen.queryByText(/We sent a confirmation link/)).toBeNull();
         expect(
             screen.getByRole("link", { name: "Return to login" }),
         ).toHaveAttribute("href", "/login");

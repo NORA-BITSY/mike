@@ -936,8 +936,14 @@ of two interchangeable transports:
 
 - **With Redis** (`REDIS_URL` set): jobs are delivered instantly through
   BullMQ, and tabular reviews stream live progress over Redis pub/sub. The
-  bundled Docker Compose stack ships a Redis service and enables this by
-  default for new installs.
+  bundled Docker Compose stack ships a Redis-compatible service and enables
+  this by default for new installs. That service runs Valkey
+  (`valkey/valkey:9-alpine`, BSD-3-Clause), because Redis 7.4 and later are
+  not under an open-source licence. Any Redis-protocol server works:
+  `REDIS_URL` is unchanged. Valkey cannot read data files written by Redis
+  7.4+, so the compose service uses a new `valkey_data` volume; queued
+  deliveries in the old volume need no migration, because `db_jobs` remains
+  the durable record and its poller redelivers them.
 - **Without Redis**: the same jobs run through a Postgres-backed queue
   (`db_jobs`, created by the schema/migrations) with a polling worker. No
   extra infrastructure is required — an existing deployment that upgrades in

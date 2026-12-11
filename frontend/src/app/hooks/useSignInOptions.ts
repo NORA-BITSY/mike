@@ -6,14 +6,14 @@ import { useSignInProviderHint } from "@/app/contexts/SignInProviderHintContext"
 
 /**
  * What the sign-in screens offered before the deployment could say: both
- * provider buttons, the sign-up form, no setup screen. Used while the answer is unknown or
- * could not be read, so a failed check never hides a working provider.
+ * provider buttons and no setup screen. Registration stays closed until
+ * the deployment confirms it is available; a failed check cannot promise it.
  */
 export const DEFAULT_SIGN_IN_OPTIONS: SignInOptions = {
     google: true,
     sso: true,
     setupRequired: false,
-    signup: true,
+    signup: false,
 };
 
 export interface SignInOptionsState {

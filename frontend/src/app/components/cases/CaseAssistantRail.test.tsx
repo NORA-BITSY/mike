@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
     searchCaseDocuments: vi.fn(),
     listCaseDocuments: vi.fn(),
     getCaseDocumentFile: vi.fn(),
+    getCaseAssistant: vi.fn(),
+    sendCaseAssistantTurn: vi.fn(),
+    decideCaseAssistantProposal: vi.fn(),
+    adoptCaseProposal: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -18,11 +22,18 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     searchCaseDocuments: mocks.searchCaseDocuments,
     listCaseDocuments: mocks.listCaseDocuments,
     getCaseDocumentFile: mocks.getCaseDocumentFile,
+    getCaseAssistant: mocks.getCaseAssistant,
+    sendCaseAssistantTurn: mocks.sendCaseAssistantTurn,
+    decideCaseAssistantProposal: mocks.decideCaseAssistantProposal,
+    adoptCaseProposal: mocks.adoptCaseProposal,
 }));
 
 describe("CaseAssistantRail", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // A server without the assistant (or without a model) leaves the rail in command mode.
+        mocks.getCaseAssistant.mockRejectedValue(new Error("not here"));
+        mocks.listCaseDocuments.mockResolvedValue([]);
     });
 
     it("starts by saying what it can do, and that it is not legal advice", () => {
@@ -80,5 +91,80 @@ describe("CaseAssistantRail", () => {
         expect(heading.scrollIntoView).toHaveBeenCalled();
         expect(document.activeElement).toBe(heading);
         heading.remove();
+    });
+
+    describe("with a NORA model", () => {
+        beforeEach(() => {
+            mocks.getCaseAssistant.mockResolvedValue({ mode: "model", model: "nora-quick", turns_left: 40, messages: [] });
+            mocks.listCaseDocuments.mockResolvedValue([{ id: "d1", title: "Sample Order" }]);
+        });
+
+        it("shows cited answers and confirms a proposal through the ordinary case call", async () => {
+            mocks.sendCaseAssistantTurn.mockResolvedValue({
+                mode: "model",
+                model: "nora-quick",
+                turns_left: 39,
+                person: { id: "m1", role: "person", created_at: "t", text: "adopt it" },
+                assistant: {
+                    id: "m2",
+                    role: "assistant",
+                    created_at: "t",
+                    blocks: [
+                        { kind: "fact", text: "The order sets a hearing.", cites: [{ case_document_id: "d1", page: 2 }] },
+                        { kind: "fact", text: "Something unsourced.", cites: [], unsupported: true },
+                    ],
+                    effects: [],
+                    proposals: [{ id: "p1", action_id: "adopt_proposal", params: { entry_id: "e1" }, status: "proposed" }],
+                },
+            });
+            mocks.adoptCaseProposal.mockResolvedValue({ entry_id: "e2" });
+            mocks.decideCaseAssistantProposal.mockResolvedValue({ id: "p1", status: "confirmed" });
+
+            render(<CaseAssistantRail caseId="case-1" />);
+            expect(await screen.findByText(/Only you see this conversation. 40 turns left today./)).toBeTruthy();
+            await userEvent.type(screen.getByLabelText("Ask the case assistant"), "adopt it{Enter}");
+
+            expect(await screen.findByRole("button", { name: /Sample Order, page 2/ })).toBeTruthy();
+            expect(screen.getByText("No source in the record for this.")).toBeTruthy();
+            expect(mocks.adoptCaseProposal).not.toHaveBeenCalled();
+
+            await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+            expect(mocks.adoptCaseProposal).toHaveBeenCalledWith("case-1", "e1");
+            expect(mocks.decideCaseAssistantProposal).toHaveBeenCalledWith("case-1", "p1", "confirmed");
+            expect(await screen.findByText("Done. Recorded on the case.")).toBeTruthy();
+        });
+
+        it("does not mark a proposal confirmed when the change fails", async () => {
+            mocks.sendCaseAssistantTurn.mockResolvedValue({
+                mode: "model",
+                model: "nora-quick",
+                turns_left: 39,
+                person: { id: "m1", role: "person", created_at: "t", text: "x" },
+                assistant: {
+                    id: "m2",
+                    role: "assistant",
+                    created_at: "t",
+                    blocks: [],
+                    effects: [],
+                    proposals: [{ id: "p1", action_id: "adopt_proposal", params: { entry_id: "e1" }, status: "proposed" }],
+                },
+            });
+            mocks.adoptCaseProposal.mockRejectedValue(new Error("nope"));
+            render(<CaseAssistantRail caseId="case-1" />);
+            await screen.findByText(/Only you see this conversation/);
+            await userEvent.type(screen.getByLabelText("Ask the case assistant"), "x{Enter}");
+            await userEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+            expect(mocks.decideCaseAssistantProposal).not.toHaveBeenCalled();
+            expect(await screen.findByRole("alert")).toBeTruthy();
+        });
+
+        it("answers in command mode, saying why once, when the model cannot", async () => {
+            mocks.sendCaseAssistantTurn.mockResolvedValue({ mode: "commands", reason: "daily_limit" });
+            render(<CaseAssistantRail caseId="case-1" />);
+            await screen.findByText(/Only you see this conversation/);
+            await userEvent.type(screen.getByLabelText("Ask the case assistant"), "go to report{Enter}");
+            expect(await screen.findByText(/used today's assistant turns/)).toBeTruthy();
+            expect(mocks.push).toHaveBeenCalledWith("/cases/case-1/report");
+        });
     });
 });

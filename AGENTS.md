@@ -15,6 +15,12 @@ The repository requires Node.js 22.19 or newer and contains three applications:
 
 The root `e2e/` directory contains the web application's Playwright tests.
 
+This fork is NORA Foundation's monorepo. Besides the apps it holds `website/`
+(static marketing site), `deploy/vm/` (VM compose override and scripts) and
+`brand/` (logos); the README's "Where everything lives" table maps the rest.
+NORA branch rules are in `CONTRIBUTING.md` under "NORA branches". Never commit
+real case documents, names or case numbers.
+
 ## NORA One product scope
 
 NORA One is a general-purpose litigation workbench for self-represented

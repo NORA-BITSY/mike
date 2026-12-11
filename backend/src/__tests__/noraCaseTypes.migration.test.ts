@@ -25,7 +25,7 @@ describe("the NORA case types migration", () => {
     expect(squash(migration)).toContain("p_case_type text default 'chips'");
   });
 
-  it("checked the first six case types of the backend (20261211_11 added the rest)", () => {
+  it("checked the first six case types of the backend (20261211_12 added the rest)", () => {
     const start = migration.indexOf("-- list: case_type");
     const list = migration.slice(start).match(/case_type in \(([^)]*)\)/);
     const values = [...(list?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);

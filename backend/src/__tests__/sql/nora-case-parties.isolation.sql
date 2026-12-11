@@ -1,5 +1,5 @@
 -- Behavioural proof for the party rules in
--- backend/migrations/20261211_11_nora_case_parties.sql.
+-- backend/migrations/20261211_12_nora_case_parties.sql.
 --
 -- Run against a database that already has the schema:
 --

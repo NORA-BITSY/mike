@@ -9,7 +9,7 @@ import { CASE_TYPES, PARTY_ROLES, PRACTICE_AREAS, SUGGESTED_PARTY_ROLES, practic
 // id lists match the backend, and that nothing is opened to a browser.
 
 const repoRoot = path.resolve(__dirname, "../../..");
-const migration = readFileSync(path.join(repoRoot, "backend/migrations/20261211_11_nora_case_parties.sql"), "utf8");
+const migration = readFileSync(path.join(repoRoot, "backend/migrations/20261211_12_nora_case_parties.sql"), "utf8");
 const schema = readFileSync(path.join(repoRoot, "backend/schema.sql"), "utf8");
 const squash = (sql: string) => sql.replace(/\s+/g, " ").toLowerCase();
 
@@ -24,7 +24,7 @@ describe("the NORA case parties migration", () => {
   it("is carried verbatim by schema.sql and listed in its ledger", () => {
     const body = migration.split("\n").slice(1).join("\n").trim();
     expect(schema).toContain(body);
-    expect(schema).toContain("('20261211_11_nora_case_parties.sql')");
+    expect(schema).toContain("('20261211_12_nora_case_parties.sql')");
   });
 
   it("checks the same case types as the backend", () => {

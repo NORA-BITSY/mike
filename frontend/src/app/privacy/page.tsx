@@ -10,7 +10,10 @@ import { ResearchWorkbenchNotice } from "@/app/components/shared/ResearchWorkben
 // by the operator on 2026-12-10. Keep the page and the code in step: the
 // error-reporting default lives in docker-compose.yml (SENTRY_DISABLED), the
 // age line on /signup and /setup, account deletion in
-// backend/src/application/accounts/dataCleanup.ts.
+// backend/src/application/accounts/dataCleanup.ts. The case assistant
+// paragraph names Amazon Bedrock: before NORA_CASE_ASSISTANT_MODEL=on, make
+// sure the assistant's managed model runs only on Bedrock members (no
+// ANTHROPIC_API_KEY, or NORA_MANAGED_MODELS_JSON), or change the paragraph.
 
 export const metadata: Metadata = {
     title: "Privacy policy — NORA One",
@@ -239,7 +242,26 @@ export default function PrivacyPage() {
                             also runs on our servers.
                         </p>
                         <p>
-                            Case documents and case records are not sent to AI
+                            The case assistant beside each case moves around the
+                            case and finds things in it. On its own it
+                            understands short requests and uses no AI model, so
+                            nothing leaves our servers. If we switch on AI
+                            answers for it, we will update this page first. Then,
+                            when you ask it something, it sends your question
+                            and the parts of the case you can see to an AI
+                            model, including documents only your side can see.
+                            That model runs on Amazon Bedrock, part of Amazon
+                            Web Services (which already hosts our servers). Under
+                            Amazon&apos;s terms, Amazon Bedrock does not store
+                            your questions or its answers, and does not use them
+                            to train models or share them with the model&apos;s
+                            maker. Only you see your conversation with the case
+                            assistant, and it is deleted when you leave the case
+                            or clear it.
+                        </p>
+                        <p>
+                            Apart from the case assistant&apos;s AI answers,
+                            case documents and case records are not sent to AI
                             models by the case workspace. The research assistant,
                             a separate part of NORA One, sends what you type and
                             the documents you give it to an AI model so it can
@@ -343,7 +365,8 @@ export default function PrivacyPage() {
                             </li>
                             <li>
                                 to the AI model provider, only when you use the
-                                research assistant (see &ldquo;Documents and text
+                                research assistant or the case assistant&apos;s AI
+                                answers (see &ldquo;Documents and text
                                 recognition&rdquo;);
                             </li>
                             <li>

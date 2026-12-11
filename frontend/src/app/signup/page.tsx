@@ -35,16 +35,10 @@ function localSignupError(message: string): UserFacingError {
     );
 }
 
-/**
- * Shown instead of the form while this deployment cannot send confirmation
- * emails (a new Vercel deployment before its operator configures email):
- * an account created now could never be confirmed. Same sentence as the
- * API's `signup_email_not_configured` refusal.
- */
+/** Shown if deployment policy does not allow new public registrations. */
 const SIGNUP_CLOSED_MESSAGE =
-    "Sign-up isn't open on this NORA One deployment yet, because it can't send " +
-    "confirmation emails. Ask the person who set it up to configure email, or " +
-    "log in if you already have an account.";
+    "New accounts aren't open on this NORA One deployment. If you received " +
+    "an invitation, use the link in that email. Existing account holders can log in.";
 
 /**
  * The shared auth table with this screen's deltas. Anything not listed
@@ -208,7 +202,7 @@ function SignupContent() {
         );
     }
 
-    if (signInOptionsLoaded && !signInOptions.signup) {
+    if (!signInOptions.signup) {
         return (
             <div className="relative flex min-h-dvh items-center justify-center bg-gray-50/80 px-6 py-24">
                 <div className="absolute top-4 md:top-8 left-1/2 -translate-x-1/2">
@@ -217,13 +211,12 @@ function SignupContent() {
                 <div className="w-full max-w-md">
                     <div className={authGlassCardUIClassName}>
                         <h1 className="font-serif text-2xl font-medium text-gray-950">
-                            Sign-up isn&apos;t open yet
+                            {signInOptionsLoaded ? "Sign-up isn't open yet" : "Checking account availability"}
                         </h1>
                         <p className="mt-3 text-sm leading-relaxed text-gray-600">
-                            This NORA One deployment can&apos;t send confirmation
-                            emails yet. Ask the person who set it up to
-                            configure email, or log in if you already have an
-                            account.
+                            {signInOptionsLoaded
+                                ? "New accounts are currently available by invitation. If you received an invitation, use the link in your email. If you already have an account, log in."
+                                : "Please wait while we check this deployment’s account policy."}
                         </p>
                         <Link
                             href="/login"

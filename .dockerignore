@@ -13,3 +13,8 @@
 .git
 .codex
 .claude
+
+# NORA monorepo folders no image build reads
+website
+brand
+deploy

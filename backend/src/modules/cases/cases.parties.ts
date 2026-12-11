@@ -13,7 +13,7 @@
 // by the database (nora_add_case_party, nora_remove_case_party,
 // nora_set_case_side_role); this file validates input and maps refusals.
 //
-// migrations/20261211_11_nora_case_parties.sql checks the same role list;
+// migrations/20261211_12_nora_case_parties.sql checks the same role list;
 // noraCaseParties.migration.test.ts keeps the two in step.
 
 import type { Db } from "../../lib/supabase";
