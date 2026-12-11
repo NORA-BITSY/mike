@@ -74,7 +74,7 @@ const GENRES: Array<[Genre, RegExp]> = [
 
 /**
  * Clerk's stamp and caption phrases. pdf.js joins text that sits side by
- * side into one line ("Genevieve N. White Permanency Hearing Order"), so
+ * side into one line ("Jane Q. Sample Permanency Hearing Order"), so
  * these are cut out of a line rather than dropping the line.
  */
 const NOISE = new RegExp(

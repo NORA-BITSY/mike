@@ -19,7 +19,7 @@ const SHA = "a".repeat(64);
 const seat = { case_id: CASE, side_id: "s", status: "active", title: "In re A.B.", case_number: "2099JC000123" };
 const job = (payload: Record<string, unknown>) =>
   ({ id: "j", kind: "case.enrich", payload, attempts: 0, max_attempts: 3 }) as unknown as DbJob;
-const BODY = "Case 2099JC000123. Hearing on March 3, 2099 before Judge Alma Pierce.";
+const BODY = "Case 2099JC000123. Hearing on March 3, 2099 before Judge Alma Reyes.";
 
 afterEach(() => vi.unstubAllEnvs());
 

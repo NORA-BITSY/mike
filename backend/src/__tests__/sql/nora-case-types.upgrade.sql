@@ -49,7 +49,7 @@ create temporary table t (k text primary key, v uuid) on commit drop;
 
 -- 1. A case opened the old way, before the migration: seven arguments. ------
 insert into t values ('old', public.nora_create_case(
-  '00000000-0000-4000-8000-0000000007f1', 'In re A.B.', 'us-wi', '2024JC000051',
+  '00000000-0000-4000-8000-0000000007f1', 'In re A.B.', 'us-wi', '2099JC000451',
   'parent', 'Father', 'party'));
 
 create temporary table before_seat on commit drop as

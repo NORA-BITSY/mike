@@ -142,9 +142,9 @@ needs OCR. The backend image installs `ocrmypdf` and `tesseract-ocr-eng`.
 `PDF_OCR_LANGUAGES` and `PDF_OCR_TIMEOUT_MS` tune it.
 
 **Case-number check.** OCRmyPDF was chosen over PaddleOCR and Docling in a
-bake-off on 30 documents of the 2024JC000051 docket: it matched PaddleOCR on
+bake-off on 30 documents of the private CHIPS test docket: it matched PaddleOCR on
 plain text at a quarter of the CPU time, but missed the case number on 5 of
-22 scans (typically reading `2024JC000051` as `20243C000051`) where
+22 scans (typically reading `2099JC000451` as `20993C000451`) where
 PaddleOCR missed 1. So every filing queues a `case.document_check` job
 (`backend/src/modules/cases/cases.checks.ts`). It reads the searchable
 copy's text and records, in `nora_case_document_checks`, whether the case's

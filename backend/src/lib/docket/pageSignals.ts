@@ -4,12 +4,12 @@
 // classifier (what kind of document is it?) and the extractors (dates).
 // Pure: text in, signals out. See docs/phase5-docket-loading.md.
 
-/** "Case 2024JC000051  Document 116  Filed 11-14-2025  Page 1 of 5". */
+/** "Case 2099JC000451  Document 7  Filed 03-02-2099  Page 1 of 5". */
 // No \b around it either: fax headers run into scanned stamps
-// ("06:Case 2024JC0000515Z").
+// ("06:Case 2099JC0004515Z").
 const RX_STAMP_CASE = /Case\s+(\d{4}\s?[A-Z]{2}\s?\d{6})/i;
 // No \b in front: a scanned stamp can run into the text beside it
-// ("PatrickDocument 123").
+// ("SmithDocument 123").
 // Nor after: OCR runs two stamps together ("Document 275Document 48").
 const RX_STAMP_DOCNO = /Document\s+(\d{1,5})(?!\d)/g;
 const RX_STAMP_DATE = /\b(Filed|Scanned)\s+(\d{2})-(\d{2})-(\d{4})\b/i;

@@ -11,8 +11,8 @@
 // docket entry is its own document, and one attached inside a filing is not,
 // and only the stamp can tell those apart.
 //
-// Measured on the hard test set built from the 2024JC000051 docket
-// (/mnt/project-files/splitter-test-set): see the doc for the numbers.
+// Measured on a hard test set built from a private CHIPS docket that is
+// kept out of this repository: see the doc for the numbers.
 
 import { pageSignals, type PageSignals } from "./pageSignals";
 

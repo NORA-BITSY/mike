@@ -104,7 +104,7 @@ says so on every entry.
   `case_type` as its last column.
 - `POST /cases` accepts `case_type`; an unknown value is refused.
 - `packForJurisdiction(jurisdiction, caseType)` only returns a pack written
-  for that case type. A CHIPS case in `us-wi`, `us-wi-pierce` or `us-wi-chips`
+  for that case type. A CHIPS case in `us-wi`, `us-wi-dane` or `us-wi-chips`
   still gets `us-wi-chips`.
 - Track statements of a CHIPS-only track are refused on other case types.
   `GET /cases/:id/tracks` returns `track_groups`, and the Tracks section shows

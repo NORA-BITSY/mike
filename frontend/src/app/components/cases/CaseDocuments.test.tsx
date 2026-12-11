@@ -108,7 +108,7 @@ describe("CaseDocuments", () => {
             doc({
                 case_number_check: {
                     status: "corrected",
-                    found: "20243C000051",
+                    found: "20993C000451",
                     engine: "text_layer",
                     checked_at: "2026-12-10T01:00:00Z",
                 },
@@ -131,7 +131,7 @@ describe("CaseDocuments", () => {
         expect(screen.getByRole("button", { name: /Petition/ })).not.toHaveTextContent("Case number");
         await userEvent.click(misread);
         expect(
-            within(screen.getByLabelText("Source details")).getByText(/Read as 20243C000051/),
+            within(screen.getByLabelText("Source details")).getByText(/Read as 20993C000451/),
         ).toBeInTheDocument();
     });
 

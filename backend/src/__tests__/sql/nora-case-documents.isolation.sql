@@ -70,7 +70,7 @@ $$;
 
 -- 1. A case with two sides. ---------------------------------------------------
 insert into t values ('case', public.nora_create_case(
-  '00000000-0000-4000-8000-0000000000f1', 'In re G.N.W.', 'us-wi', '2024JC000051',
+  '00000000-0000-4000-8000-0000000000f1', 'In re J.D.', 'us-wi', '2099JC000451',
   'parent', 'Father', 'party'));
 select public.nora_accept_case_invitation(
   public.nora_invite_to_case(
@@ -157,7 +157,7 @@ select pg_temp.expect(
 insert into public.nora_case_document_checks (case_document_id, case_number_status, case_number_found, engine)
 values
   ((select v from t where k = 'f_petition'), 'matched', null, 'text_layer'),
-  ((select v from t where k = 'f_notes'), 'corrected', '20243C000051', 'paddleocr');
+  ((select v from t where k = 'f_notes'), 'corrected', '20993C000451', 'paddleocr');
 select pg_temp.expect(
   (select count(*) = 2
    from public.nora_case_document_checks_for((select v from t where k = 'case'), '00000000-0000-4000-8000-0000000000f1')),
