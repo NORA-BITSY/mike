@@ -58,7 +58,7 @@ infrastructure, and development workflow, including optional local integrations.
 | [PostgreSQL](https://www.postgresql.org/) | Persistent application data. |
 | [Supabase](https://github.com/supabase/supabase) and [Supabase Auth](https://github.com/supabase/auth) | Database tooling, authentication, and client libraries. |
 | [PostgREST](https://github.com/PostgREST/postgrest) | REST access to PostgreSQL in the local stack. |
-| [Redis](https://github.com/redis/redis), [BullMQ](https://github.com/taskforcesh/bullmq), and [ioredis](https://github.com/redis/ioredis) | Background queues and their Redis transport. |
+| [Valkey](https://github.com/valkey-io/valkey), [BullMQ](https://github.com/taskforcesh/bullmq), and [ioredis](https://github.com/redis/ioredis) | Background queues and their Redis-protocol transport (the compose stack runs Valkey). |
 | [RustFS](https://github.com/rustfs/rustfs) | S3-compatible object storage in the local stack. |
 | [AWS SDK for JavaScript](https://github.com/aws/aws-sdk-js-v3) | Access to S3-compatible document storage. |
 | [NGINX](https://github.com/nginx/nginx) | Gateway routing in the local stack. |
